@@ -1,0 +1,1060 @@
+// Puffkin — app shell, router and main views.
+import { THEMES, WEEK, DAY_NAMES, themeById, themeForDate, activeThemeId, applyThemeTokens } from './themes.js';
+import {
+  store, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS,
+} from './store.js';
+import { ICONS, FLOW_ICON, MINI_DROP, badge } from './icons.js';
+import { $, $$, esc, mate, expr, cheer, toast, openSheet, confirmDialog, currentTheme, motionOn, announce, moment, vibe, lively, confetti } from './ui.js';
+import { mateSVG, react } from './characters.js';
+import { ACTIVITIES, RUNNERS, BADGE_ICON, MOODS } from './activities.js';
+import { TOPICS, URGENT, SOURCES, QUIZ, TIPS } from './guide-content.js';
+import { GAMES, GAME_RUNNERS, GAME_BADGE } from './games.js';
+import { greeting, reactionScript, timeOfDay, TOD } from './lines.js';
+import { renderBuddy } from './buddy.js';
+import { startOnboarding, VIBES } from './onboarding.js';
+import { feedbackView } from './feedback.js';
+import { partnersHTML, bindAcademy, academyProgress } from './partners.js';
+import { insightsHTML, expectCardHTML, planState, analyse, PHASES } from './insights.js';
+import { productsView } from './products.js';
+import { aboutView, termsView, privacyView } from './legal.js';
+import { STUDIO } from './config.js';
+import { runSplash } from './splash.js';
+import { play as sfx, SOUND_DEFAULTS } from './sound.js';
+import { IS_APP } from './platform.js';
+import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
+
+const main = $('#main');
+const NAV = [
+  ['today', 'Today', ICONS.today],
+  ['tracker', 'Tracker', ICONS.tracker],
+  ['play', 'Play', ICONS.play],
+  ['guide', 'Guide', ICONS.guide],
+  ['products', 'Products', ICONS.bag],
+  ['settings', 'Settings', ICONS.settings],
+];
+const FLOW_LABEL = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
+const SYMPTOMS = [['cramps', 'Cramps', '😖'], ['backache', 'Back ache', '💢'], ['headache', 'Headache', '🤕'], ['bloating', 'Bloating', '🎈'], ['tender', 'Tender breasts', '💗'], ['tired', 'Tired', '🥱'], ['skin', 'Skin changes', '🫧'], ['nausea', 'Nausea', '🤢'], ['cravings', 'Cravings', '🍫']];
+const SYM_LABEL = Object.fromEntries(SYMPTOMS);
+
+let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1, 12); })();
+let selected = null;
+
+/* ================= motion & theme ================= */
+const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+function resolveMotion() {
+  const pref = store.get().settings.motion;
+  const minimal = pref === 'minimal' || (pref === 'system' && mq.matches) || store.get().settings.vibe === 'simple';
+  document.documentElement.dataset.motionResolved = minimal ? 'minimal' : 'playful';
+}
+mq.addEventListener?.('change', resolveMotion);
+
+function applyTheme() {
+  const s = store.get().settings;
+  applyThemeTokens(themeById(activeThemeId(s)));
+  document.documentElement.dataset.solid = String(!!s.solid);
+  document.documentElement.dataset.vibe = s.vibe || 'engaging';
+  document.documentElement.dataset.tod = timeOfDay();
+  resolveMotion();
+}
+
+/* ================= shell ================= */
+function renderNav() {
+  const t = currentTheme();
+  const links = NAV.map(([id, label, icon]) => `<a class="navlink" href="#/${id}" data-nav="${id}">${icon}<span>${label}</span></a>`).join('');
+  $('#rail').innerHTML = `
+    <a class="brand" href="#/today"><span class="brand-mark">${mate({ label: '' })}</span><span>Puffkin<small>with ${esc(t.mate)}</small></span></a>
+    <nav aria-label="Main">${links}</nav>
+    <div class="rail-foot">${store.get().settings.themeMode === 'pinned' ? `<strong>Your pinned mate: ${esc(t.mate)}</strong>` : `<strong>${esc(DAY_NAMES[new Date().getDay()])}’s mate: ${esc(t.mate)}</strong> — a new friend visits tomorrow!`}<br><span class="small">Entries stay in this browser only.</span> <a href="#/feedback">Send feedback</a>
+      <p class="studio small">Made by <a href="#/about">${esc(STUDIO.name)}</a><br><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p></div>`;
+  $('#topbar').innerHTML = `
+    <a class="brand" href="#/today"><span class="brand-mark">${mate({ label: '' })}</span><span>Puffkin<small>with ${esc(t.mate)}</small></span></a>
+    <span class="spacer"></span><span class="chip">${ICONS.lock.replace('<svg ', '<svg width="16" height="16" ')}On this device</span>`;
+  $('#tabbar').innerHTML = links;
+}
+
+function markNav(id) {
+  $$('[data-nav]').forEach((a) => (a.dataset.nav === id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+}
+
+function demoBanner() {
+  return store.get().demo
+    ? `<div class="demo-banner" role="note"><span>You’re looking at sample data, not real entries.</span><button class="btn small" data-clear-demo>Clear sample data</button></div>`
+    : '';
+}
+
+/* ================= router ================= */
+function route() {
+  const [, view = 'today', sub] = (location.hash || '#/today').split('/');
+  const EXTRA = { feedback: 'Feedback', about: 'About', terms: 'Terms of Use', privacy: 'Privacy Policy' };
+  const VIEWS = { today, tracker, play, guide, settings, products: () => productsView(main), feedback: () => feedbackView(main), about: () => aboutView(main), terms: () => termsView(main), privacy: () => privacyView(main) };
+  // only our own routes — never inherited object keys like "__proto__" or "constructor"
+  const v = Object.prototype.hasOwnProperty.call(VIEWS, view) ? view : 'today';
+  const isExtra = Object.prototype.hasOwnProperty.call(EXTRA, v);
+  markNav(isExtra ? 'settings' : v);
+  main.innerHTML = '';
+  try { VIEWS[v](sub); } catch (err) { console.warn('Puffkin view error', err); main.innerHTML = '<section class="page"><h1>Oops — that page tripped over</h1><p>Your entries are safe. <a href="#/today">Back to Today</a></p></section>'; }
+  if (!sub || v !== 'guide') window.scrollTo(0, 0);
+  document.title = `${isExtra ? EXTRA[v] : NAV.find(([id]) => id === v)[1]} · Puffkin`;
+  renderBuddy();
+  main.focus({ preventScroll: true });
+}
+
+/* ================= TODAY ================= */
+const DROPS = { light: 1, medium: 2, heavy: 3 };
+
+/** The journey bar: Day 1, Day 2, Day 3… with the mate hopping along. */
+function journeyBar(st, iso, { compact = false } = {}) {
+  if (!st.last || st.kind === 'empty') return '';
+  const days = store.get().days;
+  const inPeriod = st.kind === 'period' || st.kind === 'period-maybe';
+  const start = parse(st.last.start);
+  let n, cur, title, sub;
+  if (inPeriod) {
+    cur = st.periodDay; n = Math.max(7, cur);
+    title = `Period day ${cur}`;
+    sub = 'Many periods last about 4–7 days — yours may be different.';
+  } else {
+    cur = Math.max(1, st.cycleDay); n = Math.min(60, st.est ? Math.max(st.est.avgCycle, cur, diffDays(start, parse(st.est.to)) + 1) : cur);
+    title = `Cycle day ${cur}`;
+    sub = st.est ? `Next period might start around ${niceDate(st.est.from, { month: 'short', day: 'numeric' })} – ${niceDate(st.est.to, { month: 'short', day: 'numeric' })}.` : 'Log one more period and a rough estimate will appear here.';
+  }
+  const segs = Array.from({ length: n }, (_, i) => {
+    const d = fmt(addDays(start, i));
+    const e = days[d];
+    const p = isPeriodDay(e);
+    const cls = [p ? 'p' : '', i + 1 === cur ? 't' : '', d > iso ? 'f' : '', !inPeriod && st.est && d >= st.est.from && d <= st.est.to && d > iso ? 'w' : ''].join(' ');
+    const label = inPeriod || i === 0 || i + 1 === cur || (i + 1) % 7 === 0 ? `<small>${inPeriod ? `Day ${i + 1}` : i + 1}</small>` : '';
+    return `<li class="j-seg ${cls}">${p && inPeriod ? `<span class="j-drops">${MINI_DROP.repeat(DROPS[e.flow])}</span>` : ''}${label}</li>`;
+  }).join('');
+  const pct = ((cur - 0.5) / n) * 100;
+  const logged = store.getDay(iso);
+  const tag = inPeriod ? `Day ${cur}!` : vibe() === 'funny' ? 'Me!' : 'Today';
+  return `
+  <div class="journey ${inPeriod ? 'is-period' : 'is-cycle'} ${compact ? 'compact' : ''} jt-${currentTheme().id}">
+    <div class="j-head"><strong>${title}</strong><span>${sub}</span></div>
+    <div class="j-track" role="img" aria-label="${title}. ${inPeriod ? `${st.last.days.length} period day${st.last.days.length > 1 ? 's' : ''} logged so far.` : ''} ${sub}">
+      <div class="j-hopper" style="left:${pct}%">${mate({ expr: inPeriod && logged && logged.flow === 'heavy' ? 'care' : 'happy', label: '' })}<span class="j-tag">${tag}</span><span class="j-toy" aria-hidden="true">${currentTheme().toy}</span></div>
+      <ol class="j-segs" style="--n:${n}">${segs}</ol>
+    </div>
+    <ul class="legend"><li><span class="bead p"></span>Period day${inPeriod ? ' (drops = flow)' : ''}</li><li><span class="bead t"></span>Today</li>${!inPeriod && st.est ? '<li><span class="bead w"></span>Possible start</li>' : ''}</ul>
+  </div>`;
+}
+
+function estLine(est) {
+  if (!est) return '';
+  return `<p>Next period <strong>might</strong> start around <strong>${niceDate(est.from, { month: 'short', day: 'numeric' })} – ${niceDate(est.to, { month: 'short', day: 'numeric' })}</strong>.
+    <span class="muted small">A ${est.confidence} from ${est.cyclesUsed} cycle${est.cyclesUsed > 1 ? 's' : ''} you logged (they ranged ${est.minCycle === est.maxCycle ? `${est.minCycle}` : `${est.minCycle}–${est.maxCycle}`} days).</span></p>`;
+}
+
+function statusHTML(st, iso) {
+  const entry = store.getDay(iso);
+  const timing = st.timing && st.timing.kind !== 'within'
+    ? `<div class="notice">${ICONS.moon}<p class="small">Your latest period came about ${Math.abs(st.timing.days)} day${Math.abs(st.timing.days) === 1 ? '' : 's'} ${st.timing.kind === 'early' ? 'earlier' : 'later'} than estimated. That’s normal variation — estimates adjust as you log. <a href="#/guide/late">Why timing changes</a></p></div>`
+    : '';
+  switch (st.kind) {
+    case 'empty': {
+      const n = Object.keys(store.get().days).length;
+      const ex = store.get().expected;
+      if (n || ex) {
+        return `<div class="status-line"><span class="status-icon">${badge('drop', 'period')}</span><div><h2 style="margin:0">No period days yet</h2><p class="muted" style="margin:0">${n ? `You’ve logged ${n} day${n === 1 ? '' : 's'} — thank you!` : 'Your expected date is set.'}</p></div></div>
+          <p class="small">Your Day 1, Day 2, Day 3… bar starts when you log a <strong>light, medium or heavy</strong> day. (Spotting, moods and symptoms are saved too, but don’t start a period.)</p>
+          ${ex ? `<p class="small"><strong>Expected around ${niceDate(ex.date, { month: 'short', day: 'numeric' })}.</strong> When it comes, log the first day.</p>` : ''}`;
+      }
+      return `<div class="status-line"><span class="status-icon">${badge('drop', 'period')}</span><div><h2 style="margin:0">Nothing logged yet</h2><p class="muted" style="margin:0">That’s a perfectly fine place to start.</p></div></div>
+        <p>When your period comes, tap <strong>Log today</strong> and your Day 1, Day 2, Day 3… bar will appear here. Not on your period? Set the date you’re <strong>expecting</strong> it below.</p>
+        <p class="small muted">Just exploring? <button class="linkish" data-demo>Try it with sample data</button> (you can clear it any time).</p>`;
+    }
+    case 'period':
+      return `${journeyBar(st, iso)}<p class="small muted">If bleeding goes on longer than usual or feels very heavy, the <a href="#/guide/heavy">guide</a> has signs to watch for.</p>${timing}`;
+    case 'period-maybe':
+      return `${journeyBar(st, iso)}<p class="small">Still bleeding? Log today. Finished? Nothing to do — your period ends on the last day you logged.</p>${timing}`;
+    case 'late':
+      return `${journeyBar(st, iso)}<div class="notice">${ICONS.moon}<div><p><strong>No period logged in the estimated window yet.</strong> Periods often come a little early or late — stress, illness, travel and many other things can shift timing. If it has arrived, log the first day. If you might be pregnant, a test can help you find out.</p>
+        <p class="small muted">Missed 3 periods in a row, or worried? <a href="#/guide/late">Read about late or missed periods</a>.</p></div></div>`;
+    default:
+      return `${journeyBar(st, iso)}${st.est ? `<p class="small muted">A ${st.est.confidence} from ${st.est.cyclesUsed} cycle${st.est.cyclesUsed > 1 ? 's' : ''} you logged.</p>` : ''}${timing}`;
+  }
+}
+
+/** What was logged today, in a friendly card. */
+function todayLogCard(iso) {
+  const e = store.getDay(iso);
+  if (!e) return `<div class="card today-log empty"><h2>📝 Today’s log</h2><p class="muted">Nothing logged today yet. A quick tap is all it takes — flow, mood, symptoms or a note, all optional.</p></div>`;
+  const mood = e.mood && MOODS.find((m) => m.id === e.mood);
+  const chips = [
+    e.flow ? `<span class="chip">${FLOW_ICON[e.flow].replace('<svg ', '<svg width="22" height="18" style="color:var(--period)" ')}${FLOW_LABEL[e.flow]}${PERIOD_FLOWS.includes(e.flow) ? ' flow' : ''}</span>` : '<span class="chip">No bleeding</span>',
+    mood ? `<span class="chip"><span class="emo" aria-hidden="true">${mood.emoji}</span>${mood.label}</span>` : '',
+    ...e.symptoms.map((k) => { const s = SYMPTOMS.find((x) => x[0] === k); return s ? `<span class="chip"><span class="emo" aria-hidden="true">${s[2]}</span>${s[1]}</span>` : ''; }),
+  ].join('');
+  return `<div class="card today-log"><h2>📝 Today’s log <span class="chip ok">✓ Saved</span></h2><div class="chips">${chips}</div>${e.note ? `<p class="small note-preview">“${esc(e.note)}”</p>` : ''}</div>`;
+}
+
+function insightsPeek() {
+  const ps = planState();
+  const a = analyse();
+  const ph = PHASES.find((p) => p.id === ps.phase);
+  return `<a class="card insight-peek" href="#/tracker/insights">
+    <h2>📊 Insights</h2>
+    ${ph ? `<p><span class="emo" aria-hidden="true">${ph.emoji}</span> <strong>${esc(ph.title)}</strong> — ${esc(ph.tips[0][0])}</p>` : '<p class="muted">Set an expected date or log your periods to get a phase-by-phase plan.</p>'}
+    <p class="small muted">${a.periods.length >= 3 ? `${a.periods.length} periods logged · cycles ${a.steadiness ? a.steadiness.toLowerCase() : '—'}` : `${a.periods.length} of 3 periods logged for full charts`} · Open Insights →</p>
+  </a>`;
+}
+
+/** Little critters of today's species playing in the background. */
+function critters(t) {
+  const items = [0, 1, 2].map((i) => `<span class="critter c${i}" aria-hidden="true">${mateSVG({ species: t.species, colors: t.char, expr: i === 1 ? 'yum' : 'happy', tid: t.id, label: '' })}<span class="c-toy">${t.toy}</span></span>`).join('');
+  return `<div class="critters" aria-hidden="true">${items}</div>`;
+}
+
+function today() {
+  const t = currentTheme();
+  const s = store.get().settings;
+  const iso = todayIso();
+  const st = status(iso);
+  const loggedToday = store.getDay(iso);
+  const tod = timeOfDay();
+  const line = greeting({ theme: t, st, vibe: vibe(), logged: !!loggedToday, nudge: s.nudge });
+  const name = s.name ? `, ${esc(s.name)}` : '';
+  const tomorrow = themeForDate(addDays(new Date(), 1));
+  const pinned = s.themeMode === 'pinned';
+  const showExpect = !st.est && st.kind !== 'period' && st.kind !== 'period-maybe';
+  main.innerHTML = `
+  <section class="page">
+    ${demoBanner()}
+    <div class="today stagger">
+      <div class="card scene tod-${tod}">
+        <div class="rug" aria-hidden="true"></div>
+        ${critters(t)}
+        <div class="scene-inner">
+          <div class="scene-copy">
+            <p class="eyebrow"><span aria-hidden="true">${TOD[tod].emoji}</span> ${TOD[tod].word}${name}</p>
+            <h1>Today with ${esc(t.mate)}</h1>
+            <p class="date">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            <p class="bubble" aria-live="polite">${esc(line)}</p>
+            <p class="next-mate small">${pinned ? `${esc(t.mate)} is pinned as your mate. <a href="#/settings">Daily mates</a>` : `Tomorrow: <strong>${esc(tomorrow.mate)}</strong> the ${esc(tomorrow.speciesName)} ${mateSVG({ species: tomorrow.species, colors: tomorrow.char, expr: 'wink', tid: tomorrow.id, label: '' })}`}</p>
+          </div>
+          <div class="scene-art">
+            <div class="window" aria-hidden="true"><span class="sky-thing"></span><i class="star s1"></i><i class="star s2"></i></div>
+            <button class="scene-mate" data-poke aria-label="Play with ${esc(t.mate)}">${mate({ idle: true, expr: tod === 'night' ? 'sleepy' : 'idle' })}</button>
+            <p class="scene-play small" aria-hidden="true">${t.toy} ${esc(t.mate)} is ${esc(t.play)}</p>
+          </div>
+        </div>
+      </div>
+      <div class="card status-card">
+        ${statusHTML(st, iso)}
+      </div>
+      <div class="card soft today-actions">
+        <button class="btn big" data-log="${iso}">${ICONS.plus}${loggedToday ? 'Edit today’s log' : 'Log today'}</button>
+        <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <a class="btn ghost" href="#/tracker">${ICONS.tracker}Calendar</a>
+          <button class="btn ghost" data-range>${ICONS.edit}Log past dates</button>
+        </div>
+      </div>
+      ${todayLogCard(iso)}
+      ${showExpect ? expectCardHTML() : ''}
+      ${insightsPeek()}
+      <div class="mini-links">
+        <a class="mini-link" href="#/play/${st.kind === 'period' ? 'cozy' : 'snack'}">${badge(st.kind === 'period' ? 'blanket' : 'heart')}<strong>${st.kind === 'period' ? 'Cozy Corner' : `Feed ${esc(t.mate)}`}</strong><span>${st.kind === 'period' ? 'A tiny, optional moment' : 'Snack Time in the Game Garden'}</span></a>
+        <a class="mini-link" href="#/guide/${st.kind === 'period' || st.kind === 'period-maybe' ? 'comfort' : st.kind === 'late' ? 'late' : 'expect'}">${badge('guide')}<strong>${st.kind === 'period' || st.kind === 'period-maybe' ? 'Comfort ideas' : st.kind === 'late' ? 'Late periods' : 'Period basics'}</strong><span>From trusted health sources</span></a>
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ================= DAY SHEET ================= */
+function openDay(iso) {
+  const t = currentTheme();
+  const e = store.getDay(iso) || { flow: null, symptoms: [], mood: null, note: '' };
+  const future = iso > todayIso();
+  const flowOpt = (v, label) => `<label class="choice"><input type="radio" name="flow" value="${v}" ${((e.flow || 'none') === v) ? 'checked' : ''} ${future ? 'disabled' : ''}>${FLOW_ICON[v]}<span>${label}</span></label>`;
+  const dlg = openSheet(`
+    <form method="dialog" data-day-form>
+      <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'idle', label: '' })}</div>
+        <div><h2 id="sheet-title">${niceDate(iso, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
+        ${iso === todayIso() ? '<span class="chip">Today</span>' : ''}</div></div>
+      ${future ? '<p class="notice small">This day hasn’t happened yet, so it can’t be logged.</p>' : ''}
+      <fieldset class="field"><legend>Bleeding</legend>
+        <div class="flows">${flowOpt('none', 'None')}${flowOpt('spotting', 'Spotting')}${flowOpt('light', 'Light')}${flowOpt('medium', 'Medium')}${flowOpt('heavy', 'Heavy')}</div>
+        <p class="hint" style="margin-top:8px">Light, medium and heavy count as period days. Spotting is saved, but doesn’t start a period.</p>
+      </fieldset>
+      <fieldset class="field"><legend>Anything else? <span class="muted small">(optional)</span></legend>
+        <div class="chips">${SYMPTOMS.map(([v, l, em]) => `<label class="tog"><input type="checkbox" name="sym" value="${v}" ${e.symptoms.includes(v) ? 'checked' : ''} ${future ? 'disabled' : ''}><span class="emo" aria-hidden="true">${em}</span>${l}</label>`).join('')}</div>
+      </fieldset>
+      <fieldset class="field"><legend>Mood <span class="muted small">(optional)</span></legend>
+        <div class="chips">${MOODS.map((m) => `<label class="tog"><input type="radio" name="mood" value="${m.id}" ${e.mood === m.id ? 'checked' : ''} ${future ? 'disabled' : ''}><span class="emo" aria-hidden="true">${m.emoji}</span>${m.label}</label>`).join('')}
+        <label class="tog"><input type="radio" name="mood" value="" ${!e.mood ? 'checked' : ''} ${future ? 'disabled' : ''}>Skip</label></div>
+      </fieldset>
+      <div class="field"><label for="note">Note <span class="muted small">(optional, stays on this device)</span></label>
+        <textarea id="note" name="note" maxlength="500" placeholder="Anything you want to remember…" ${future ? 'disabled' : ''}>${esc(e.note)}</textarea></div>
+      <div class="sheet-actions">
+        ${store.getDay(iso) ? `<button type="button" class="btn danger small" data-del>${ICONS.trash}Delete</button>` : '<span></span>'}
+        <div class="btn-row" style="flex:1;justify-content:flex-end">
+          <button type="button" class="btn ghost" data-cancel>Cancel</button>
+          <button type="submit" class="btn primary-save" ${future ? 'disabled' : ''}>${ICONS.check}Save</button>
+        </div>
+      </div>
+    </form>`);
+  const sheetMate = $('.mate-mini .mate', dlg);
+  dlg.addEventListener('change', (ev) => {
+    if (ev.target.name === 'flow') {
+      const heavy = ev.target.value === 'heavy';
+      expr(sheetMate, heavy ? 'care' : ev.target.value === 'none' ? 'idle' : 'happy');
+      if (!heavy) react(sheetMate, 'nod');
+    }
+    if (ev.target.name === 'mood') {
+      const m = MOODS.find((x) => x.id === ev.target.value);
+      expr(sheetMate, m ? m.e : 'idle');
+      if (m) react(sheetMate, m.id === 'angry' ? 'flinch' : ['low', 'sore', 'tense'].includes(m.id) ? 'nod' : t.signature);
+    }
+    if (ev.target.name === 'sym' && ev.target.checked) react(sheetMate, ev.target.value === 'cramps' ? 'nod' : 'bounce');
+  });
+  $('[data-cancel]', dlg).addEventListener('click', () => dlg.close());
+  const del = $('[data-del]', dlg);
+  if (del) del.addEventListener('click', async () => {
+    dlg.close();
+    if (await confirmDialog({ title: 'Delete this day?', body: `This removes everything logged for ${niceDate(iso)}.`, ok: 'Delete', danger: true })) {
+      store.deleteDay(iso);
+      toast('Deleted. That day is clear now.', { e: 'idle', kind: 'nod' });
+      route();
+    }
+  });
+  $('[data-day-form]', dlg).addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const flow = f.get('flow') === 'none' ? null : f.get('flow');
+    const symptoms = f.getAll('sym');
+    const entry = { flow, symptoms, mood: f.get('mood') || null, note: (f.get('note') || '').trim() };
+    store.saveDay(iso, entry);
+    dlg.close();
+    afterSave(iso, entry, t);
+  });
+}
+
+function expectLine(r) {
+  return r.diff === 0 ? 'And it came right on your expected date! 🎯 Noted in Insights.' : `It came ${Math.abs(r.diff)} day${Math.abs(r.diff) === 1 ? '' : 's'} ${r.diff > 0 ? 'later' : 'earlier'} than you expected — that’s very normal. Noted in Insights. 📊`;
+}
+
+function afterSave(iso, entry, t) {
+  const empty = !entry.flow && !entry.symptoms.length && !entry.mood && !entry.note;
+  const script = reactionScript(entry, vibe(), t);
+  const d = parse(iso);
+  if (location.hash.startsWith('#/tracker')) { calMonth = new Date(d.getFullYear(), d.getMonth(), 1, 12); selected = iso; }
+  route();
+  const cell = $(`[data-day="${iso}"]`);
+  if (cell) cell.classList.add('just-saved');
+  if (!store.lastSaveOk) return; // the storage warning explains what happened
+  if (empty) { toast('Saved — nothing logged for that day.', { e: 'idle', kind: 'nod' }); return; }
+  const res = store.resolveExpectation();
+  sfx(script.gentle ? 'gentle' : 'save');
+  const lines = res ? [...script.lines, expectLine(res)] : script.lines;
+  moment({ lines, e: script.e, exprs: script.exprs, kind: script.kind, fx: script.fx, gentle: script.gentle });
+  const pageMate = $('.scene-mate .mate') || $('[data-cal-mate] .mate');
+  if (pageMate) cheer(pageMate, script.gentle ? { e: 'care', kind: 'nod', settle: 'idle', hold: 2200 } : { e: script.e, fx: script.fx || 'heart' });
+  const hop = $('.j-hopper .mate');
+  if (hop) react(hop, script.gentle ? 'nod' : 'hop');
+}
+
+function openRange() {
+  const iso = todayIso();
+  const start = fmt(addDays(parse(iso), -4));
+  const dlg = openSheet(`
+    <form method="dialog" data-range-form novalidate>
+      <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'idle', label: '' })}</div><h2 id="sheet-title">Log a past period</h2></div>
+      <p class="small muted">Pick the first and last day you bled. You can fine-tune each day afterwards.</p>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
+        <div class="field"><label for="r-start">First day</label><input type="date" id="r-start" name="start" value="${start}" max="${iso}" required></div>
+        <div class="field"><label for="r-end">Last day</label><input type="date" id="r-end" name="end" value="${iso}" max="${iso}" required></div>
+      </div>
+      <div class="field"><label for="r-flow">Usual flow</label><select id="r-flow" name="flow"><option value="light">Light</option><option value="medium" selected>Medium</option><option value="heavy">Heavy</option></select></div>
+      <p class="small" data-range-msg role="alert"></p>
+      <div class="sheet-actions"><span></span><div class="btn-row"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn" type="submit">${ICONS.check}Save period</button></div></div>
+    </form>`);
+  $('[data-cancel]', dlg).addEventListener('click', () => dlg.close());
+  $('[data-range-form]', dlg).addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const s = f.get('start'), e = f.get('end');
+    const msg = $('[data-range-msg]', dlg);
+    const warn = (t) => { msg.textContent = t; sfx('warn'); };
+    if (!s || !e) { warn('Please choose both dates.'); return; }
+    if (e < s) { warn('The last day needs to be on or after the first day.'); return; }
+    if (e > iso) { warn('Future days can’t be logged yet.'); return; }
+    if (s > iso) { warn('Future days can’t be logged yet.'); return; }
+    if (s < '1900-01-01') { warn('Please pick a date after 1900.'); return; }
+    if (diffDays(parse(s), parse(e)) > 14) { warn('That’s more than 15 days. Please log long bleeds day by day — and if bleeding lasts this long, it’s worth talking to a doctor.'); return; }
+    const n = store.logRange(s, e, f.get('flow'));
+    const res = store.resolveExpectation();
+    if (res) setTimeout(() => toast(expectLine(res), { e: 'happy', ms: 5200 }), 900);
+    dlg.close();
+    const d = parse(s);
+    calMonth = new Date(d.getFullYear(), d.getMonth(), 1, 12);
+    if (store.lastSaveOk) sfx('save');
+    if (store.lastSaveOk) toast(`Saved ${n} day${n > 1 ? 's' : ''}: ${niceDate(s, { month: 'short', day: 'numeric' })} – ${niceDate(e, { month: 'short', day: 'numeric' })}.`);
+    location.hash === '#/tracker' ? route() : (location.hash = '#/tracker');
+  });
+}
+
+/* ================= TRACKER ================= */
+function calendarHTML() {
+  const s = store.get().settings;
+  const days = store.get().days;
+  const iso = todayIso();
+  const est = estimate();
+  const exp = store.get().expected ? store.get().expected.date : null;
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const first = new Date(y, m, 1, 12);
+  const offset = (first.getDay() - s.weekStart + 7) % 7;
+  const start = addDays(first, -offset);
+  const dows = Array.from({ length: 7 }, (_, i) => addDays(start, i).toLocaleDateString(undefined, { weekday: 'short' }));
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const d = addDays(start, i);
+    const di = fmt(d);
+    const e = days[di];
+    const period = isPeriodDay(e);
+    const maybe = !period && est && di >= est.from && di <= est.to && di >= iso;
+    const cls = ['day', d.getMonth() !== m ? 'out' : '', period ? 'period' : '', e && e.flow === 'spotting' ? 'spot' : '', maybe ? 'maybe' : '', di === exp ? 'expected' : '', di === iso ? 'today' : '', di === selected ? 'selected' : ''].join(' ');
+    const drops = period ? { light: 1, medium: 2, heavy: 3 }[e.flow] : 0;
+    const extra = e && (e.symptoms.length || e.mood || e.note);
+    const label = [
+      d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
+      di === iso ? 'today' : '',
+      period ? `period day, ${e.flow} flow` : e && e.flow === 'spotting' ? 'spotting' : '',
+      maybe ? 'possible period start (estimate)' : '',
+      di === exp ? 'your expected start date' : '',
+      extra ? 'has notes or symptoms' : '',
+    ].filter(Boolean).join(', ');
+    cells += `<button class="${cls}" data-day="${di}" aria-label="${label}">
+      <span aria-hidden="true">${d.getDate()}</span>
+      <span class="marks" aria-hidden="true">${MINI_DROP.repeat(drops)}${maybe ? '<span class="tilde">~</span>' : ''}${e && e.flow === 'spotting' ? '<span class="tilde" style="color:var(--period)">•</span>' : ''}${di === exp && !period ? '<span class="tilde">★</span>' : ''}</span>
+      ${extra ? '<span class="note-dot" aria-hidden="true"></span>' : ''}
+    </button>`;
+  }
+  return `
+    <div class="cal-head">
+      <button class="btn ghost icon" data-month="-1" aria-label="Previous month">${ICONS.left}</button>
+      <h2 aria-live="polite">${calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
+      <button class="btn ghost icon" data-month="1" aria-label="Next month">${ICONS.right}</button>
+    </div>
+    <div class="cal-grid" role="group" aria-label="Calendar days">
+      ${dows.map((w) => `<div class="cal-dow" aria-hidden="true">${w}</div>`).join('')}
+      ${cells}
+    </div>
+    <ul class="legend" style="margin-top:12px">
+      <li><span class="bead p"></span>Period day (drops = flow)</li>
+      <li><span class="bead" style="box-shadow:inset 0 0 0 2px var(--period)"></span>Spotting</li>
+      <li><span class="bead w"></span>Possible start ~</li>
+      <li><span class="star-key" aria-hidden="true">★</span>Your expected date</li>
+      <li><span class="bead t"></span>Today</li>
+      <li><span class="bead" style="background:var(--accent);width:9px;height:9px"></span>Notes / symptoms</li>
+    </ul>`;
+}
+
+function trackerTabs(ins) {
+  return `<div class="play-tabs" role="tablist" aria-label="Tracker sections">
+      <a role="tab" class="ptab ${ins ? '' : 'on'}" aria-selected="${!ins}" href="#/tracker">📅 Calendar</a>
+      <a role="tab" class="ptab ${ins ? 'on' : ''}" aria-selected="${ins}" href="#/tracker/insights">📊 Insights</a>
+    </div>`;
+}
+
+function tracker(sub) {
+  if (sub === 'insights') {
+    main.innerHTML = `<section class="page">${demoBanner()}
+      <div class="page-head"><div><p class="eyebrow">${ICONS.tracker.replace('<svg ', '<svg width="18" height="18" ')}Tracker</p><h1>Insights</h1><p>Your patterns, your plan, and how your expected dates turned out.</p></div></div>
+      ${trackerTabs(true)}${insightsHTML()}</section>`;
+    return;
+  }
+  const t = currentTheme();
+  const periods = getPeriods();
+  const est = estimate(periods);
+  const st = status();
+  const recent = [...periods].reverse().slice(0, 8);
+  main.innerHTML = `
+  <section class="page">
+    ${demoBanner()}
+    <div class="page-head"><div><p class="eyebrow">${ICONS.tracker.replace('<svg ', '<svg width="18" height="18" ')}Tracker</p><h1>Your calendar</h1><p>Tap any day to log, edit or delete it.</p></div>
+      <div data-cal-mate style="width:84px">${mate({ idle: true })}</div></div>
+    ${trackerTabs(false)}
+    ${st.kind !== 'empty' ? `<div class="card journey-card">${journeyBar(st, todayIso())}</div>` : ''}
+    <div class="tracker">
+      <div class="card">
+        ${calendarHTML()}
+        <div class="cal-quick">
+          <button class="btn" data-log="${todayIso()}">${ICONS.plus}Log today</button>
+          <button class="btn ghost" data-range>${ICONS.edit}Log past dates</button>
+          ${st.kind === 'period' || st.kind === 'period-maybe' ? `<button class="btn ghost" data-ended style="grid-column:1/-1">My period has ended</button>` : ''}
+          <button class="btn ghost small" data-month="0" style="grid-column:1/-1">Jump to this month</button>
+        </div>
+      </div>
+      <div class="grid">
+        ${expectCardHTML()}
+        <div class="card">
+          <h2>Looking ahead</h2>
+          ${est ? `
+            <div class="stat-row">
+              <div class="stat"><b>${est.avgCycle}</b><span>avg. cycle (days)</span></div>
+              <div class="stat"><b>${est.avgLength}</b><span>avg. period (days)</span></div>
+              <div class="stat"><b>±${est.spread}</b><span>wiggle room (days)</span></div>
+            </div>
+            ${estLine(est)}
+            ${st.kind === 'late' ? `<div class="notice">${ICONS.moon}<p class="small">No period logged in that window yet. Late periods are common. If it’s arrived, log the first day. <a href="#/guide/late">Read about late or missed periods</a>.</p></div>` : ''}
+          ` : `<p>${periods.length === 0 ? 'No periods logged yet.' : 'One period logged so far.'} I need at least two logged periods before I can make even a rough guess — so for now, no estimate.</p>`}
+          <p class="small muted">Cycles and periods vary from person to person and month to month. A period lasting roughly 4–7 days is a general reference, not a rule. Estimates are based only on what you log, can be wrong, and <strong>can’t be used as contraception</strong>.</p>
+        </div>
+        <div class="card">
+          <h2>Logged periods</h2>
+          ${recent.length ? `<ul class="history">${recent.map((p) => `
+            <li>
+              <span class="h-dot" aria-hidden="true">${p.length}</span>
+              <div class="h-main"><strong>${niceDate(p.start, { month: 'short', day: 'numeric' })} – ${niceDate(p.end, { month: 'short', day: 'numeric', year: 'numeric' })}</strong>
+                <span>${p.length} day${p.length > 1 ? 's' : ''}${p.cycle ? ` · next began ${p.cycle} days later` : ' · most recent'}</span></div>
+              <button class="btn ghost icon" data-goto="${p.start}" aria-label="Edit period starting ${niceDate(p.start)}">${ICONS.edit}</button>
+              <button class="btn ghost icon" data-delp="${p.start}" aria-label="Delete period starting ${niceDate(p.start)}">${ICONS.trash}</button>
+            </li>`).join('')}</ul>` : `<p class="muted">Periods you log will appear here, with their length and the gap between them.</p>`}
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ================= PLAY ================= */
+function playProgress() {
+  const p = progress();
+  const ch = todaysChallenge();
+  const next = Object.keys(UNLOCKS).map(Number).find((l) => l > p.level);
+  const dots = weekDots();
+  return `<div class="play-progress">
+    <div class="card pp-level">
+      <div class="lv-badge" aria-hidden="true">${p.level}</div>
+      <div><h2>Puffkin level ${p.level}</h2>
+        <div class="progress big" role="progressbar" aria-label="Hearts to next level" aria-valuemin="0" aria-valuemax="${p.need}" aria-valuenow="${p.into}"><i style="width:${p.pct}%"></i></div>
+        <p class="small muted">💗 ${p.xp} hearts${next ? ` · Level ${next} unlocks: ${esc(UNLOCKS[next])}` : ''}</p></div>
+    </div>
+    <a class="card pp-daily ${ch.done ? 'done' : ''}" href="#/play/${ch.game}">
+      <h2>${ch.done ? '✅' : '🎯'} Today’s challenge</h2>
+      <p>${esc(ch.text)}</p>
+      <p class="small muted">${ch.done ? 'Done! A new one arrives tomorrow.' : `Best today: ${ch.best} / ${ch.goal} · +40 💗`}</p>
+    </a>
+    <div class="card pp-week">
+      <h2>🗓️ This week</h2>
+      <div class="week-dots">${dots.map((d) => `<span class="${d.on ? 'on' : ''} ${d.today ? 'today' : ''}" title="${d.d}">${d.on ? '💗' : ''}</span>`).join('')}</div>
+      <p class="small muted">Days you played. Skipping a day never resets anything.</p>
+    </div>
+  </div>`;
+}
+
+function play(sub) {
+  if (sub && Object.prototype.hasOwnProperty.call(RUNNERS, sub)) { RUNNERS[sub](main); return; }
+  if (sub && Object.prototype.hasOwnProperty.call(GAME_RUNNERS, sub)) { GAME_RUNNERS[sub](main); return; }
+  const games = sub === 'games';
+  const stickers = store.get().play.stickers;
+  const garden = store.get().play.garden;
+  const t = currentTheme();
+  const total = THEMES.length * (ACTIVITIES.length + GAMES.length + 1);
+  const badgeFor = (act) => ICONS[BADGE_ICON[act] || GAME_BADGE[act] || (act === 'academy' ? 'guide' : 'sparkle')];
+  const flowerSvg = (i) => `<svg viewBox="0 0 32 44" aria-hidden="true"><path d="M16 44V22" stroke="#5F9E63" stroke-width="3"/><g fill="${['#F48AA0', '#FFD75E', '#BBA9FF', '#FF9C57'][i % 4]}"><circle cx="16" cy="9" r="6"/><circle cx="23" cy="16" r="6"/><circle cx="16" cy="23" r="6"/><circle cx="9" cy="16" r="6"/></g><circle cx="16" cy="16" r="4" fill="#fff"/></svg>`;
+  main.innerHTML = `
+  <section class="page">
+    <div class="page-head"><div><p class="eyebrow">${ICONS.play.replace('<svg ', '<svg width="18" height="18" ')}Play</p><h1>${games ? `Game Garden with ${esc(t.mate)}` : 'Calm corner'}</h1>
+      <p>${games ? 'Cute little games — feed, dress up, garden and catch treats with today’s mate.' : 'Quick, soothing moments. No scores, no timers, no health info needed.'}</p></div></div>
+    <div class="play-tabs" role="tablist" aria-label="Play sections">
+      <a role="tab" class="ptab ${games ? '' : 'on'}" aria-selected="${!games}" href="#/play">🌿 Calm corner</a>
+      <a role="tab" class="ptab ${games ? 'on' : ''}" aria-selected="${games}" href="#/play/games">🎮 Game garden</a>
+    </div>
+    ${playProgress()}
+    <div class="play-grid stagger">
+      ${games ? GAMES.map((g) => `
+        <a class="ticket game" href="#/play/${g.id}">
+          <span class="t-art">${mate({ expr: g.e, prop: g.prop || '', label: '' })}<span class="t-emoji" aria-hidden="true">${g.emoji}</span></span>
+          <span><h3>${g.title}</h3><p>${g.blurb}</p>${g.tag ? `<span class="chip">${g.tag}</span>` : ''}${store.get().play.best[g.id] ? `<span class="chip">⭐ Best ${store.get().play.best[g.id]}</span>` : ''}</span>
+        </a>`).join('') : ACTIVITIES.map((a) => `
+        <a class="ticket" href="#/play/${a.id}">
+          <span class="t-art">${mate({ expr: a.e, prop: a.prop || '', label: '' })}</span>
+          <span><h3>${a.title}</h3><p>${a.blurb}</p><span class="chip">${a.time}</span></span>
+        </a>`).join('')}
+    </div>
+    <div class="grid" style="margin-top:18px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))">
+      <div class="card stitched">
+        <h2>Sticker shelf</h2>
+        <p class="small muted">Finish an activity, game or Partner Academy level to earn a sticker of the mate you’re with. A new mate visits every day — collect the whole family!</p>
+        <div class="shelf">${stickers.length ? stickers.map((sid) => {
+          const [act, tid] = sid.split(':');
+          const th = themeById(tid);
+          return `<span class="sticker" title="${esc(th.mate)} · ${esc(act)}">${mateSVG({ species: th.species, colors: th.char, expr: 'happy', tid: th.id, label: `${th.mate} sticker` })}<span class="badge">${badgeFor(act)}</span></span>`;
+        }).join('') : '<p class="muted">No stickers yet — they’ll collect here.</p>'}</div>
+        <p class="small muted" style="margin-top:8px">${stickers.length} of ${total} collected</p>
+      </div>
+      <div class="card stitched">
+        <h2>Your garden</h2>
+        <p class="small muted">Petal Match and Sprout Garden both plant flowers here.</p>
+        <div class="garden" role="img" aria-label="${garden} flower${garden === 1 ? '' : 's'} in your garden">${garden ? Array.from({ length: garden }, (_, i) => flowerSvg(i)).join('') : '<p class="muted">Nothing planted yet.</p>'}</div>
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ================= GUIDE ================= */
+function srcList(keys) {
+  return `<div class="sources"><h3>Sources</h3><ul>${keys.map((k) => {
+    const s = SOURCES[k];
+    return `<li><a href="${s.url}" target="_blank" rel="noopener noreferrer">${esc(s.org)} — ${esc(s.title)}<span class="sr-only"> (opens in a new tab)</span></a> <span class="date">· ${esc(s.date)}</span></li>`;
+  }).join('')}</ul></div>`;
+}
+
+const QUIZ_LEN = 7;
+let quizIdx = 0, quizScore = 0, quizStreak = 0, quizSet = null;
+const quizQs = () => (quizSet ||= [...QUIZ].sort(() => Math.random() - 0.5).slice(0, QUIZ_LEN));
+function quizHTML() {
+  if (quizIdx >= QUIZ_LEN) {
+    return `<div class="quiz-q"><p class="quiz-num">All done!</p><h3>You got ${quizScore} of ${QUIZ_LEN} ${quizScore >= QUIZ_LEN - 1 ? '— superstar! 🌟' : '— nice learning together! 💛'}</h3><p class="small muted">Best score: ${Math.max(store.get().play.best.quiz || 0, quizScore)}/${QUIZ_LEN} · ${QUIZ.length} questions in the deck — play again for a new mix.</p></div>
+      <div class="btn-row"><button class="btn small" data-quiz-reset>Play again</button></div>`;
+  }
+  const q = quizQs()[quizIdx];
+  return `<div class="quiz-q"><p class="quiz-num">Question ${quizIdx + 1} of ${QUIZ_LEN}${quizStreak >= 2 ? ` · 🔥 ${quizStreak} in a row` : ''}</p><h3>“${esc(q.q)}”</h3></div>
+    <div class="btn-row quiz-answers"><button class="btn" data-quiz="fact">✅ Fact</button><button class="btn accent" data-quiz="myth">🙅 Myth</button></div>
+    <div class="quiz-why" data-quiz-why hidden></div>`;
+}
+
+function guideTabs(partners) {
+  return `<div class="play-tabs" role="tablist" aria-label="Guide sections">
+      <a role="tab" class="ptab ${partners ? '' : 'on'}" aria-selected="${!partners}" href="#/guide">🌸 For you</a>
+      <a role="tab" class="ptab ${partners ? 'on' : ''}" aria-selected="${partners}" href="#/guide/partners">👋 For guys & partners</a>
+    </div>`;
+}
+
+function guide(sub) {
+  const read = store.get().play.read;
+  if (sub === 'partners' || sub === 'academy') {
+    const p = academyProgress();
+    main.innerHTML = `
+    <section class="page">
+      <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>For guys & partners</h1>
+        <p>Partner Academy: ${p.pct}% · ${esc(p.rank)}</p></div></div>
+      ${guideTabs(true)}
+      ${partnersHTML()}
+      <p class="small muted" style="margin-top:18px">Facts are summarised from the linked sources (checked 1 November 2026). Support tips are Puffkin’s friendly suggestions.</p>
+    </section>`;
+    bindAcademy(main);
+    if (sub === 'academy') setTimeout(() => $('#topic-academy')?.scrollIntoView({ block: 'start', behavior: motionOn() ? 'smooth' : 'auto' }), 60);
+    return;
+  }
+  main.innerHTML = `
+  <section class="page">
+    <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>Gentle, honest info</h1>
+      <p>${read.length} of ${TOPICS.length} topics read ${'🌸'.repeat(read.length)}</p></div></div>
+    ${guideTabs(false)}
+    <div class="guide-top">
+      <div class="card guide-intro">
+        ${mate({ expr: 'care' })}
+        <div>
+          <p style="margin-bottom:6px"><strong>General information, written in plain language and based on the public-health and clinical sources listed under each topic.</strong></p>
+          <p class="small muted" style="margin:0">It can’t diagnose you or replace advice from a doctor, nurse or pharmacist. Advice, medicines and services differ by age and country — if you’re a young teen, a parent, carer, school nurse or other trusted adult can help you get support.</p>
+        </div>
+      </div>
+      <a class="urgent-cta" href="#/guide/urgent" data-jump="urgent">${badge('alert', 'period')}<span><strong>Need help now?</strong>Signs that need urgent or emergency care</span></a>
+    </div>
+    <div class="card quiz stitched" data-quiz-card>
+      <div class="quiz-mate">${mate({ expr: 'wow', idle: true })}</div>
+      <div class="quiz-body"><p class="eyebrow">🧠 Myth or fact?</p><div data-quiz-box>${quizHTML()}</div></div>
+    </div>
+    <nav class="topic-nav" aria-label="Guide topics">
+      ${TOPICS.map((tp) => `<a class="chip" href="#/guide/${tp.id}" data-jump="${tp.id}">${read.includes(tp.id) ? '✓ ' : ''}${esc(tp.title)}</a>`).join('')}
+      <a class="chip" href="#/guide/urgent" data-jump="urgent" style="border-color:var(--period)">Get help now</a>
+    </nav>
+    <div class="topics">
+      ${TOPICS.map((tp) => `
+        <article class="card topic ${tp.quiet ? 'quiet' : ''}" id="topic-${tp.id}" aria-labelledby="h-${tp.id}">
+          <div class="topic-head">${badge(tp.icon)}<div><span class="chip">${esc(tp.tag)}</span><h2 id="h-${tp.id}">${esc(tp.title)}</h2></div></div>
+          <p><strong>${esc(tp.short)}</strong></p>
+          <ul>${tp.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+          <div class="tip"><span class="tip-mate">${mate({ expr: tp.quiet ? 'care' : 'happy', label: '' })}</span><p><strong>${esc(currentTheme().mate)}’s tip:</strong> ${esc(TIPS[tp.id] || '')}</p></div>
+          <details><summary>More detail</summary><ul>${tp.more.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></details>
+          <div class="advice"><h3>${ICONS.heart.replace('<svg ', '<svg width="18" height="18" ')}Worth talking to a doctor or nurse if…</h3><ul>${tp.advice.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>
+          <button class="tog read-btn ${read.includes(tp.id) ? 'on' : ''}" data-read="${tp.id}" aria-pressed="${read.includes(tp.id)}">${read.includes(tp.id) ? '✓ Read' : 'Mark as read'}</button>
+          ${srcList(tp.sources)}
+        </article>`).join('')}
+      <article class="card urgent topic quiet" id="topic-urgent" aria-labelledby="h-urgent" style="grid-column:1/-1">
+        <h2 id="h-urgent">${ICONS.alert.replace('<svg ', '<svg width="30" height="30" style="color:var(--period)" ')}Get help now</h2>
+        <p>Don’t wait, and don’t worry about “overreacting”. These signs need prompt care.</p>
+        <div class="u-block em"><h3>Call your local emergency number or go to an emergency department if:</h3><ul>${URGENT.emergency.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>
+        <div class="u-block"><h3>Get urgent advice the same day if:</h3><ul>${URGENT.sameDay.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>
+        <h3>Emergency and advice numbers (examples)</h3>
+        <ul class="numbers">${URGENT.numbers.map(([c, n]) => `<li><b>${esc(c)}</b>${esc(n)}</li>`).join('')}</ul>
+        <p class="small muted">Numbers differ by country. If you’re not sure, call your local emergency number. Puffkin can’t contact anyone for you.</p>
+        ${srcList(URGENT.sources)}
+      </article>
+    </div>
+    <p class="small muted" style="margin-top:18px">Summaries written for Puffkin from the linked sources, checked 1 November 2026. Dates show when each source page was last reviewed or updated.</p>
+  </section>`;
+  if (sub) {
+    const el = document.getElementById(`topic-${sub}`);
+    if (el) setTimeout(() => { el.scrollIntoView({ behavior: motionOn() ? 'smooth' : 'auto', block: 'start' }); el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); }, 60);
+  }
+}
+
+function answerQuiz(ans) {
+  const q = quizQs()[quizIdx];
+  const right = (ans === 'fact') === q.fact;
+  if (right) { quizScore++; quizStreak++; } else quizStreak = 0;
+  const box = $('[data-quiz-box]');
+  $$('[data-quiz]', box).forEach((b) => (b.disabled = true));
+  const why = $('[data-quiz-why]', box);
+  why.hidden = false;
+  why.innerHTML = `<p><strong>${right ? 'Yes! 🎉' : 'Ooh, sneaky one! 🙈'}</strong> It’s a <strong>${q.fact ? 'fact' : 'myth'}</strong>. ${esc(q.why)} <span class="small muted">— ${esc(SOURCES[q.src].org)}</span></p><button class="btn small" data-quiz-next>${quizIdx + 1 < QUIZ_LEN ? 'Next question' : 'See my score'}</button>`;
+  const svg = $('.quiz-mate .mate');
+  cheer(svg, right ? { e: 'cheer', fx: 'spark', settle: 'happy' } : { e: 'eep', kind: 'wiggle', settle: 'happy' });
+  announce(`${right ? 'Correct' : 'Not quite'}. It’s a ${q.fact ? 'fact' : 'myth'}. ${q.why}`);
+}
+
+/* ================= SETTINGS ================= */
+function themeCard(th, active) {
+  const k = th.tokens;
+  const isToday = th.day === new Date().getDay();
+  return `<button class="tcard" data-theme="${th.id}" aria-pressed="${active}" style="background:${k.surface};color:${k.ink}" aria-label="${esc(th.mate)} — ${esc(th.name)}, ${DAY_NAMES[th.day]}'s mate${active ? ', active' : ''}">
+    <span class="t-scene" style="background:${k.bg};background-image:${th.pattern}">
+      <span class="t-mini" style="background:${k.surface}">${[k.period, k.period, k.surface2, k.surface2, k.surface2, k.primary, k.surface2, k.accent].map((c, i) => `<i style="background:${c};${i === 7 ? '' : `border:1.5px solid ${k.line}`}"></i>`).join('')}</span>
+      <span class="t-mode" style="background:${isToday ? k.primary : k.surface};color:${isToday ? k.onPrimary : k.ink}">${isToday ? 'Today · ' : ''}${DAY_NAMES[th.day].slice(0, 3)}</span>
+      ${mateSVG({ species: th.species, colors: th.char, expr: active ? 'happy' : 'idle', tid: th.id, label: '' })}
+    </span>
+    <span class="t-check" style="background:${k.primary};color:${k.onPrimary}">✓</span>
+    <span class="t-info"><strong>${esc(th.mate)}</strong><span style="color:${k.inkSoft}">${esc(th.name)}</span></span>
+  </button>`;
+}
+
+function soundSettingsHTML() {
+  const so = { ...SOUND_DEFAULTS, ...(store.get().settings.sound || {}) };
+  const row = (k, label, hint) => `<div class="switch-row"><div><strong>${label}</strong><div class="small muted">${hint}</div></div><span class="switch"><input type="checkbox" name="snd-${k}" ${so[k] ? 'checked' : ''} ${!so.on && k !== 'on' ? 'disabled' : ''} aria-label="${label}"><span></span></span></div>`;
+  return `<div class="sound-settings">
+    ${row('on', 'Sound effects', 'Cute taps, chimes and mate voices. Made on your device — no audio files.')}
+    <div class="field vol"><label for="snd-volume">Volume <span class="muted small" data-vol-out>${so.volume}%</span></label>
+      <input type="range" id="snd-volume" name="snd-volume" min="0" max="100" step="5" value="${so.volume}" ${so.on ? '' : 'disabled'}></div>
+    ${row('ui', 'Buttons & taps', 'Soft pops, page chimes and save sounds.')}
+    ${row('mates', 'Mate voices', 'Each mate has its own little voice. Gentle bells for caring moments.')}
+    ${row('games', 'Game sounds', 'Pops, dings and boings in the Game Garden.')}
+    ${row('celebrate', 'Celebrations', 'Sparkles for finished activities and level-ups.')}
+    <button type="button" class="btn ghost small" data-sound-test data-nosound>🔊 Test sounds</button>
+  </div>`;
+}
+
+function settings() {
+  const s = store.get().settings;
+  const t = currentTheme();
+  const storageOk = store.storageAvailable();
+  const daily = s.themeMode !== 'pinned';
+  const sw = IS_APP ? 'Always — it’s an app, so everything is already on your phone.' : 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'Ready — after this first visit, the site opens without internet.' : 'Getting ready. Reload once while online to finish offline setup.') : 'This browser doesn’t support offline mode.';
+  const seg = (name, val, label) => `<label class="tog"><input type="radio" name="${name}" value="${val}" ${String(s[name]) === String(val) ? 'checked' : ''}>${label}</label>`;
+  const sw2 = (name, label, hint, on = s[name]) => `<div class="switch-row"><div><strong>${label}</strong><div class="small muted">${hint}</div></div><span class="switch"><input type="checkbox" name="${name}" ${on ? 'checked' : ''} aria-label="${label}"><span></span></span></div>`;
+  main.innerHTML = `
+  <section class="page">
+    <div class="page-head"><div><p class="eyebrow">${ICONS.settings.replace('<svg ', '<svg width="18" height="18" ')}Settings</p><h1>Make it yours</h1><p>Mates, vibe, comfort and your data.</p></div></div>
+    <div class="settings">
+      <div class="card span-all">
+        <div class="theme-detail" data-theme-detail>
+          ${mate({ expr: 'happy', idle: true })}
+          <div>
+            <p class="eyebrow">${daily ? `${DAY_NAMES[new Date().getDay()]}’s mate` : 'Pinned mate'} · ${esc(t.name)}</p>
+            <h2 style="margin-bottom:4px">${esc(t.mate)} the ${esc(t.speciesName)}</h2>
+            <p class="bubble" aria-live="polite" data-theme-say>${esc(t.hello[0])}</p>
+            <dl><dt>Personality</dt><dd>${esc(t.personality)}</dd><dt>Motion</dt><dd>${esc(t.motion)}</dd><dt>Calendar</dt><dd>${esc(t.calendarDetail)}</dd></dl>
+            <div class="swatches" aria-hidden="true">${['bg', 'surface', 'primary', 'accent', 'period'].map((k) => `<i style="background:${t.tokens[k]}"></i>`).join('')}</div>
+          </div>
+        </div>
+        ${sw2('daily', 'New mate every day', 'A different friend (and colour theme) visits each day of the week. Turn off to keep one favourite.', daily)}
+        <h3 style="margin-top:16px">The Puffkin family</h3>
+        <p class="small muted">${daily ? 'Here’s who visits on each day. Tap a mate to pin them instead.' : `You’ve pinned ${esc(t.mate)}. Tap another mate to switch, or turn on “New mate every day”.`}</p>
+        <div class="theme-grid" role="group" aria-label="Mates">${WEEK.map((th) => themeCard(th, th.id === t.id)).join('')}</div>
+      </div>
+      <div class="card">
+        <h2>Your vibe</h2>
+        <p class="small muted">Changes how lively Puffkin feels everywhere.</p>
+        <div class="vibes compact" role="radiogroup" aria-label="Vibe">
+          ${VIBES.map((v) => `<label class="vibe-card"><input type="radio" name="vibe" value="${v.id}" ${s.vibe === v.id ? 'checked' : ''}><span class="v-emoji" aria-hidden="true">${v.emoji}</span><strong>${v.label}</strong><small>${v.blurb}</small></label>`).join('')}
+        </div>
+        <h2 style="margin-top:20px">Sounds</h2>
+        ${soundSettingsHTML()}
+        <h2 style="margin-top:20px">Comfort</h2>
+        <fieldset class="field"><legend>Motion</legend>
+          <div class="seg">${seg('motion', 'system', 'Follow my device')}${seg('motion', 'playful', 'Playful')}${seg('motion', 'minimal', 'Minimal')}</div>
+          <p class="hint" style="margin-top:8px">Minimal turns off bounces, hover pops, floating hearts, confetti and page transitions. “Follow my device” uses your system’s reduce-motion setting${mq.matches ? ' (currently on)' : ''}. The Simple vibe always uses minimal motion.</p>
+        </fieldset>
+        ${sw2('buddy', 'Corner buddy', 'Your mate hangs out in the bottom-right corner doing little activities. Hidden in the Simple vibe.')}
+        ${sw2('solid', 'Solid surfaces', 'Turns off the see-through blur on navigation bars for easier reading.')}
+        ${sw2('nudge', 'Gentle “log today?” nudge', 'Your mate asks on the Today screen if nothing is logged yet. No notifications.')}
+        <div class="field" style="margin-top:14px"><label for="name">What should your mates call you? <span class="muted small">(optional)</span></label>
+          <input type="text" id="name" name="name" maxlength="30" value="${esc(s.name)}" placeholder="Leave blank to skip" autocomplete="off"></div>
+        <fieldset class="field"><legend>Week starts on</legend><div class="seg">${seg('weekStart', 1, 'Monday')}${seg('weekStart', 0, 'Sunday')}${seg('weekStart', 6, 'Saturday')}</div></fieldset>
+        <div class="btn-row"><button class="btn ghost small" data-replay-intro>👋 Replay welcome</button><a class="btn ghost small" href="#/feedback">💬 Send feedback</a><a class="btn ghost small" href="#/about">💛 About</a></div>
+        <p class="small muted" style="margin-top:10px">Puffkin by <a href="#/about">${esc(STUDIO.name)}</a> · <a href="#/terms">Terms of Use</a> · <a href="#/privacy">Privacy Policy</a></p>
+        <div class="notice" style="margin-top:12px">${ICONS.moon}<p class="small"><strong>Reminders</strong> aren’t part of the website yet. They’re planned for the app version, where notifications can work reliably.</p></div>
+      </div>
+      <div class="card stitched">
+        <h2>Your data & privacy</h2>
+        ${storageOk ? '' : `<div class="notice" role="alert">${ICONS.alert}<p><strong>This browser is blocking storage</strong> (maybe private mode). Entries will disappear when you close this tab.</p></div>`}
+        <div class="privacy-box">
+          <div class="row">${ICONS.device}<p class="small"><strong>${IS_APP ? 'Saved only inside the app on this phone' : 'Saved only in this browser on this device'}</strong> (${IS_APP ? 'the app’s private storage' : 'browser “local storage”'}). There is no account.</p></div>
+          <div class="row">${ICONS.cloudOff}<p class="small"><strong>Nothing you log is sent to a server.</strong> No ads, no analytics, no tracking. The server only delivers the website files. Feedback is only shared if you copy, download or email it yourself.</p></div>
+          <div class="row">${ICONS.alert}<p class="small"><strong>It can be lost:</strong> clearing browsing/site data, private windows, or switching browser or device will remove or hide entries. Export a backup to keep a copy.</p></div>
+          <div class="row">${ICONS.lock}<p class="small"><strong>No passcode yet.</strong> Anyone using this browser profile can open Puffkin and see your entries.</p></div>
+          <div class="row">${ICONS.sparkle}<p class="small"><strong>Offline:</strong> ${sw}</p></div>
+        </div>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn small" data-export>${ICONS.download}Export backup</button>
+          <label class="btn ghost small" style="cursor:pointer">${ICONS.upload}Import backup<input type="file" accept="application/json,.json" data-import class="sr-only"></label>
+        </div>
+        <div class="btn-row" style="margin-top:10px">
+          ${store.get().demo ? '<button class="btn ghost small" data-clear-demo>Clear sample data</button>' : '<button class="btn ghost small" data-demo>Load sample data</button>'}
+          <button class="btn danger small" data-wipe>${ICONS.trash}Delete all my data</button>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+async function chooseTheme(id, ev) {
+  const s = store.get().settings;
+  if (s.themeMode === 'pinned' && id === s.theme) return;
+  const apply = () => { store.setSetting('theme', id); store.setSetting('themeMode', 'pinned'); applyTheme(); renderNav(); markNav('settings'); settings(); };
+  await withTransition(apply, ev.currentTarget);
+  const t = currentTheme();
+  const svg = $('[data-theme-detail] .mate');
+  cheer(svg, { e: 'cheer', fx: 'heart', settle: 'happy' });
+  const say = $('[data-theme-say]');
+  if (say) { say.textContent = `Hi! I’m ${t.mate}. ${t.hello[1]}`; say.classList.add('pop'); }
+  toast(`${t.mate} pinned. Turn on “New mate every day” to rotate again.`, { e: 'happy', ms: 4200 });
+  announce(`${t.mate} — ${t.name} pinned.`);
+}
+
+async function withTransition(apply, el) {
+  if (document.startViewTransition && lively()) {
+    const r = el?.getBoundingClientRect?.() || { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+    document.documentElement.style.setProperty('--vt-x', `${r.left + r.width / 2}px`);
+    document.documentElement.style.setProperty('--vt-y', `${r.top + r.height / 2}px`);
+    await document.startViewTransition(apply).finished.catch(() => {});
+  } else apply();
+}
+
+/* ================= events ================= */
+document.addEventListener('click', async (ev) => {
+  const el = ev.target.closest('[data-log],[data-range],[data-day],[data-month],[data-goto],[data-delp],[data-ended],[data-demo],[data-clear-demo],[data-poke],[data-theme],[data-export],[data-wipe],[data-jump],[data-quiz],[data-quiz-next],[data-quiz-reset],[data-read],[data-replay-intro],[data-expect-clear],[data-sound-test]');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.log) return openDay(d.log);
+  if ('range' in d) return openRange();
+  if (d.day) {
+    selected = d.day;
+    const sd = parse(d.day);
+    if (sd.getMonth() !== calMonth.getMonth()) { calMonth = new Date(sd.getFullYear(), sd.getMonth(), 1, 12); }
+    $$('.day.selected').forEach((x) => x.classList.remove('selected'));
+    el.classList.add('selected');
+    return openDay(d.day);
+  }
+  if (d.month !== undefined) {
+    const n = Number(d.month);
+    calMonth = n === 0 ? (() => { const x = new Date(); return new Date(x.getFullYear(), x.getMonth(), 1, 12); })() : new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1, 12);
+    tracker();
+    const m = $('[data-cal-mate] .mate');
+    if (m && n !== 0) react(m, 'nod');
+    return;
+  }
+  if (d.goto) { const g = parse(d.goto); calMonth = new Date(g.getFullYear(), g.getMonth(), 1, 12); selected = d.goto; tracker(); window.scrollTo({ top: 0 }); toast('Tap any day of that period to change its flow, or delete it.', { e: 'idle', kind: 'nod' }); return; }
+  if (d.delp) {
+    const p = getPeriods().find((x) => x.start === d.delp);
+    if (p && await confirmDialog({ title: 'Delete this period?', body: `This removes the bleeding entries from ${niceDate(p.start)} to ${niceDate(p.end)}. Notes and symptoms on those days are kept.`, ok: 'Delete period', danger: true })) {
+      store.deletePeriod(p); toast('Period deleted.', { e: 'idle', kind: 'nod' }); tracker();
+    }
+    return;
+  }
+  if ('ended' in d) {
+    const last = getPeriods().slice(-1)[0];
+    toast(`Got it. Your period ends on the last day you logged (${niceDate(last.end, { month: 'short', day: 'numeric' })}). Nothing else to do.`, { e: 'happy', ms: 5200 });
+    return;
+  }
+  if ('demo' in d) { store.loadDemo(); toast('Sample data loaded — four made-up periods. Clear it any time.', { e: 'wink', ms: 4200 }); route(); return; }
+  if ('clearDemo' in d) {
+    if (await confirmDialog({ title: 'Clear sample data?', body: 'This removes the sample entries. Your settings and stickers stay.', ok: 'Clear it', e: 'idle' })) { store.clearData(); toast('Sample data cleared. Fresh start!'); route(); }
+    return;
+  }
+  if ('poke' in d && !el.closest('.stage')) {
+    const t = currentTheme();
+    const svg = $('.mate', el);
+    const b = $('.scene .bubble');
+    const pool = vibe() === 'funny' ? t.funny : t.hello;
+    if (b) { b.textContent = pool[Math.floor(Math.random() * pool.length)]; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    // whole-body play: wave, dance, spin, jump or the mate's signature move
+    const moves = ['wave', 'dance', 'spin', 'jump', t.signature];
+    cheer(svg, { e: Math.random() > 0.5 ? 'wink' : 'cheer', kind: moves[Math.floor(Math.random() * moves.length)], fx: 'heart' });
+    return;
+  }
+  if (d.theme && el.classList.contains('tcard')) return chooseTheme(d.theme, { currentTarget: el });
+  if ('export' in d) {
+    if (IS_APP) {
+      // Android's web view can't download files, so the app hands the backup over as copyable text.
+      const json = store.exportJSON();
+      const dlg = openSheet(`<div class="sheet-head"><h2 id="sheet-title">Your backup</h2></div>
+        <p class="small muted">Copy this text and keep it somewhere private (for example a notes app or an email to yourself). To restore, save it as a .json file and use Import backup.</p>
+        <textarea readonly rows="8" data-backup-text>${esc(json)}</textarea>
+        <div class="sheet-actions"><button type="button" class="btn ghost" data-close>Close</button><button type="button" class="btn" data-copy-backup>Copy backup</button></div>`);
+      dlg.addEventListener('click', async (e2) => {
+        if (e2.target.closest('[data-close]')) dlg.close();
+        if (e2.target.closest('[data-copy-backup]')) {
+          try { await navigator.clipboard.writeText(json); toast('Backup copied. Paste it somewhere private.', { e: 'happy' }); }
+          catch { const ta = $('[data-backup-text]', dlg); ta.focus(); ta.select(); toast('Select all and copy the text.', { e: 'idle' }); }
+        }
+      });
+      return;
+    }
+    const blob = new Blob([store.exportJSON()], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `puffkin-backup-${todayIso()}.json` });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Backup file downloaded. Keep it somewhere private.', { e: 'happy' });
+    return;
+  }
+  if ('wipe' in d) {
+    if (await confirmDialog({ title: 'Delete everything?', body: 'This permanently deletes all entries, stickers and settings stored by Puffkin in this browser. It can’t be undone unless you have a backup file.', ok: 'Delete everything', danger: true })) {
+      store.clearData({ keepSettings: false }); applyTheme(); renderNav(); toast('All Puffkin data deleted from this browser.', { e: 'care', kind: 'nod' }); route();
+    }
+    return;
+  }
+  if (d.jump && location.hash === `#/guide/${d.jump}`) { ev.preventDefault(); guide(d.jump); }
+  if (d.quiz) return answerQuiz(d.quiz);
+  if ('quizNext' in d) {
+    quizIdx++;
+    if (quizIdx >= QUIZ_LEN) store.setBest('quiz', quizScore);
+    $('[data-quiz-box]').innerHTML = quizHTML(); expr($('.quiz-mate .mate'), quizIdx >= QUIZ_LEN ? 'cheer' : 'wow');
+    if (quizIdx >= QUIZ_LEN && quizScore >= QUIZ_LEN - 1) confetti();
+    return;
+  }
+  if ('quizReset' in d) { quizIdx = 0; quizScore = 0; quizStreak = 0; quizSet = null; $('[data-quiz-box]').innerHTML = quizHTML(); return; }
+  if (d.read) {
+    store.markRead(d.read);
+    el.classList.add('on'); el.setAttribute('aria-pressed', 'true'); el.textContent = '✓ Read';
+    const head = $('.page-head p'); const r = store.get().play.read.length;
+    if (head) head.textContent = `${r} of ${TOPICS.length} topics read ${'🌸'.repeat(r)}`;
+    const tm = $('.tip-mate .mate', el.closest('.topic'));
+    if (tm) cheer(tm, { e: 'happy', kind: 'nod', settle: null });
+    if (r === TOPICS.length) toast('You read every topic! Knowledge is power. 🌸', { e: 'cheer' });
+    return;
+  }
+  if ('expectClear' in d) { store.setExpected(null); toast('Expected date cleared.', { e: 'idle', kind: 'nod' }); route(); return; }
+  if ('soundTest' in d) { ['tap', 'save', 'sparkle'].forEach((n, i) => setTimeout(() => sfx(n), i * 380)); setTimeout(() => sfx('voice', { species: currentTheme().species }), 1250); return; }
+  if ('replayIntro' in d) { startOnboarding(() => { applyTheme(); renderNav(); route(); }); }
+});
+
+document.addEventListener('submit', (ev) => {
+  const f = ev.target.closest('[data-expect-form]');
+  if (!f) return;
+  ev.preventDefault();
+  const date = new FormData(f).get('date');
+  if (!date) return;
+  store.setExpected(date);
+  const days = diffDays(parse(todayIso()), parse(date));
+  toast(`Got it! Expecting it around ${niceDate(date, { month: 'short', day: 'numeric' })}${days > 0 ? ` — in ${days} day${days === 1 ? '' : 's'}` : ''}. Your plan is in Insights.`, { e: 'happy', ms: 5000 });
+  route();
+});
+
+document.addEventListener('change', async (ev) => {
+  const el = ev.target;
+  if (!el.closest('.settings') && !el.matches('[data-import]')) return;
+  if (el.matches('[data-import]')) {
+    const file = el.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 15 * 1024 * 1024) throw new Error('That file is too big to be a Puffkin backup.');
+      const r = store.importJSON(await file.text());
+      applyTheme(); renderNav(); markNav('settings'); settings();
+      toast(r.kept < r.total ? `Backup imported: ${r.kept} of ${r.total} days kept (invalid or very old entries were skipped).` : `Backup imported: ${r.kept} day${r.kept === 1 ? '' : 's'}.`, { e: 'cheer', ms: 5000 });
+    } catch (err) { toast(err.message || 'That file couldn’t be read.', { e: 'care', kind: 'nod' }); }
+    el.value = '';
+    return;
+  }
+  if (el.name === 'motion') { store.setSetting('motion', el.value); resolveMotion(); toast(el.value === 'minimal' ? 'Minimal motion on. Things will stay still.' : 'Motion setting saved.', { e: 'happy' }); }
+  if (el.name === 'weekStart') { store.setSetting('weekStart', Number(el.value)); toast('Calendar week updated.'); }
+  if (el.name === 'solid') { store.setSetting('solid', el.checked); applyTheme(); toast(el.checked ? 'Solid surfaces on.' : 'See-through surfaces back on.'); }
+  if (el.name === 'nudge') { store.setSetting('nudge', el.checked); toast('Saved.'); }
+  if (el.name && el.name.startsWith('snd-')) {
+    const so = { ...SOUND_DEFAULTS, ...(store.get().settings.sound || {}) };
+    const key = el.name.slice(4);
+    if (key === 'volume') so.volume = Math.max(0, Math.min(100, Number(el.value) || 0));
+    else so[key] = el.checked;
+    store.setSetting('sound', so);
+    if (key === 'volume') { const out = $('[data-vol-out]'); if (out) out.textContent = `${so.volume}%`; sfx('tap'); }
+    if (key === 'on') { $$('.sound-settings input').forEach((i) => { if (i.name !== 'snd-on') i.disabled = !so.on; }); if (so.on) setTimeout(() => sfx('sparkle'), 60); toast(so.on ? 'Sounds on 🔊' : 'Sounds off 🔇', { e: 'happy' }); }
+  }
+  if (el.name === 'buddy') { store.setSetting('buddy', el.checked); renderBuddy(); toast(el.checked ? 'Your corner buddy is back! 👋' : 'Corner buddy hidden.'); }
+  if (el.name === 'daily') {
+    await withTransition(() => { store.setSetting('themeMode', el.checked ? 'daily' : 'pinned'); if (!el.checked) store.setSetting('theme', currentTheme().id); applyTheme(); renderNav(); markNav('settings'); settings(); }, el);
+    toast(el.checked ? `Daily mates on! Today it’s ${currentTheme().mate}.` : `${currentTheme().mate} will stay with you every day.`, { e: 'happy' });
+  }
+  if (el.name === 'vibe') {
+    store.setSetting('vibe', el.value); applyTheme(); renderNav(); markNav('settings'); settings(); renderBuddy();
+    const v = VIBES.find((x) => x.id === el.value);
+    toast(`${v.emoji} ${v.label} vibe on.`, { e: el.value === 'funny' ? 'wink' : 'happy' });
+  }
+  if (el.name === 'name') {
+    store.setSetting('name', el.value.trim().slice(0, 30));
+    toast(el.value.trim() ? `Nice to meet you, ${el.value.trim().slice(0, 30)}!` : 'Okay — no name. That’s fine too.', { e: 'happy' });
+    renderNav(); markNav('settings');
+  }
+});
+
+/* gentle random blinks for idle mates — paused when motion is minimal */
+setInterval(() => {
+  if (!motionOn() || vibe() === 'simple' || document.hidden) return;
+  const idle = $$('.mate.idle').filter((m) => m.dataset.expr === 'idle');
+  if (!idle.length) return;
+  const m = idle[Math.floor(Math.random() * idle.length)];
+  expr(m, 'blink');
+  setTimeout(() => m.dataset.expr === 'blink' && expr(m, 'idle'), 170);
+}, 3200);
+
+/* ================= sounds for every tap ================= */
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('button, a, label.tog, label.choice, label.vibe-card, label.rate, summary');
+  if (!el || el.closest('[data-nosound], .stage, #splash, .moment') || el.matches('[type=submit], [data-log], [data-day]')) return;
+  sfx(el.matches('.navlink, .ptab, .ticket, .mini-link') ? 'nav' : 'tap');
+}, true);
+document.addEventListener('click', (ev) => { if (ev.target.closest('[data-log], [data-day]')) sfx('tap'); }, true);
+document.addEventListener('change', (ev) => {
+  const i = ev.target;
+  if (i.matches('.switch input[type=checkbox]') && !i.name.startsWith('snd-')) sfx(i.checked ? 'toggleOn' : 'toggleOff');
+}, true);
+
+/* ================= storage safety ================= */
+let lastSaveWarn = 0;
+store.onSaveError(() => {
+  if (Date.now() - lastSaveWarn < 4000) return;
+  lastSaveWarn = Date.now();
+  setTimeout(() => toast('Couldn’t save — this browser’s storage is full or blocked (private mode?). Export a backup or free up space.', { e: 'care', kind: 'nod', ms: 7000 }), 350);
+});
+store.onExternalChange(() => {
+  // another tab changed Puffkin: refresh so this tab never works with stale data
+  applyTheme(); renderNav();
+  if (!document.querySelector('dialog[open]') && !/^#\/play\/./.test(location.hash)) route();
+});
+
+/* ================= boot ================= */
+applyTheme();
+renderNav();
+window.addEventListener('hashchange', route);
+route();
+runSplash(currentTheme()).then(() => {
+  if (!store.get().settings.onboarded) startOnboarding(() => { applyTheme(); renderNav(); route(); });
+});
+
+/* a new day brings a new mate (and the time of day changes the scene) */
+let lastDay = new Date().toDateString(), lastTod = timeOfDay();
+setInterval(() => {
+  const d = new Date().toDateString(), tod = timeOfDay();
+  if (d !== lastDay || tod !== lastTod) {
+    const newDay = d !== lastDay;
+    lastDay = d; lastTod = tod;
+    applyTheme(); renderNav();
+    if (!document.querySelector('dialog[open]') && !/^#\/play\/./.test(location.hash)) route();
+    if (newDay && store.get().settings.themeMode !== 'pinned') toast(`It’s a new day — say hi to ${currentTheme().mate}! 👋`, { e: 'cheer' });
+  }
+}, 60000);
+
+// The Android app ships its files inside the app, so it doesn't need (or want) a service worker.
+if (!IS_APP && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

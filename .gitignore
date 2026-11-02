@@ -1,0 +1,13 @@
+node_modules/
+tests/screens/
+.DS_Store
+Thumbs.db
+*.log
+dist/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+*.jks
+*.keystore
+*.zip

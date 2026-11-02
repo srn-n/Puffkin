@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-theme="mochi" data-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Puffkin</title>
+  <meta name="description" content="Puffkin — a cute, kind period companion. Log your period, explore gentle activities, and read source-backed health info. Your entries stay in your browser.">
+  <meta name="theme-color" content="#EEF6EC">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Puffkin">
+  <meta name="author" content="Simply Made Studio">
+  <link rel="preload" href="assets/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/preload.js"></script>
+</head>
+<body>
+  <div id="splash" role="status" aria-live="polite" aria-label="Puffkin is loading">
+    <div class="sp-stage">
+      <div class="sp-glow" aria-hidden="true"></div>
+      <div class="sp-hero" id="sp-hero" aria-hidden="true"></div>
+      <h1 class="sp-logo" aria-label="Puffkin"><span>P</span><span>u</span><span>f</span><span>f</span><span>k</span><span>i</span><span>n</span></h1>
+      <p class="sp-tag">your cosy period companion</p>
+      <div class="sp-mates" id="sp-mates" aria-hidden="true"></div>
+      <div class="sp-bar" aria-hidden="true"><i></i></div>
+      <p class="sp-credit">made with <span class="sp-heart" aria-hidden="true">💗</span> by <strong>Simply Made Studio</strong></p>
+      <button type="button" class="sp-skip" id="sp-skip">Tap to skip</button>
+    </div>
+  </div>
+  <noscript><style>#splash { display: none !important; }</style></noscript>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="app">
+    <aside class="rail" id="rail"></aside>
+    <div>
+      <header class="topbar" id="topbar"></header>
+      <main id="main" tabindex="-1">
+        <noscript><p style="padding:20px">Puffkin needs JavaScript to run. Your entries are stored in this browser using JavaScript, so nothing works without it.</p></noscript>
+      </main>
+    </div>
+    <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="sr-only" id="live" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

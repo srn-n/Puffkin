@@ -1,0 +1,466 @@
+// Lightweight smoke check with Playwright + Chromium.
+// Usage: python serve.py --port 8765   (in another terminal)
+//        node tests/smoke.mjs [baseUrl]
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const require = createRequire(import.meta.url);
+const pw = require('playwright');
+
+// Usage: node tests/smoke.mjs [baseUrl] [chromium|firefox|webkit]
+const BASE = process.argv[2] || 'http://127.0.0.1:8765/';
+const ENGINE = process.argv[3] || 'chromium';
+const IS_FF = ENGINE === 'firefox';
+const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'screens', ENGINE) + path.sep;
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const check = (name, ok, extra = '') => { results.push([ok, name]); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? ' — ' + extra : ''}`); };
+
+const browser = await pw[ENGINE].launch();
+console.log(`Engine: ${ENGINE} ${browser.version()}`);
+const errors = [];
+const requests = [];
+const KEY = 'puffkin.v1';
+
+const MOBILE = IS_FF ? {} : { hasTouch: true, isMobile: true }; // Firefox doesn't support isMobile emulation
+async function newPage(viewport, opts = {}, { onboarded = true, vibe = 'engaging' } = {}) {
+  if (IS_FF) { delete opts.isMobile; }
+  const ctx = await browser.newContext({ viewport, ...opts });
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('puffkin.splash', '1'); } catch (e) {} }); // splash has its own test
+  if (onboarded) {
+    await ctx.addInitScript(([k, v]) => {
+      if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ settings: { onboarded: true, vibe: v } }));
+    }, [KEY, vibe]);
+  }
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  return { ctx, page };
+}
+const data = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = iso(new Date());
+const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango', 'mallow'][new Date().getDay()];
+
+/* ---------- first visit: onboarding ---------- */
+{
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, MOBILE, { onboarded: false });
+  await page.goto(BASE);
+  await page.waitForSelector('dialog.onboard[open]');
+  await page.waitForTimeout(600);
+  check('Onboarding greets with today’s mate', (await page.textContent('#ob-title')).includes('I’m'));
+  check('Daily theme matches weekday', (await page.evaluate(() => document.documentElement.dataset.theme)) === expectedTheme, expectedTheme);
+  await page.screenshot({ path: OUT + 'm-onboard-1.png' });
+  await page.click('[data-next]');
+  await page.click('label.vibe-card:has-text("Funny")');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: OUT + 'm-onboard-2.png' });
+  await page.click('[data-next]');
+  await page.fill('#ob-name', 'Sam');
+  await page.click('[data-done]');
+  await page.waitForTimeout(500);
+  const d = await data(page);
+  check('Onboarding saves vibe + name', d.settings.vibe === 'funny' && d.settings.name === 'Sam' && d.settings.onboarded);
+  check('Vibe applied to page', (await page.evaluate(() => document.documentElement.dataset.vibe)) === 'funny');
+  check('Greeting uses name', await page.isVisible('text=, Sam'));
+  await ctx.close();
+}
+
+/* ---------- mobile: tracking ---------- */
+{
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, MOBILE);
+  await page.goto(BASE);
+  await page.waitForSelector('.scene');
+  await page.waitForTimeout(800);
+  check('Today opens with empty state', await page.isVisible('text=Nothing logged yet'));
+  check('No journey bar before first entry', !(await page.isVisible('.journey')));
+  check('Corner buddy visible', await page.isVisible('#buddy .buddy-btn'));
+  await page.click('#buddy .buddy-btn');
+  check('Buddy panel opens', await page.isVisible('.buddy-panel'));
+  await page.click('#buddy .buddy-btn');
+  await page.screenshot({ path: OUT + 'm-today-empty.png', fullPage: true });
+
+  // bug fix: logging only a mood must not leave "Nothing logged yet" on Today
+  await page.click('[data-log]');
+  await page.waitForSelector('dialog.sheet[open]');
+  await page.click('label.tog:has-text("Happy")');
+  await page.click('dialog button[type=submit]');
+  await page.waitForTimeout(500);
+  check('Mood-only log shows on Today (no "Nothing logged yet")', !(await page.isVisible('text=Nothing logged yet')) && await page.isVisible('.today-log:has-text("Happy")'));
+  await page.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); d.days = {}; localStorage.setItem(k, JSON.stringify(d)); }, KEY);
+  await page.reload(); await page.waitForTimeout(500);
+
+  // expected date
+  await page.fill('#expect-date', iso(new Date(Date.now() + 5 * 864e5)));
+  await page.click('[data-expect-form] button[type=submit]');
+  await page.waitForTimeout(400);
+  check('Expected date saved', !!(await data(page)).expected);
+  check('Today shows expected date', await page.isVisible('text=Expected around'));
+
+  for (const [id, text] of [['tracker', 'Your calendar'], ['play', 'Calm corner'], ['guide', 'Gentle, honest info'], ['products', 'Period products near you'], ['settings', 'Make it yours'], ['today', 'Today with']]) {
+    await page.click(`.tabbar [data-nav="${id}"]`);
+    await page.waitForTimeout(250);
+    check(`Bottom nav → ${id}`, await page.isVisible(`h1:has-text("${text}")`));
+  }
+
+  // log today: medium + grumpy mood
+  await page.click('[data-log]');
+  await page.waitForSelector('dialog.sheet[open]');
+  await page.waitForTimeout(600);
+  check('Mood & symptom chips have emoji', (await page.textContent('dialog')).includes('😠') && (await page.textContent('dialog')).includes('😖'));
+  await page.click('label.choice:has-text("Medium")');
+  await page.click('label.tog:has-text("Grumpy")');
+  await page.screenshot({ path: OUT + 'm-log-sheet.png' });
+  await page.fill('#note', 'Test <b>note</b>');
+  await page.click('dialog button[type=submit]');
+  await page.waitForTimeout(500);
+  check('Mate moment appears after save', await page.isVisible('.moment'));
+  const l1 = await page.textContent('.moment-line');
+  await page.screenshot({ path: OUT + 'm-moment.png' });
+  await page.waitForTimeout(3000);
+  const l2 = await page.textContent('.moment-line').catch(() => '');
+  check('Mate reacts with several lines', l1 && l2 && l1 !== l2, `${l1} → ${l2}`);
+  await page.waitForTimeout(6000);
+  check('Expected date resolved when period logged', (await data(page)).expectHistory.length === 1);
+  check('Journey bar appears after first entry', await page.isVisible('.journey') && await page.isVisible('.j-head:has-text("Period day 1")'));
+  check('Journey bar has the mate', await page.isVisible('.j-hopper .mate'));
+  let d = await data(page);
+  check('Entry saved in localStorage', d.days[today]?.flow === 'medium' && d.days[today].mood === 'angry');
+  await page.screenshot({ path: OUT + 'm-today-logged.png', fullPage: true });
+
+  await page.click('.tabbar [data-nav="tracker"]');
+  await page.waitForTimeout(300);
+  check('Tracker shows journey bar', await page.isVisible('.journey-card'));
+  await page.click(`[data-day="${today}"]`);
+  await page.waitForSelector('dialog.sheet[open]');
+  check('Note escaped (no HTML injected)', (await page.inputValue('#note')) === 'Test <b>note</b>');
+  await page.click('label.choice:has-text("Heavy")');
+  await page.click('dialog button[type=submit]');
+  await page.waitForTimeout(500);
+  d = await data(page);
+  check('Edit day → heavy', d.days[today].flow === 'heavy');
+
+  await page.click('[data-range]');
+  const d1 = new Date(); d1.setDate(d1.getDate() - 30);
+  const d2 = new Date(); d2.setDate(d2.getDate() - 26);
+  await page.fill('#r-start', iso(d1)); await page.fill('#r-end', iso(d2));
+  await page.click('dialog button[type=submit]');
+  await page.waitForTimeout(500);
+  d = await data(page);
+  check('Range logged 5 days (+ today)', Object.keys(d.days).length === 6);
+  await page.goto(BASE + '#/tracker');
+  await page.waitForSelector('.cal-grid');
+  check('History lists periods', (await page.locator('.history li').count()) === 2);
+  await page.screenshot({ path: OUT + 'm-tracker.png', fullPage: true });
+
+  await page.click(`[data-day="${today}"]`);
+  await page.click('dialog [data-del]');
+  await page.waitForSelector('dialog.sheet[open]');
+  await page.click('dialog [data-act="yes"]');
+  await page.waitForTimeout(400);
+  check('Delete day', !(await data(page)).days[today]);
+  await page.click('[data-delp]');
+  await page.click('dialog [data-act="yes"]');
+  await page.waitForTimeout(300);
+  check('Delete whole period', (await page.locator('.history li').count()) === 0);
+
+  await page.goto(BASE + '#/today');
+  await page.click('[data-demo]');
+  await page.waitForTimeout(500);
+  check('Sample data → estimate in journey bar', await page.isVisible('.j-head:has-text("might start")'));
+  await page.screenshot({ path: OUT + 'm-today-demo.png', fullPage: true });
+
+  // calm corner
+  await page.goto(BASE + '#/play/cozy');
+  await page.waitForSelector('[data-care]');
+  for (const id of ['blanket', 'cup', 'pat']) { await page.click(`[data-care="${id}"]`); await page.waitForTimeout(250); }
+  await page.waitForTimeout(500);
+  check('Cozy Corner completes', await page.isVisible('[data-end]:not([hidden])'));
+  check('Buddy hidden inside activities', !(await page.isVisible('#buddy')));
+  await page.click('.activity-bar a:has-text("All activities")');
+  await page.waitForTimeout(300);
+  check('Exit activity back to list', await page.isVisible('h1:has-text("Calm corner")'));
+
+  await page.goto(BASE + '#/play/mood');
+  await page.click('[data-mood="angry"]');
+  const m1 = await page.textContent('.stage .bubble');
+  await page.waitForTimeout(2900);
+  check('Check-in: multi-line grumpy reaction', m1 !== (await page.textContent('.stage .bubble')));
+  await page.click('[data-save]');
+  check('Mood optionally saved', (await data(page)).days[today]?.mood === 'angry');
+
+  // game garden
+  await page.goto(BASE + '#/play/games');
+  await page.waitForTimeout(300);
+  check('Game garden lists 8 games', (await page.locator('.ticket.game').count()) === 8);
+  check('Play shows level, daily challenge and week', await page.isVisible('.pp-level') && await page.isVisible('.pp-daily') && (await page.locator('.week-dots span').count()) === 7);
+  await page.screenshot({ path: OUT + 'm-games.png', fullPage: true });
+
+  await page.goto(BASE + '#/play/snack');
+  for (const f of ['strawberry', 'cookie', 'onigiri', 'cupcake', 'apple', 'carrot', 'honey', 'fish', 'bone', 'bamboo', 'berries']) {
+    if (await page.isVisible('[data-end]:not([hidden])')) break;
+    await page.click(`[data-food="${f}"]`); await page.waitForTimeout(800);
+  }
+  check('Snack Time: tummy fills & completes', await page.isVisible('[data-end]:not([hidden])'));
+  await page.screenshot({ path: OUT + 'm-snack.png', fullPage: true });
+
+  await page.goto(BASE + '#/play/dressup');
+  await page.click('[data-item="crown"]');
+  await page.click('[data-part="glasses"]');
+  await page.click('[data-item="heart"]');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: OUT + 'm-dressup.png', fullPage: true });
+  d = await data(page);
+  check('Dress Up saves outfit', d.settings.outfit.hat === 'crown' && d.settings.outfit.glasses === 'heart');
+  check('Dress Up has level-locked items', (await page.locator('.ward.locked').count()) >= 1);
+  check('Playing earns hearts (XP)', d.play.xp > 0, `xp=${d.play.xp}`);
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(300);
+  check('Outfit worn on Today', await page.isVisible('.scene-mate .acc-hat'));
+
+  await page.goto(BASE + '#/play/sprout');
+  const g0 = (await data(page)).play.garden;
+  for (let i = 0; i < 5; i++) { await page.click('[data-plot="0"]'); await page.waitForTimeout(250); }
+  check('Sprout Garden: plant → water → pick', (await data(page)).play.garden === g0 + 1);
+  for (let i = 0; i < 3; i++) { await page.click('[data-plot="2"]'); await page.waitForTimeout(150); }
+  await page.screenshot({ path: OUT + 'm-sprout.png', fullPage: true });
+
+  await page.goto(BASE + '#/play/catch');
+  await page.click('[data-start]');
+  await page.waitForTimeout(2500);
+  check('Treat Catch: treats fall', (await page.locator('.treat').count()) > 0);
+  await page.screenshot({ path: OUT + 'm-catch.png' });
+  await page.click('[data-stop]');
+  check('Treat Catch can be stopped', /Paused/.test(await page.textContent('.stage .bubble')));
+
+  await page.goto(BASE + '#/play/bubbles');
+  await page.click('[data-start]');
+  await page.waitForTimeout(2600);
+  const soaps = page.locator('.soap');
+  check('Bubble Pop: bubbles appear', (await soaps.count()) > 0);
+  if (await soaps.count()) { await soaps.first().dispatchEvent('pointerdown'); await page.waitForTimeout(150); }
+  check('Bubble Pop: popping counts', parseInt(await page.textContent('[data-pop]'), 10) >= 1);
+  await page.screenshot({ path: OUT + 'm-bubbles.png' });
+  await page.click('[data-stop]');
+
+  await page.goto(BASE + '#/play/stack');
+  await page.click('[data-start]');
+  for (let i = 0; i < 4; i++) { await page.waitForTimeout(450); await page.click('[data-drop]').catch(() => {}); }
+  check('Snack Stack: blocks stack', (await page.locator('.sblock').count()) >= 2);
+  check('Hidden buttons really are hidden', !(await page.isVisible('[data-start]')) || (await page.isVisible('[data-start]:not([hidden])')));
+  check('Game mate stays small', (await page.$eval('.stack-mate .mate', (e) => e.getBoundingClientRect().width)) < 90);
+  await page.screenshot({ path: OUT + 'm-stack.png' });
+
+  await page.goto(BASE + '#/play/hop');
+  await page.click('[data-start]');
+  await page.waitForTimeout(1800);
+  await page.click('[data-lane="-1"]');
+  check('Garden Hop: path items appear', (await page.locator('.hop-item').count()) > 0 || /SPLASH/.test(await page.textContent('.stage .bubble')));
+  await page.screenshot({ path: OUT + 'm-hop.png' });
+  await page.goto(BASE + '#/play/games');
+
+  await page.goto(BASE + '#/play/simon');
+  await page.click('[data-start]');
+  await page.waitForTimeout(1600);
+  check('Mate Says: pads become playable', !(await page.isDisabled('[data-pad="0"]')));
+  await page.screenshot({ path: OUT + 'm-simon.png' });
+
+  await page.goto(BASE + '#/play');
+  check('Stickers awarded', (await page.locator('.sticker').count()) >= 5);
+
+  // guide
+  await page.goto(BASE + '#/guide');
+  await page.waitForTimeout(300);
+  for (let i = 0; i < 7; i++) { await page.click('[data-quiz="myth"]'); if (i === 0) check('Quiz answer explained', await page.isVisible('[data-quiz-why]')); await page.click('[data-quiz-next]'); }
+  check('Quiz round of 7 completes with best score', (await page.textContent('[data-quiz-box]')).includes('of 7'));
+  await page.click('[data-read="expect"]');
+  check('Mark topic as read', (await data(page)).play.read.includes('expect'));
+  await page.screenshot({ path: OUT + 'm-guide.png', fullPage: true });
+  const links = await page.$$eval('.sources a', (as) => [...new Set(as.map((a) => a.href))]);
+  check('Guide has source links', links.length >= 10, `${links.length}`);
+  await page.goto(BASE + '#/guide/urgent');
+  await page.waitForTimeout(300);
+  check('Urgent section present', await page.isVisible('#h-urgent'));
+
+  // for guys & partners + academy
+  await page.goto(BASE + '#/guide/partners');
+  await page.waitForTimeout(300);
+  check('Partners section opens', await page.isVisible('h1:has-text("For guys & partners")'));
+  check('Level 2 locked at first', await page.isDisabled('[data-level="feelings"]'));
+  const okIdx = [1, 1, 0, 1, 1];
+  await page.click('[data-level="basics"]');
+  for (const n of okIdx) { await page.click(`[data-ans="${n}"]`); await page.click('[data-ac-next]'); }
+  check('Academy level passed', (await page.textContent('.ac-result h2')).includes('5/5'));
+  await page.screenshot({ path: OUT + 'm-academy.png', fullPage: false });
+  await page.click('.ac-result [data-ac-home]');
+  check('Academy progress saved & level 2 unlocked', (await data(page)).play.academy.basics === 5 && !(await page.isDisabled('[data-level="feelings"]')));
+  await page.goto(BASE + '#/guide/partners');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: OUT + 'm-partners.png', fullPage: true });
+
+  // feedback
+  await page.goto(BASE + '#/feedback');
+  await page.click('label.rate:has-text("Love it")');
+  await page.click('label.tog:has-text("Idea")');
+  await page.fill('#fb-msg', 'More games please!');
+  await page.evaluate(() => { window.__mail = null; const o = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.href.startsWith('mailto:')) { window.__mail = this.href; return; } return o.call(this); }; });
+  await page.click('[data-fb] button[type=submit]');
+  await page.waitForTimeout(300);
+  const mail = await page.evaluate(() => window.__mail);
+  check('Feedback opens email to the studio', !!mail && mail.startsWith('mailto:samiiiur@yahoo.com') && decodeURIComponent(mail).includes('More games please!'));
+  d = await data(page);
+  check('Feedback saved on device', d.feedback.length === 1 && d.feedback[0].rating === 5);
+  check('Feedback share options shown', await page.isVisible('[data-after]:not([hidden])'));
+  await page.screenshot({ path: OUT + 'm-feedback.png', fullPage: true });
+
+  // products, about, legal
+  await page.goto(BASE + '#/products');
+  await page.selectOption('[data-country]', 'bd');
+  await page.waitForTimeout(300);
+  check('Products: Bangladesh brands with official links', (await page.isVisible('h3:has-text("Senora")')) && (await page.locator('.brandcard a[href^="https://"]').count()) >= 3);
+  check('Products: country saved', (await data(page)).settings.country === 'bd');
+  await page.screenshot({ path: OUT + 'm-products.png', fullPage: true });
+  await page.goto(BASE + '#/about');
+  check('About shows the four promises', (await page.locator('.promise').count()) === 4 && await page.isVisible('h1:has-text("Simply Made Studio")'));
+  await page.goto(BASE + '#/terms');
+  check('Terms page', await page.isVisible('h1:has-text("Terms of Use")') && await page.isVisible('text=New South Wales'));
+  await page.goto(BASE + '#/privacy');
+  check('Privacy page', await page.isVisible('h1:has-text("Privacy Policy")'));
+
+  // insights with sample data
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(300);
+  if (await page.isVisible('[data-clear-demo]')) { /* already demo */ } else { await page.goto(BASE + '#/settings'); await page.click('[data-demo]'); }
+  await page.goto(BASE + '#/tracker/insights');
+  await page.waitForTimeout(400);
+  check('Insights unlocked with 3+ periods', await page.isVisible('text=Full insights unlocked') && (await page.locator('.bar').count()) >= 4);
+  check('Insights plan marks current phase', (await page.locator('.phase.now').count()) === 1);
+  check('Insights shows patterns', (await page.locator('.patterns li').count()) >= 1);
+  await page.screenshot({ path: OUT + 'm-insights.png', fullPage: true });
+
+  // buddy 10-minute check-in (triggered directly)
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(400);
+  const pinged = await page.evaluate(() => import('./js/buddy.js').then((m) => m.buddyCheckIn()));
+  check('Buddy check-in pops up', pinged && await page.isVisible('.buddy-quick'));
+  await page.click('.buddy-quick [data-reply="0"]');
+  check('Buddy check-in replies', (await page.textContent('.buddy-say')).includes('Yay'));
+  await ctx.close();
+}
+
+/* ---------- desktop: themes, hover, vibes ---------- */
+{
+  const { ctx, page } = await newPage({ width: 1366, height: 900 });
+  await page.goto(BASE + '#/today');
+  await page.click('[data-demo]');
+  await page.waitForTimeout(400);
+  check('Desktop side rail visible', await page.isVisible('.rail'));
+  check('Desktop bottom tabbar hidden', !(await page.isVisible('.tabbar')));
+  await page.hover('[data-log]');
+  await page.waitForTimeout(150);
+  check('Hover pop on buttons', (await page.$eval('[data-log]', (e) => getComputedStyle(e).animationName)) === 'hover-pop');
+  // hover-loop bug: put the cursor 1px inside the bottom edge and make sure the button never leaves it
+  await page.mouse.move(5, 5); await page.waitForTimeout(400);
+  const box = await page.locator('[data-log]').boundingBox(); // measured un-hovered
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 1);
+  let stable = true;
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(60); stable = stable && await page.$eval('[data-log]', (e) => e.matches(':hover')); }
+  check('Hover at bottom edge stays stable (no jitter loop)', stable);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: OUT + 'd-today.png', fullPage: true });
+  await page.goto(BASE + '#/settings');
+  check('7 mates in the family, no dark themes', (await page.locator('.tcard').count()) === 7 && !(await page.isVisible('text=Dark')));
+  const ids = ['mochi', 'pudding', 'bingsu', 'macaron', 'dango', 'mallow', 'yuzu'];
+  for (const id of ids) {
+    await page.goto(BASE + '#/settings');
+    await page.waitForSelector('.tcard');
+    await page.click(`.tcard[data-theme="${id}"]`);
+    await page.waitForTimeout(1500);
+    check(`Pin mate ${id}`, (await page.evaluate(() => document.documentElement.dataset.theme)) === id);
+    await page.goto(BASE + '#/today');
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: OUT + `d-today-${id}.png` });
+  }
+  await page.reload(); await page.waitForTimeout(300);
+  check('Pinned mate persists after reload', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'yuzu');
+  await page.goto(BASE + '#/settings');
+  await page.click('.switch:has(input[name="daily"])');
+  await page.waitForTimeout(1200);
+  check('Back to daily mates', (await page.evaluate(() => document.documentElement.dataset.theme)) === expectedTheme);
+  await page.screenshot({ path: OUT + 'd-settings.png', fullPage: true });
+
+  await page.click('label.vibe-card:has-text("Simple")');
+  await page.waitForTimeout(400);
+  check('Simple vibe: minimal motion', (await page.evaluate(() => document.documentElement.dataset.motionResolved)) === 'minimal');
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(400);
+  check('Simple vibe: no corner buddy', !(await page.isVisible('#buddy')));
+  await page.screenshot({ path: OUT + 'd-today-simple.png', fullPage: true });
+  await page.goto(BASE + '#/settings');
+  await page.click('label.vibe-card:has-text("Balanced")');
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(400);
+  check('Balanced vibe: buddy stays, calm', (await page.isVisible('#buddy')) && (await page.evaluate(() => document.documentElement.dataset.vibe)) === 'hybrid');
+  await page.goto(BASE + '#/play/games');
+  await page.screenshot({ path: OUT + 'd-games.png', fullPage: true });
+  await page.goto(BASE + '#/guide');
+  await page.screenshot({ path: OUT + 'd-guide.png', fullPage: true });
+  await page.goto(BASE + '#/settings');
+  await page.click('label.tog:has-text("Minimal")');
+  await page.waitForTimeout(200);
+  const dur = await page.evaluate(() => getComputedStyle(document.querySelector('.mate .m-all')).animationDuration);
+  check('Animations neutralised in minimal mode', parseFloat(dur) < 0.01, dur);
+  await ctx.close();
+}
+
+/* ---------- responsive: hero text never overlaps the mate ---------- */
+{
+  for (const w of [320, 360, 390, 430, 600, 820, 1366]) {
+    const { ctx, page } = await newPage({ width: w, height: 900 });
+    await page.goto(BASE + '#/today');
+    await page.waitForTimeout(700);
+    const ov = await page.evaluate(() => {
+      const a = document.querySelector('.scene-copy').getBoundingClientRect();
+      const b = document.querySelector('.scene-art .scene-mate').getBoundingClientRect();
+      const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+      const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      return { area: x * y, scroll: document.documentElement.scrollWidth > window.innerWidth + 1 };
+    });
+    check(`Hero no overlap @${w}px`, ov.area < 40, `overlap ${Math.round(ov.area)}px²`);
+    check(`No horizontal scroll @${w}px`, !ov.scroll);
+    if ([320, 390, 820].includes(w)) await page.screenshot({ path: OUT + `w${w}-today.png` });
+    await ctx.close();
+  }
+}
+
+/* ---------- device reduced motion ---------- */
+{
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, { reducedMotion: 'reduce' });
+  await page.goto(BASE);
+  await page.waitForSelector('.scene');
+  check('Device reduced-motion respected', (await page.evaluate(() => document.documentElement.dataset.motionResolved)) === 'minimal');
+  await page.goto(BASE + '#/play/breathe');
+  await page.click('[data-start]');
+  await page.waitForTimeout(1500);
+  check('Breathing works with reduced motion', /Breathe in/.test(await page.textContent('.breath-text')));
+  await page.click('[data-stop]');
+  await ctx.close();
+}
+
+/* ---------- privacy ---------- */
+{
+  const origin = new URL(BASE).origin;
+  const external = requests.filter((r) => !r.url.startsWith(origin) && !r.url.startsWith('data:') && !r.url.startsWith('blob:'));
+  check('No third-party requests', external.length === 0, external.map((r) => r.url).slice(0, 3).join(', '));
+  check('No POST/PUT requests (entries never uploaded)', requests.every((r) => r.method === 'GET'));
+}
+
+check('No JS errors in console', errors.length === 0, errors.slice(0, 5).join(' | '));
+await browser.close();
+const failed = results.filter((r) => !r[0]).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

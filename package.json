@@ -1,0 +1,37 @@
+{
+  "name": "puffkin-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Puffkin — a cute, kind period companion (website + Android app).",
+  "scripts": {
+    "start": "python serve.py",
+    "test:contrast": "node tests/contrast-check.mjs",
+    "test:smoke": "node tests/smoke.mjs http://127.0.0.1:8765/",
+    "test:attack": "node tests/attack.mjs http://127.0.0.1:8765/",
+    "test:journey": "node tests/journey.mjs http://127.0.0.1:8765/",
+    "test:all": "node tests/contrast-check.mjs && node tests/smoke.mjs http://127.0.0.1:8765/ && node tests/attack.mjs http://127.0.0.1:8765/ && node tests/journey.mjs http://127.0.0.1:8765/ && node tests/endpoint.mjs http://127.0.0.1:8765/ web",
+    "build:web": "node scripts/build-web.mjs",
+    "android:sync": "npm run build:web && npx cap sync android",
+    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease assembleRelease",
+    "start:app": "npm run build:web && python serve.py --dir dist --port 8766",
+    "test:endpoint": "node tests/endpoint.mjs http://127.0.0.1:8765/ web",
+    "test:app": "node tests/endpoint.mjs http://127.0.0.1:8766/ app && node tests/attack.mjs http://127.0.0.1:8766/ && node tests/journey.mjs http://127.0.0.1:8766/",
+    "android:icons": "node scripts/make-android-icons.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0"
+  },
+  "overrides": {
+    "minimatch": "^11.0.4",
+    "glob": "^14.0.3"
+  }
+}

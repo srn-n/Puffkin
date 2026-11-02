@@ -1,0 +1,74 @@
+# Builds the Puffkin Android app on GitHub's servers.
+# Every push to main (and every manual run) produces a debug APK you can
+# download from the run's "Artifacts" section and install on a phone.
+# If the four PUFFKIN_* signing secrets are set, it also builds a signed
+# release APK + AAB (the AAB is what Google Play wants).
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_KEY: ${{ secrets.PUFFKIN_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app bundle and copy it into Android
+        run: npm run android:sync
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: puffkin-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+
+      - name: Build signed release (only if signing secrets exist)
+        if: ${{ env.HAS_KEY == 'true' }}
+        env:
+          PUFFKIN_KEYSTORE_PASSWORD: ${{ secrets.PUFFKIN_KEYSTORE_PASSWORD }}
+          PUFFKIN_KEY_ALIAS: ${{ secrets.PUFFKIN_KEY_ALIAS }}
+          PUFFKIN_KEY_PASSWORD: ${{ secrets.PUFFKIN_KEY_PASSWORD }}
+        working-directory: android
+        run: |
+          echo "${{ secrets.PUFFKIN_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/puffkin.jks"
+          export PUFFKIN_KEYSTORE_PATH="$RUNNER_TEMP/puffkin.jks"
+          ./gradlew --no-daemon assembleRelease bundleRelease
+          rm -f "$RUNNER_TEMP/puffkin.jks"
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('android/app/build/outputs/bundle/release/*.aab') != '' }}
+        with:
+          name: puffkin-release
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          retention-days: 30

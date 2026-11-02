@@ -1,0 +1,13 @@
+# Only the website itself is deployed — keep tests, scripts, the Android app and notes private.
+tests
+scripts
+android
+dist
+.github
+serve.py
+package.json
+package-lock.json
+capacitor.config.json
+node_modules
+README.md
+.gitattributes

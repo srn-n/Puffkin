@@ -1,0 +1,46 @@
+// 5-second loading screen themed to the mate of the day: today's colours,
+// today's mate as the star, their toy floating around, the family hopping
+// in a wave, a filling progress bar, and the studio credit.
+// Plays once per visit; tap to skip; calmer with reduced motion.
+import { WEEK, DAY_NAMES } from './themes.js';
+import { mateSVG } from './characters.js';
+
+export function runSplash(theme) {
+  return new Promise((resolve) => {
+    const el = document.getElementById('splash');
+    let seen = false;
+    try { seen = !!sessionStorage.getItem('puffkin.splash'); sessionStorage.setItem('puffkin.splash', '1'); } catch { /* storage blocked: still show */ }
+    if (!el || seen || document.documentElement.classList.contains('no-splash')) { el?.remove(); return resolve(); }
+    const reduced = document.documentElement.dataset.motionResolved === 'minimal';
+    const total = reduced ? 2500 : 5000;
+    el.style.setProperty('--sp-total', `${total}ms`);
+    el.dataset.mate = theme.id;
+    el.classList.add('go', reduced ? 'calm' : 'lively');
+    const hero = document.getElementById('sp-hero');
+    if (hero) hero.innerHTML = mateSVG({ species: theme.species, colors: theme.char, expr: 'cheer', tid: theme.id, label: '' });
+    const row = document.getElementById('sp-mates');
+    if (row) row.innerHTML = WEEK.map((w, i) => `<span class="sp-mate ${w.id === theme.id ? 'me' : ''}" style="--i:${i}">${mateSVG({ species: w.species, colors: w.char, expr: w.id === theme.id ? 'love' : 'happy', tid: w.id, label: '' })}</span>`).join('');
+    const tag = el.querySelector('.sp-tag');
+    if (tag) tag.textContent = `${DAY_NAMES[new Date().getDay()]} is ${theme.mate}’s day ${theme.toy}`;
+    // today's toy floats around the screen
+    const stage = el.querySelector('.sp-stage');
+    if (!reduced && stage) {
+      const toys = document.createElement('div');
+      toys.className = 'sp-toys';
+      toys.setAttribute('aria-hidden', 'true');
+      toys.innerHTML = Array.from({ length: 9 }, (_, i) => `<span style="--x:${(i * 11 + 4) % 96}%;--d:${(i % 4) * 0.35 + 0.3}s;--s:${0.8 + (i % 3) * 0.35}">${theme.toy}</span>`).join('');
+      el.prepend(toys);
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      el.classList.add('out');
+      setTimeout(() => { el.remove(); resolve(); }, reduced ? 200 : 480);
+    };
+    const timer = setTimeout(finish, total - (reduced ? 200 : 450));
+    const skip = () => { clearTimeout(timer); finish(); };
+    el.addEventListener('click', skip);
+    document.addEventListener('keydown', function k(e) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { document.removeEventListener('keydown', k); skip(); } });
+  });
+}

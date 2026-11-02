@@ -1,0 +1,14 @@
+{
+  "appId": "net.simplymadestudio.puffkin",
+  "appName": "Puffkin",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false,
+    "backgroundColor": "#EEF6EC"
+  }
+}

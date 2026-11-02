@@ -1,0 +1,224 @@
+// Insights: what the logged data says, a plan for each phase of the cycle,
+// expected-date tracking, charts and symptom/mood patterns.
+// Everything is computed on the device from the user's own entries.
+// It describes patterns; it never diagnoses or predicts health outcomes.
+import { store, getPeriods, estimate, status, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay } from './store.js';
+import { SOURCES } from './guide-content.js';
+import { MOODS } from './activities.js';
+import { ICONS } from './icons.js';
+import { esc, mate, currentTheme } from './ui.js';
+
+const SYM = { cramps: ['Cramps', '😖'], backache: ['Back ache', '💢'], headache: ['Headache', '🤕'], bloating: ['Bloating', '🎈'], tender: ['Tender breasts', '💗'], tired: ['Tired', '🥱'], skin: ['Skin changes', '🫧'], nausea: ['Nausea', '🤢'], cravings: ['Cravings', '🍫'] };
+const short = (iso) => niceDate(iso, { month: 'short', day: 'numeric' });
+const src = (k) => `<a href="${SOURCES[k].url}" target="_blank" rel="noopener noreferrer" class="src-chip">${esc(SOURCES[k].org)}<span class="sr-only"> (opens in a new tab)</span></a>`;
+
+/* ---------------- the plan for each phase ---------------- */
+export const PHASES = [
+  {
+    id: 'between', emoji: '🌿', title: 'Feel-good stretch', when: 'More than a week to go',
+    tips: [
+      ['Keep logging moods and symptoms — patterns appear after a few cycles.', null],
+      ['Regular activity across the month may help with PMS and cramps.', 'owhPMS'],
+      ['A good time to restock pads, tampons or whatever you use.', null],
+    ],
+  },
+  {
+    id: 'week', emoji: '🌙', title: 'PMS window', when: 'About a week before',
+    tips: [
+      ['Many people notice PMS in the week or two before a period — mood swings, tiredness, bloating.', 'owhPMS'],
+      ['Prioritise sleep and gentle activity, and find healthy ways to handle stress: talking, journaling, yoga.', 'owhPMS'],
+      ['If you can, keep the first couple of period days a little lighter in your calendar.', null],
+    ],
+  },
+  {
+    id: 'three', emoji: '🎒', title: 'Get ready', when: '3 days before',
+    tips: [
+      ['Pack a period kit for school or work: pads or tampons, spare underwear, a small bag.', 'hdHeavy'],
+      ['Get your comfort ready: heat pack or hot-water bottle, comfy clothes.', 'nhsPain'],
+      ['If you use pain relief, check you have it — and follow the label or ask a pharmacist what suits you.', 'nhsPain'],
+    ],
+  },
+  {
+    id: 'start', emoji: '💧', title: 'Day 1–2', when: 'The first days',
+    tips: [
+      ['Bleeding is often heaviest in the first 2 days.', 'nhsPeriods'],
+      ['Warmth, rest, gentle movement and massage are comfort ideas many people try.', 'nhsPain'],
+      ['Log your flow each day. Changing a pad every 1–2 hours or bleeding through clothes is worth checking.', 'nhsHeavy'],
+    ],
+  },
+  {
+    id: 'during', emoji: '🌸', title: 'Rest of your period', when: 'Day 3 onwards',
+    tips: [
+      ['Flow usually gets lighter — it may look pink or brown.', 'nhsPeriods'],
+      ['Periods often last 2–7 days. Bleeding for more than about 7 days is worth talking to a doctor about.', 'acogHeavy'],
+      ['Keep doing whatever comfort helps you most.', null],
+    ],
+  },
+  {
+    id: 'after', emoji: '✨', title: 'Wrap-up', when: 'Just after',
+    tips: [
+      ['Your period ends on the last day you logged — nothing else to do.', null],
+      ['Restock your kit and note what helped this time.', null],
+      ['Bleeding between periods should be checked by a doctor.', 'nhsPeriods'],
+    ],
+  },
+];
+
+/** Where are we in the plan, and how far to the next period? */
+export function planState(iso = todayIso()) {
+  const st = status(iso);
+  const est = st.est || estimate();
+  const ex = store.get().expected;
+  const anchor = ex ? ex.date : est ? est.center : null;
+  const anchorKind = ex ? 'your expected date' : est ? 'your logged history' : null;
+  let phase = null, daysUntil = null;
+  if (st.kind === 'period' || st.kind === 'period-maybe') phase = st.periodDay <= 2 ? 'start' : 'during';
+  else if (st.last && diffDays(parse(st.last.end), parse(iso)) <= 3 && diffDays(parse(st.last.end), parse(iso)) >= 1) phase = 'after';
+  if (anchor) {
+    daysUntil = diffDays(parse(iso), parse(anchor));
+    if (!phase) phase = daysUntil <= 3 ? 'three' : daysUntil <= 10 ? 'week' : 'between';
+  }
+  return { st, est, ex, anchor, anchorKind, phase, daysUntil };
+}
+
+/* ---------------- analysis ---------------- */
+export function analyse() {
+  const days = store.get().days;
+  const periods = getPeriods();
+  const cycles = periods.map((p) => p.cycle).filter((c) => c && c >= 10 && c <= 120);
+  const lens = periods.map((p) => p.length);
+  const last6 = cycles.slice(-6);
+  const range = last6.length ? Math.max(...last6) - Math.min(...last6) : null;
+  const steadiness = range === null ? null : range <= 7 ? 'Fairly steady' : range <= 20 ? 'Varies' : 'Varies a lot';
+
+  // symptom & mood patterns relative to period starts
+  const starts = periods.map((p) => p.start);
+  const pattern = {};
+  const add = (key, kind, offset) => { (pattern[key] ||= { key, kind, pre: [], during: [], count: 0 }); pattern[key].count++; if (offset.pre) pattern[key].pre.push(offset.pre); if (offset.day) pattern[key].during.push(offset.day); };
+  for (const [iso, e] of Object.entries(days)) {
+    const d = parse(iso);
+    const within = periods.find((p) => iso >= p.start && iso <= p.end);
+    const next = starts.find((s) => s > iso);
+    const off = within ? { day: diffDays(parse(within.start), d) + 1 } : next && diffDays(d, parse(next)) <= 10 ? { pre: diffDays(d, parse(next)) } : {};
+    (e.symptoms || []).forEach((sk) => add(sk, 'sym', off));
+    if (e.mood) add(e.mood, 'mood', off);
+  }
+  const patterns = Object.values(pattern).sort((a, b) => b.count - a.count).slice(0, 6).map((p) => {
+    const label = p.kind === 'sym' ? SYM[p.key] || [p.key, '•'] : (() => { const m = MOODS.find((x) => x.id === p.key); return m ? [m.label, m.emoji] : [p.key, '•']; })();
+    const rng = (arr) => { const a = Math.min(...arr), b = Math.max(...arr); return a === b ? `${a}` : `${a}–${b}`; };
+    let when = 'at different times';
+    if (p.pre.length >= Math.max(1, p.during.length) && p.pre.length) when = `usually ${rng(p.pre)} day${Math.max(...p.pre) > 1 ? 's' : ''} before your period`;
+    else if (p.during.length) when = `usually on period day ${rng(p.during)}`;
+    return { ...p, name: label[0], emoji: label[1], when };
+  });
+
+  const hist = store.get().expectHistory;
+  const avgOff = hist.length ? hist.reduce((s, h) => s + h.diff, 0) / hist.length : null;
+  return { periods, cycles, lens, range, steadiness, patterns, hist, avgOff, est: estimate(periods) };
+}
+
+/* ---------------- rendering ---------------- */
+export function expectCardHTML() {
+  const ex = store.get().expected;
+  const iso = todayIso();
+  const until = ex ? diffDays(parse(iso), parse(ex.date)) : null;
+  const status = ex ? (until > 0 ? `in ${until} day${until === 1 ? '' : 's'}` : until === 0 ? 'today' : `${-until} day${until === -1 ? '' : 's'} ago`) : '';
+  return `
+  <div class="card expect-card">
+    <h2>🗓️ Expecting your period?</h2>
+    ${ex ? `
+      <p class="expect-now"><strong>Expected around ${short(ex.date)}</strong> <span class="chip">${status}</span></p>
+      <p class="small muted">${until < 0 ? 'Not here yet? That’s common — timing shifts for lots of reasons. When it arrives, just log the first day and I’ll note how it compared.' : 'When it arrives, log the first day — I’ll note whether it came on time, earlier or later.'}</p>
+      <div class="btn-row"><button class="btn small" data-log="${iso}">It started today</button><button class="btn ghost small" data-expect-clear>Clear expected date</button></div>`
+    : `
+      <p class="small muted">Not on your period right now? Add the date you think it might start. You don’t need any history for this.</p>
+      <form class="expect-form" data-expect-form>
+        <label for="expect-date" class="sr-only">Expected start date</label>
+        <input type="date" id="expect-date" name="date" min="${iso}" value="${fmt(addDays(parse(iso), 14))}" required>
+        <button class="btn small" type="submit">Set date</button>
+      </form>`}
+  </div>`;
+}
+
+function bars(values, { unit = 'd', max, label }) {
+  if (!values.length) return '';
+  const m = max || Math.max(...values);
+  return `<div class="bars" role="img" aria-label="${esc(label)}: ${values.join(', ')} days">${values.map((v, i) => `<div class="bar"><i style="height:${Math.max(8, (v / m) * 100)}%"></i><b>${v}${unit}</b><small>#${i + 1}</small></div>`).join('')}</div>`;
+}
+
+export function insightsHTML() {
+  const t = currentTheme();
+  const a = analyse();
+  const ps = planState();
+  const unlocked = a.periods.length >= 3;
+  const progress = Math.min(3, a.periods.length);
+  const phaseIdx = PHASES.findIndex((p) => p.id === ps.phase);
+  const nextLine = ps.anchor
+    ? (ps.daysUntil > 0 ? `Next period ${ps.ex ? 'expected' : 'might start'} around <strong>${short(ps.anchor)}</strong> — about ${ps.daysUntil} day${ps.daysUntil === 1 ? '' : 's'} away (from ${ps.anchorKind}).` : ps.daysUntil === 0 ? `Your next period ${ps.ex ? 'is expected' : 'might start'} <strong>around today</strong>.` : `It’s ${-ps.daysUntil} day${ps.daysUntil === -1 ? '' : 's'} past ${ps.ex ? 'your expected date' : 'the estimate'}. Late periods are common — <a href="#/guide/late">read more</a>.`)
+    : 'Set an expected date (below) or log two periods, and your personal plan will appear here.';
+  return `
+  <div class="insights">
+    <div class="card ins-hero stitched">
+      <div class="ins-mate">${mate({ expr: unlocked ? 'cheer' : 'wow', idle: true })}</div>
+      <div>
+        <p class="eyebrow">📊 Insights</p>
+        <h2>Your cycle story</h2>
+        <p>${nextLine}</p>
+        <div class="unlock"><div class="progress big" role="progressbar" aria-label="Periods logged towards full insights" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${progress}"><i style="width:${(progress / 3) * 100}%"></i></div>
+        <p class="small">${unlocked ? `✨ Full insights unlocked from ${a.periods.length} logged periods.` : `${progress} of 3 periods logged — charts and patterns unlock at 3.`}</p></div>
+      </div>
+    </div>
+
+    <div class="card plan">
+      <h2>Your plan, phase by phase</h2>
+      <p class="small muted">General ideas many people find useful — not medical advice. ${ps.phase ? `${esc(t.mate)} has marked where you are now.` : ''}</p>
+      <ol class="phases">
+        ${PHASES.map((p, i) => `
+          <li class="phase ${i === phaseIdx ? 'now' : ''} ${phaseIdx > -1 && i < phaseIdx ? 'past' : ''}">
+            <div class="ph-dot" aria-hidden="true">${p.emoji}</div>
+            <div class="ph-body">
+              <p class="ph-when">${esc(p.when)}${i === phaseIdx ? ` <span class="you">You are here ${t.toy}</span>` : ''}</p>
+              <h3>${esc(p.title)}</h3>
+              <ul>${p.tips.map(([tip, s]) => `<li>${esc(tip)} ${s ? src(s) : ''}</li>`).join('')}</ul>
+            </div>
+          </li>`).join('')}
+      </ol>
+    </div>
+
+    <div class="ins-grid">
+      ${expectCardHTML()}
+      <div class="card">
+        <h2>🎯 Expected vs actual</h2>
+        ${a.hist.length ? `
+          <ul class="history">${a.hist.slice().reverse().map((h) => `<li><span class="h-dot" aria-hidden="true">${h.diff === 0 ? '🎯' : h.diff > 0 ? '⏩' : '⏪'}</span><div class="h-main"><strong>${h.diff === 0 ? 'Right on the day!' : `${Math.abs(h.diff)} day${Math.abs(h.diff) === 1 ? '' : 's'} ${h.diff > 0 ? 'later' : 'earlier'}`}</strong><span>Expected ${short(h.expected)} · arrived ${short(h.actual)}</span></div></li>`).join('')}</ul>
+          <p class="small muted">On average your period came ${Math.abs(a.avgOff) < 0.5 ? 'right around' : `${Math.abs(a.avgOff).toFixed(1)} days ${a.avgOff > 0 ? 'after' : 'before'}`} your expected date. Being off by a few days is very normal.</p>`
+        : '<p class="muted">Set an expected date, then log the first day when it comes. I’ll show how close it was here.</p>'}
+      </div>
+    </div>
+
+    <div class="card ${unlocked ? '' : 'locked'}">
+      <h2>📈 Cycle charts</h2>
+      ${unlocked ? `
+        <div class="stat-row">
+          <div class="stat"><b>${a.est ? a.est.avgCycle : '–'}</b><span>avg. cycle (days)</span></div>
+          <div class="stat"><b>${Math.round(a.lens.reduce((s, x) => s + x, 0) / a.lens.length)}</b><span>avg. period (days)</span></div>
+          <div class="stat"><b>${a.steadiness || '–'}</b><span>cycle-to-cycle${a.range !== null ? ` (±${Math.ceil(a.range / 2)}d)` : ''}</span></div>
+        </div>
+        <div class="charts">
+          <div><h3>Cycle length</h3>${bars(a.cycles.slice(-6), { label: 'Cycle lengths' })}</div>
+          <div><h3>Period length</h3>${bars(a.lens.slice(-6), { label: 'Period lengths', max: Math.max(8, ...a.lens) })}</div>
+        </div>
+        <p class="small muted">Many people’s cycles fall roughly between 21 and 35 days ${src('nhsPeriods')}. ${a.steadiness === 'Varies a lot' ? 'Yours vary quite a bit — that can happen for many reasons, and irregular periods are worth mentioning to a doctor, especially if they’ve changed.' : ''}</p>`
+      : `<p class="muted">🔒 Log ${3 - progress} more period${3 - progress === 1 ? '' : 's'} to unlock cycle and period length charts.</p>`}
+    </div>
+
+    <div class="card ${unlocked ? '' : 'locked'}">
+      <h2>🔍 Your patterns</h2>
+      ${a.patterns.length ? `
+        <ul class="patterns">${a.patterns.map((p) => `<li><span class="pt-emo" aria-hidden="true">${p.emoji}</span><div><strong>${esc(p.name)}</strong><span>logged ${p.count} time${p.count === 1 ? '' : 's'} · ${esc(p.when)}</span></div></li>`).join('')}</ul>
+        <p class="small muted">Patterns come only from what you log — the more you log, the clearer they get. They describe your entries; they aren’t a diagnosis.</p>`
+      : '<p class="muted">Log moods and symptoms (they’re optional) and patterns like “bloating usually 2–3 days before” will show up here.</p>'}
+    </div>
+    <p class="small muted">Insights are worked out on this device from your own entries. They can be wrong, and estimates can’t be used as contraception.</p>
+  </div>`;
+}

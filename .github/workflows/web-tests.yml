@@ -1,0 +1,50 @@
+# Runs Puffkin's browser tests (contrast, smoke, attack/break-it, user journey)
+# against the website and the app bundle on every push and pull request.
+name: Web tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies and the test browser
+        run: |
+          npm ci
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Security audit of dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: Start the website and the app bundle
+        run: |
+          npm run build:web
+          python serve.py --port 8765 > web.log 2>&1 &
+          python serve.py --dir dist --port 8766 > app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ >/dev/null && curl -sf http://127.0.0.1:8766/ >/dev/null && break; sleep 1; done
+
+      - name: Website tests
+        run: npm run test:all
+
+      - name: App bundle tests
+        run: npm run test:app
