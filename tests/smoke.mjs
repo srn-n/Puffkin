@@ -382,10 +382,22 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.waitForTimeout(450);
   const grown = await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
   check('Hover pop on buttons (grows in place)', grown > 1.02 && grown < 1.1);
+  // sample the way back inside the page, so test timing can't miss it
+  const samples = await page.evaluate(async () => {
+    const el = document.querySelector('[data-log]');
+    el.dispatchEvent(new PointerEvent('pointerleave'));
+    const out = [];
+    const t0 = performance.now();
+    await new Promise((res) => { const step = () => { out.push(new DOMMatrix(getComputedStyle(el).transform).a); performance.now() - t0 < 160 ? requestAnimationFrame(step) : res(); }; requestAnimationFrame(step); });
+    return out;
+  });
   await page.mouse.move(5, 5);
-  await page.waitForTimeout(15);
-  const easing = await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
-  check('Hover eases back instead of snapping', easing > 1.003 && easing < grown);
+  const back = await page.evaluate(async () => {
+    const el = document.querySelector('[data-log]'); const out = []; const t0 = performance.now();
+    await new Promise((res) => { const step = () => { out.push(new DOMMatrix(getComputedStyle(el).transform).a); performance.now() - t0 < 160 ? requestAnimationFrame(step) : res(); }; requestAnimationFrame(step); });
+    return out;
+  });
+  check('Hover eases back instead of snapping', samples.length > 0 && back.some((v) => v > 1.003 && v < grown));
   await page.waitForTimeout(500);
   check('Hover fully settles back', (await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a)) < 1.005);
   // re-renders (saving, settings, other tabs) never replay the page entrance
@@ -396,6 +408,17 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.reload();
   await page.waitForTimeout(400);
   check('No focus-ring side lines around the page after refresh', await page.evaluate(() => getComputedStyle(document.querySelector('#main')).outlineStyle === 'none'));
+  // touchable mate: tapping a body part makes that part react (mate's own sound + buzz)
+  await page.evaluate(() => { window.__vib = []; navigator.vibrate = (p) => { window.__vib.push(p); return true; }; });
+  for (const [part, vx, vy] of [['nose', 100, 113], ['belly', 100, 185], ['head', 100, 60]]) {
+    const box = await page.locator('.scene-mate .mate').boundingBox();
+    const before = await page.textContent('[data-bubble]');
+    await page.mouse.click(box.x + (vx / 200) * box.width, box.y + (vy / 220) * box.height);
+    await page.waitForTimeout(150);
+    check(`Touching the mate's ${part} makes it react`, (await page.getAttribute('.scene-mate .mate', 'data-hit')) === part && (await page.textContent('[data-bubble]')) !== before);
+    await page.waitForTimeout(700);
+  }
+  check('Touching the mate vibrates (default on)', (await page.evaluate(() => window.__vib.length)) >= 3);
   // real navigation does animate: a new section springs in, a tab switch slides in
   await page.click('.rail [data-nav="guide"]');
   await page.waitForTimeout(60);

@@ -198,6 +198,13 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## v1.2 — touchable mates, sounds & vibration
+
+- **Touch any body part** of the mate on Today, like a Talking Tom-style pet: nose (boop), mouth, eyes, cheeks, head (pat), ears or antlers, arms (high five), belly (tickle), feet (stomp) and tail. Only that part reacts (left or right where it applies), the mate answers in its own words, and **poking 7 times in quick succession makes it dizzy**. Stroke side to side to pet it. Keyboard Enter/Space keeps the random move. Hit areas live in `partAt()` in `js/characters.js`.
+- **7 sound families, one per mate** (`MATE_SOUND` in `js/sound.js`): Mochi deep and slow, Pudding mews, Bingsu bouncy yaps, Macaron chimes, Dango warm rumbles, Mallow tiny squeaks, Yuzu bright yips. Every body part has its own sound shape, played in that mate's voice.
+- **7 vibration rhythms** (`MATE_BUZZ`): each mate buzzes in its own pattern when touched, petted, or when you pick a mood. Uses the Vibration API, which works on Android phones and in the Android app (`VIBRATE` permission added); iPhones don't allow websites to vibrate.
+- **Sound and vibration are on by default.** Settings → Sounds & vibration has its own Vibration switch, and *Test sounds & vibration* plays today's mate.
+
 ## Research notes & design direction
 
 **Observations from sources** (checked 1 Nov 2026):

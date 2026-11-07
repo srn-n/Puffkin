@@ -1,6 +1,9 @@
 // The Today hero: a little room you can play in.
 // - the mate's eyes (and the room, a tiny bit) follow your pointer
-// - tap the mate for a move, stroke it side to side to pet it
+// - touch any body part (nose, eyes, ears, cheeks, head, arms, belly, feet, tail):
+//   that part reacts on its own, the mate answers, and you hear and feel it in the
+//   mate's own voice and vibration rhythm — like a Talking Tom-style pet.
+//   Poke too fast and the mate gets dizzy. Stroke side to side to pet it.
 // - tap the speech bubble for another line, the window for a sky surprise,
 //   the critters to make them hop
 // - one-tap mood buttons save today's mood and the mate answers
@@ -8,14 +11,67 @@
 // the mood buttons always work.
 import { store } from './store.js';
 import { $, $$, esc, cheer, expr, vibe, motionOn } from './ui.js';
-import { react, burst } from './characters.js';
+import { react, burst, partAt } from './characters.js';
 import { MOODS } from './activities.js';
 import { reactionScript } from './lines.js';
-import { play as sfx } from './sound.js';
+import { play as sfx, buzz } from './sound.js';
 
 const PET_LINES = {
   engaging: ['Ooh, that’s nice. 🥰', 'Hehe — more please!', 'You give the best pats. 💗', 'I could stay like this all day.'],
   funny: ['Pat detected. Happiness levels: critical. 🚨', 'Keep going, I’m charging up. 🔋', 'This is my favourite part of the job.', 'Five stars. Would get patted again. ⭐'],
+};
+
+/* What each body part does: expression, a burst, and the mate's lines. */
+const PARTS = {
+  nose:   { e: 'eep',   fx: 'spark', settle: 'happy' },
+  mouth:  { e: 'yum',   fx: 'heart', settle: 'idle' },
+  eyes:   { e: 'eep',   fx: null,    settle: 'idle' },
+  head:   { e: 'happy', fx: 'heart', settle: 'idle' },
+  cheeks: { e: 'love',  fx: 'heart', settle: 'happy' },
+  ears:   { e: 'wink',  fx: 'note',  settle: 'idle' },
+  arms:   { e: 'cheer', fx: 'spark', settle: 'happy' },
+  feet:   { e: 'wow',   fx: 'spark', settle: 'happy' },
+  belly:  { e: 'happy', fx: 'note',  settle: 'happy' },
+  tail:   { e: 'happy', fx: 'spark', settle: 'idle' },
+  dizzy:  { e: 'eep',   fx: 'spark', settle: 'idle' },
+};
+const LINES = {
+  engaging: {
+    nose: ['Boop! 👃', 'Hehe, you booped my nose!', 'A-a-achoo! …sorry. 🤧'],
+    mouth: ['Is it snack time? 😋', 'Nom? No snack? Aww.', 'Hehe, that tickles my chin!'],
+    eyes: ['Eep! Careful, those are my eyes! 🙈', 'Hey! I was looking at you!', 'Blink blink… 😵'],
+    head: ['Pat pat! That feels nice. 🥰', 'Gentle head pats are the best.', 'Mmm… do that again?'],
+    cheeks: ['Squish! My cheeks! 🥹', 'Aww, now I’m all blushy. 💗', 'Cheek squeeze! Best feeling.'],
+    ears: ['My ears! Hehe, that tickles. 👂', 'Wiggle wiggle! 🎶', 'Ooh, now I can hear you better.'],
+    arms: ['High five! ✋', 'Hello, hello! 👋', 'Yay! Let’s celebrate! 🎉'],
+    feet: ['Stomp stomp! 🐾', 'Hey, those are my toesies!', 'Ready to dance? 💃'],
+    belly: ['Hahaha! That tickles! 🤭', 'Not the belly! Hehehe!', 'Tickle attack! Stop, stop! 😆'],
+    tail: ['My tail! 💫', 'Hehe, you found my tail!', 'Swish swish! ✨'],
+    dizzy: ['Woah… too many pokes! 😵‍💫', 'Everything’s spinning… hehe.', 'Okay, okay, I give up! 🏳️'],
+  },
+  funny: {
+    nose: ['BOOP. Critical hit. 💥', 'Nose button pressed. Nothing happens. Try again?', 'Achoo! You’re now 3% sneezier. 🤧'],
+    mouth: ['Is that… a snack? It’s not a snack. 😩', 'Om nom n— oh. Nothing.', 'Feed me and I’ll love you forever. (I already do.)'],
+    eyes: ['MY EYES! …oh wait, I’m fine. 😎', 'Rude! I was mid-blink. 🙄', 'I’ll pretend I didn’t see that. Literally.'],
+    head: ['Head pat accepted. +10 happiness. 📈', 'I’m basically a very soft drum now. 🥁', 'Careful, my brain is in there. Allegedly.'],
+    cheeks: ['Cheek squish level: maximum. 🍡', 'I’m 80% cheek and proud of it.', 'Squish me again, I dare you. 😤'],
+    ears: ['Ear detected. Wiggle mode on. 📡', 'Can you hear me now? Good. 📞', 'These ears hear snack wrappers from 3 rooms away.'],
+    arms: ['Up top! ✋ …you missed. Again!', 'I’m waving at you. Wave back. Now.', 'Jazz hands! 🙌'],
+    feet: ['Stomp! The floor deserved it. 😤', 'Toes are ticklish. Don’t tell anyone.', 'I’m tap dancing. You can’t tell, but I am. 🩰'],
+    belly: ['HAHA NO STOP— hehe— okay one more. 🤣', 'The belly is off-limits! (It is not.)', 'Squishy belly, squishy laughs! 🤭'],
+    tail: ['You touched the floof. No going back. ✨', 'Tail speed: 300 wags per minute! 🌀', 'That’s my tail, not a toy! …okay, it’s a toy.'],
+    dizzy: ['I see stars… and they’re all you. 😵‍💫', 'Too. Many. Pokes. Rebooting… 🔄', 'The room is doing a spin class! 🌀'],
+  },
+};
+// each mate has a few lines of their own
+const MATE_LINES = {
+  panda: { belly: ['My bamboo belly! Hehe. 🎋'], ears: ['My round ears are extra soft!'], head: ['Mmm… slow pats. Perfect. 🐼'] },
+  cat: { tail: ['Hey, not the tail! …okay, gently is fine. 🐱'], belly: ['Mrrrow! The belly is a trap! 😼'], head: ['Purrrrr… 🐾'] },
+  puppy: { tail: ['Wag wag wag! I love you! 🐶'], ears: ['My floppy ears go flap flap!'], nose: ['Sniff sniff! You smell nice.'] },
+  deer: { ears: ['Oh! You made my flowers bloom! 🌸'], feet: ['Tippy-tap, little hooves!'], cheeks: ['Oh my, I’m blushing. ☺️'] },
+  teddy: { belly: ['Big squishy hug belly! 🧸'], arms: ['Hug time! Come here! 🤗'], head: ['Honey-sweet head pats. 🍯'] },
+  bunny: { ears: ['My long ears! Boing boing! 🐰'], feet: ['Thump thump! Bunny stomp!'], nose: ['Twitch twitch! 👃'] },
+  fox: { tail: ['My floofy tail! Isn’t it the best? 🦊'], ears: ['Pointy ears on alert! 👂'], feet: ['Pounce! Got you! 🍊'] },
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const decorative = () => motionOn() && vibe() !== 'simple';
@@ -52,6 +108,39 @@ export function bindHero(scene, { iso, theme, onMood }) {
   });
   on(scene, 'pointerleave', () => { lx = 0; ly = 0; scene.classList.remove('looking'); if (!raf) raf = requestAnimationFrame(paint); });
 
+  let settleT = 0;
+
+  /* ---------- touch a body part ---------- */
+  let taps = [];
+  const touch = (part, side) => {
+    // poking a lot in a short time makes the mate dizzy (like a Talking Tom-style pet)
+    const now = Date.now();
+    taps = taps.filter((t) => now - t < 2200);
+    taps.push(now);
+    if (taps.length >= 7) { taps = []; part = 'dizzy'; side = ''; }
+    const how = PARTS[part];
+    const own = MATE_LINES[theme.species]?.[part];
+    const pool = LINES[vibe() === 'funny' ? 'funny' : 'engaging'][part];
+    say(own && Math.random() < 0.5 ? pick(own) : pick(pool));
+    if (vibe() !== 'simple') sfx('part', { part, species: theme.species });
+    buzz(part, theme.species);
+    expr(svg, how.e);
+    if (decorative()) {
+      // restart the part's own animation
+      svg.removeAttribute('data-hit');
+      void svg.getBoundingClientRect();
+      svg.dataset.hit = part;
+      svg.dataset.side = side || '';
+      if (how.fx) burst(svg, how.fx, part === 'belly' || part === 'dizzy' ? 4 : 2);
+    }
+    clearTimeout(settleT);
+    settleT = setTimeout(() => {
+      expr(svg, how.settle);
+      if (svg.dataset.hit === part) svg.removeAttribute('data-hit');
+      settleT = setTimeout(() => expr(svg, 'idle'), 1200);
+    }, part === 'dizzy' ? 1800 : 1100);
+  };
+
   /* ---------- stroke to pet ---------- */
   let lastX = null, dir = 0, flips = 0, dist = 0, since = 0, down = false, moved = 0, petCool = 0, suppress = false;
   const resetStroke = () => { lastX = null; dir = 0; flips = 0; dist = 0; };
@@ -62,7 +151,12 @@ export function bindHero(scene, { iso, theme, onMood }) {
     setTimeout(() => scene.classList.remove('petted'), 900);
     say(pick(PET_LINES[vibe() === 'funny' ? 'funny' : 'engaging']));
     if (decorative()) burst(svg, 'heart', 4);
-    cheer(svg, { e: 'happy', kind: 'purr', settle: 'idle', hold: 1200 });
+    expr(svg, 'happy');
+    if (vibe() !== 'simple') sfx('part', { part: 'pet', species: theme.species });
+    buzz('pet', theme.species);
+    react(svg, 'purr');
+    clearTimeout(settleT);
+    settleT = setTimeout(() => expr(svg, 'idle'), 1400);
   };
   on(mateBtn, 'pointerdown', (e) => { down = true; moved = 0; resetStroke(); lastX = e.clientX; since = Date.now(); });
   on(window, 'pointerup', () => { down = false; });
@@ -82,7 +176,16 @@ export function bindHero(scene, { iso, theme, onMood }) {
   });
   on(mateBtn, 'pointerleave', resetStroke);
   // a drag that turned into petting shouldn't also count as a tap
-  on(mateBtn, 'click', (e) => { if (suppress || moved > 24) { e.stopPropagation(); e.preventDefault(); } suppress = false; moved = 0; }, { capture: true });
+  on(mateBtn, 'click', (e) => {
+    if (suppress || moved > 24) { e.stopPropagation(); e.preventDefault(); suppress = false; moved = 0; return; }
+    suppress = false; moved = 0;
+    // a pointer tap on a body part gets that part's reaction; keyboard (Enter/Space) keeps the random move
+    if (e.detail === 0) return;
+    const hit = partAt(svg, e.clientX, e.clientY);
+    if (!hit) return;
+    e.stopPropagation();
+    touch(hit.part, hit.side);
+  }, { capture: true });
 
   /* ---------- bubble: tap for another line ---------- */
   on(bubble, 'click', () => {
@@ -131,6 +234,7 @@ export function bindHero(scene, { iso, theme, onMood }) {
     say(script.lines[0]);
     if (linkSlot) linkSlot.innerHTML = m.link ? `<a href="${m.link[0]}">${esc(m.link[1])} →</a>` : '';
     sfx(script.gentle ? 'gentle' : 'save');
+    buzz('mood', theme.species);
     if (decorative()) { b.classList.remove('picked'); void b.offsetWidth; b.classList.add('picked'); }
     cheer(svg, script.gentle ? { e: m.e, kind: 'nod', settle: 'idle', hold: 2200 } : { e: m.e, kind: script.kind, fx: script.fx || 'heart' });
     onMood?.();

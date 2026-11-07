@@ -43,4 +43,6 @@
          Content-Security-Policy blocks every network request except its bundled files,
          and the app never sends your entries anywhere. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- VIBRATE lets each mate buzz when you touch it (Settings → Sounds & vibration can turn it off). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

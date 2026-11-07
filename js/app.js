@@ -19,7 +19,7 @@ import { productsView } from './products.js';
 import { aboutView, termsView, privacyView } from './legal.js';
 import { STUDIO } from './config.js';
 import { runSplash } from './splash.js';
-import { play as sfx, SOUND_DEFAULTS } from './sound.js';
+import { play as sfx, buzz, SOUND_DEFAULTS } from './sound.js';
 import { IS_APP } from './platform.js';
 import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
 import { bindHero } from './hero.js';
@@ -291,7 +291,7 @@ function today() {
           </div>
           <div class="scene-art">
             <div class="window" data-window data-nosound aria-hidden="true"><span class="sky-thing"></span><i class="star s1"></i><i class="star s2"></i><i class="shoot"></i></div>
-            <button class="scene-mate" data-poke aria-label="Play with ${esc(t.mate)}" title="Tap me — or stroke me to pet!">${mate({ idle: true, expr: tod === 'night' ? 'sleepy' : 'idle' })}</button>
+            <button class="scene-mate" data-poke data-nosound aria-label="Play with ${esc(t.mate)}" title="Tap me — or stroke me to pet!">${mate({ idle: true, expr: tod === 'night' ? 'sleepy' : 'idle' })}</button>
             <p class="scene-play small" aria-hidden="true">${t.toy} ${esc(t.mate)} is ${esc(t.play)}</p>
           </div>
         </div>
@@ -788,7 +788,9 @@ function themeCard(th, active) {
 
 function soundSettingsHTML() {
   const so = { ...SOUND_DEFAULTS, ...(store.get().settings.sound || {}) };
-  const row = (k, label, hint) => `<div class="switch-row"><div><strong>${label}</strong><div class="small muted">${hint}</div></div><span class="switch"><input type="checkbox" name="snd-${k}" ${so[k] ? 'checked' : ''} ${!so.on && k !== 'on' ? 'disabled' : ''} aria-label="${label}"><span></span></span></div>`;
+  const own = (k) => k === 'on' || k === 'vibrate'; // these two work on their own
+  const row = (k, label, hint) => `<div class="switch-row"><div><strong>${label}</strong><div class="small muted">${hint}</div></div><span class="switch"><input type="checkbox" name="snd-${k}" ${so[k] ? 'checked' : ''} ${!so.on && !own(k) ? 'disabled' : ''} aria-label="${label}"><span></span></span></div>`;
+  const canBuzz = typeof navigator.vibrate === 'function';
   return `<div class="sound-settings">
     ${row('on', 'Sound effects', 'Cute taps, chimes and mate voices. Made on your device — no audio files.')}
     <div class="field vol"><label for="snd-volume">Volume <span class="muted small" data-vol-out>${so.volume}%</span></label>
@@ -797,7 +799,8 @@ function soundSettingsHTML() {
     ${row('mates', 'Mate voices', 'Each mate has its own little voice. Gentle bells for caring moments.')}
     ${row('games', 'Game sounds', 'Pops, dings and boings in the Game Garden.')}
     ${row('celebrate', 'Celebrations', 'Sparkles for finished activities and level-ups.')}
-    <button type="button" class="btn ghost small" data-sound-test data-nosound>🔊 Test sounds</button>
+    ${row('vibrate', 'Vibration', canBuzz ? 'Each mate has its own buzz when you touch them, pet them or pick a mood.' : 'Each mate has its own buzz on phones that support it (Android). iPhones don’t let websites vibrate.')}
+    <button type="button" class="btn ghost small" data-sound-test data-nosound>🔊 Test sounds & vibration</button>
   </div>`;
 }
 
@@ -835,7 +838,7 @@ function settings() {
         <div class="vibes compact" role="radiogroup" aria-label="Vibe">
           ${VIBES.map((v) => `<label class="vibe-card"><input type="radio" name="vibe" value="${v.id}" ${s.vibe === v.id ? 'checked' : ''}><span class="v-emoji" aria-hidden="true">${v.emoji}</span><strong>${v.label}</strong><small>${v.blurb}</small></label>`).join('')}
         </div>
-        <h2 style="margin-top:20px">Sounds</h2>
+        <h2 style="margin-top:20px">Sounds &amp; vibration</h2>
         ${soundSettingsHTML()}
         <h2 style="margin-top:20px">Comfort</h2>
         <fieldset class="field"><legend>Motion</legend>
@@ -1002,7 +1005,14 @@ document.addEventListener('click', async (ev) => {
     return;
   }
   if ('expectClear' in d) { store.setExpected(null); toast('Expected date cleared.', { e: 'idle', kind: 'nod' }); route(); return; }
-  if ('soundTest' in d) { ['tap', 'save', 'sparkle'].forEach((n, i) => setTimeout(() => sfx(n), i * 380)); setTimeout(() => sfx('voice', { species: currentTheme().species }), 1250); return; }
+  if ('soundTest' in d) {
+    const sp = currentTheme().species;
+    ['tap', 'save', 'sparkle'].forEach((n, i) => setTimeout(() => sfx(n), i * 380));
+    setTimeout(() => sfx('voice', { species: sp }), 1250);
+    ['nose', 'belly', 'tail'].forEach((part, i) => setTimeout(() => sfx('part', { part, species: sp }), 1800 + i * 650));
+    buzz('test', sp);
+    return;
+  }
   if ('replayIntro' in d) { startOnboarding(() => { applyTheme(); renderNav(); route(); }); }
 });
 
@@ -1044,7 +1054,8 @@ document.addEventListener('change', async (ev) => {
     else so[key] = el.checked;
     store.setSetting('sound', so);
     if (key === 'volume') { const out = $('[data-vol-out]'); if (out) out.textContent = `${so.volume}%`; sfx('tap'); }
-    if (key === 'on') { $$('.sound-settings input').forEach((i) => { if (i.name !== 'snd-on') i.disabled = !so.on; }); if (so.on) setTimeout(() => sfx('sparkle'), 60); toast(so.on ? 'Sounds on 🔊' : 'Sounds off 🔇', { e: 'happy' }); }
+    if (key === 'vibrate') { if (so.vibrate) buzz('test', currentTheme().species); toast(so.vibrate ? `Vibration on — that’s ${currentTheme().mate}’s buzz! 📳` : 'Vibration off.', { e: 'happy' }); }
+    if (key === 'on') { $$('.sound-settings input').forEach((i) => { if (i.name !== 'snd-on' && i.name !== 'snd-vibrate') i.disabled = !so.on; }); if (so.on) setTimeout(() => sfx('sparkle'), 60); toast(so.on ? 'Sounds on 🔊' : 'Sounds off 🔇', { e: 'happy' }); }
   }
   if (el.name === 'buddy') { store.setSetting('buddy', el.checked); renderBuddy(); toast(el.checked ? 'Your corner buddy is back! 👋' : 'Corner buddy hidden.'); }
   if (el.name === 'daily') {

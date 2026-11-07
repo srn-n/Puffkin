@@ -14,7 +14,7 @@ const DEFAULT = () => ({
     motion: 'system', solid: false, name: '', weekStart: 1, nudge: true,
     outfit: { hat: 'none', glasses: 'none', neck: 'none', glam: 'none' },
     country: '',
-    sound: { on: true, volume: 60, ui: true, mates: true, games: true, celebrate: true },
+    sound: { on: true, volume: 60, ui: true, mates: true, games: true, celebrate: true, vibrate: true },
   },
   play: { stickers: [], garden: 0, plots: [], best: { catch: 0, simon: 0, quiz: 0, bubbles: 0, stack: 0, hop: 0 }, read: [], fed: 0, academy: {}, xp: 0, days: [], daily: null, album: {} },
   feedback: [],
@@ -67,7 +67,7 @@ function sanitize(raw) {
     name: str(s.name, 30), weekStart: oneOf(s.weekStart, [0, 1, 6], 1), nudge: s.nudge !== false,
     outfit: Object.fromEntries(['hat', 'glasses', 'neck', 'glam'].map((p) => [p, word(o[p]) ? o[p] : 'none'])),
     country: typeof s.country === 'string' && /^[a-z]{2,6}$/.test(s.country) ? s.country : '',
-    sound: (() => { const so = isObj(s.sound) ? s.sound : {}; return { on: so.on !== false, volume: Math.round(num(typeof so.volume === 'number' ? so.volume : 60, 0, 100)), ui: so.ui !== false, mates: so.mates !== false, games: so.games !== false, celebrate: so.celebrate !== false }; })(),
+    sound: (() => { const so = isObj(s.sound) ? s.sound : {}; return { on: so.on !== false, volume: Math.round(num(typeof so.volume === 'number' ? so.volume : 60, 0, 100)), ui: so.ui !== false, mates: so.mates !== false, games: so.games !== false, celebrate: so.celebrate !== false, vibrate: so.vibrate !== false }; })(),
   };
   // play
   const p = isObj(raw.play) ? raw.play : {};

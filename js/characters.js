@@ -56,7 +56,7 @@ function mouth(expr, c, species) {
 // Each returns { back, head, front, tail, body } SVG fragments.
 const SPECIES = {
   panda: (c) => ({
-    back: `<circle cx="54" cy="48" r="19" fill="${c.fur2}"/><circle cx="146" cy="48" r="19" fill="${c.fur2}"/>`,
+    back: `<g class="m-ear-l"><circle cx="54" cy="48" r="19" fill="${c.fur2}"/></g><g class="m-ear-r"><circle cx="146" cy="48" r="19" fill="${c.fur2}"/></g>`,
     head: `<ellipse cx="100" cy="94" rx="62" ry="56" fill="${c.fur}" stroke="${c.line}" stroke-opacity=".12" stroke-width="2"/>`,
     front: `<ellipse cx="76" cy="100" rx="15" ry="19" transform="rotate(-28 76 100)" fill="${c.fur2}"/><ellipse cx="124" cy="100" rx="15" ry="19" transform="rotate(28 124 100)" fill="${c.fur2}"/>`,
     snout: `<ellipse cx="100" cy="114" rx="7" ry="5" fill="${c.fur2}"/>`,
@@ -64,7 +64,7 @@ const SPECIES = {
     extra: `<g class="m-leaf"><path d="M150 150 q18 -26 34 -30 q-6 20 -34 30z" fill="${c.prop}"/><path d="M150 150 q14 -14 30 -26" stroke="#4E8A55" stroke-width="2" fill="none"/></g>`,
   }),
   cat: (c) => ({
-    back: `<path d="M46 66 L56 16 L92 44 Z" fill="${c.fur}" stroke="${c.line}" stroke-opacity=".15" stroke-width="2" stroke-linejoin="round"/><path d="M154 66 L144 16 L108 44 Z" fill="${c.fur}" stroke="${c.line}" stroke-opacity=".15" stroke-width="2" stroke-linejoin="round"/><path d="M56 56 L60 30 L80 46Z" fill="${c.inner}"/><path d="M144 56 L140 30 L120 46Z" fill="${c.inner}"/>`,
+    back: `<g class="m-ear-l"><path d="M46 66 L56 16 L92 44 Z" fill="${c.fur}" stroke="${c.line}" stroke-opacity=".15" stroke-width="2" stroke-linejoin="round"/><path d="M56 56 L60 30 L80 46Z" fill="${c.inner}"/></g><g class="m-ear-r"><path d="M154 66 L144 16 L108 44 Z" fill="${c.fur}" stroke="${c.line}" stroke-opacity=".15" stroke-width="2" stroke-linejoin="round"/><path d="M144 56 L140 30 L120 46Z" fill="${c.inner}"/></g>`,
     head: `<ellipse cx="100" cy="96" rx="62" ry="54" fill="${c.fur}"/>`,
     front: `<path d="M88 48 q4 10 0 18 M100 46 q3 10 0 20 M112 48 q-4 10 0 18" stroke="${c.fur2}" stroke-width="4" fill="none" stroke-linecap="round"/><g stroke="${c.line}" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"><path d="M50 112 l-16 -3 M50 120 l-16 3"/><path d="M150 112 l16 -3 M150 120 l16 3"/></g>`,
     snout: `<path d="M95 112 h10 l-5 6z" fill="#E77A8C" stroke="#E77A8C" stroke-linejoin="round" stroke-width="2"/>`,
@@ -80,14 +80,14 @@ const SPECIES = {
     body: c.fur, limbs: c.fur2,
   }),
   deer: (c) => ({
-    back: `<g stroke="${c.fur2}" stroke-width="6" stroke-linecap="round" fill="none"><path d="M76 46 q-6 -18 -18 -26 M68 32 q-12 -2 -18 4"/><path d="M124 46 q6 -18 18 -26 M132 32 q12 -2 18 4"/></g><g class="m-flowers"><g class="m-flower" style="transform-origin:58px 20px"><circle cx="58" cy="20" r="7" fill="${c.prop}"/><circle cx="58" cy="20" r="3" fill="#FFE27A"/></g><g class="m-flower" style="transform-origin:142px 20px"><circle cx="142" cy="20" r="7" fill="${c.prop}"/><circle cx="142" cy="20" r="3" fill="#FFE27A"/></g><g class="m-flower" style="transform-origin:150px 36px"><circle cx="150" cy="36" r="5" fill="#BFE3B0"/><circle cx="150" cy="36" r="2" fill="#FFE27A"/></g></g><ellipse cx="40" cy="82" rx="22" ry="10" transform="rotate(-24 40 82)" fill="${c.fur}"/><ellipse cx="160" cy="82" rx="22" ry="10" transform="rotate(24 160 82)" fill="${c.fur}"/><ellipse cx="42" cy="82" rx="12" ry="5" transform="rotate(-24 42 82)" fill="${c.inner}"/><ellipse cx="158" cy="82" rx="12" ry="5" transform="rotate(24 158 82)" fill="${c.inner}"/>`,
+    back: `<g class="m-antlers"><g stroke="${c.fur2}" stroke-width="6" stroke-linecap="round" fill="none"><path d="M76 46 q-6 -18 -18 -26 M68 32 q-12 -2 -18 4"/><path d="M124 46 q6 -18 18 -26 M132 32 q12 -2 18 4"/></g><g class="m-flowers"><g class="m-flower" style="transform-origin:58px 20px"><circle cx="58" cy="20" r="7" fill="${c.prop}"/><circle cx="58" cy="20" r="3" fill="#FFE27A"/></g><g class="m-flower" style="transform-origin:142px 20px"><circle cx="142" cy="20" r="7" fill="${c.prop}"/><circle cx="142" cy="20" r="3" fill="#FFE27A"/></g><g class="m-flower" style="transform-origin:150px 36px"><circle cx="150" cy="36" r="5" fill="#BFE3B0"/><circle cx="150" cy="36" r="2" fill="#FFE27A"/></g></g></g><g class="m-ear-l"><ellipse cx="40" cy="82" rx="22" ry="10" transform="rotate(-24 40 82)" fill="${c.fur}"/><ellipse cx="42" cy="82" rx="12" ry="5" transform="rotate(-24 42 82)" fill="${c.inner}"/></g><g class="m-ear-r"><ellipse cx="160" cy="82" rx="22" ry="10" transform="rotate(24 160 82)" fill="${c.fur}"/><ellipse cx="158" cy="82" rx="12" ry="5" transform="rotate(24 158 82)" fill="${c.inner}"/></g>`,
     head: `<ellipse cx="100" cy="94" rx="56" ry="56" fill="${c.fur}"/><ellipse cx="100" cy="122" rx="26" ry="18" fill="${c.inner}"/>`,
     front: `<g fill="${c.inner}" opacity=".9"><circle cx="88" cy="62" r="4"/><circle cx="104" cy="56" r="3.2"/><circle cx="116" cy="66" r="3.6"/></g>`,
     snout: `<ellipse cx="100" cy="114" rx="7" ry="5" fill="${c.line}"/>`,
     body: c.fur, limbs: c.fur2,
   }),
   teddy: (c) => ({
-    back: `<circle cx="52" cy="50" r="20" fill="${c.fur}"/><circle cx="148" cy="50" r="20" fill="${c.fur}"/><circle cx="52" cy="50" r="10" fill="${c.inner}"/><circle cx="148" cy="50" r="10" fill="${c.inner}"/>`,
+    back: `<g class="m-ear-l"><circle cx="52" cy="50" r="20" fill="${c.fur}"/><circle cx="52" cy="50" r="10" fill="${c.inner}"/></g><g class="m-ear-r"><circle cx="148" cy="50" r="20" fill="${c.fur}"/><circle cx="148" cy="50" r="10" fill="${c.inner}"/></g>`,
     head: `<ellipse cx="100" cy="94" rx="60" ry="56" fill="${c.fur}"/><ellipse cx="100" cy="120" rx="26" ry="19" fill="${c.inner}"/>`,
     front: `<path d="M130 58 l10 8 M138 56 l-6 12" stroke="${c.inner}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>`,
     snout: `<path d="M92 110 q8 -6 16 0 q-2 8 -8 9 q-6 -1 -8 -9z" fill="${c.line}"/>`,
@@ -100,10 +100,10 @@ const SPECIES = {
     snout: `<path d="M96 111 h8 l-4 4z" fill="#E98AA6" stroke="#E98AA6" stroke-width="2" stroke-linejoin="round"/>`,
     teeth: true,
     body: c.fur, limbs: c.fur2,
-    tail: `<circle cx="146" cy="196" r="12" fill="${c.fur}" stroke="${c.fur2}" stroke-width="2"/>`,
+    tail: `<circle class="m-tail" cx="146" cy="196" r="12" fill="${c.fur}" stroke="${c.fur2}" stroke-width="2"/>`,
   }),
   fox: (c) => ({
-    back: `<path d="M44 70 L50 14 L92 46 Z" fill="${c.fur}"/><path d="M156 70 L150 14 L108 46 Z" fill="${c.fur}"/><path d="M50 14 L48 34 L62 28Z" fill="${c.fur2}"/><path d="M150 14 L152 34 L138 28Z" fill="${c.fur2}"/><path d="M56 56 L58 32 L80 46Z" fill="${c.inner}" opacity=".8"/><path d="M144 56 L142 32 L120 46Z" fill="${c.inner}" opacity=".8"/>`,
+    back: `<g class="m-ear-l"><path d="M44 70 L50 14 L92 46 Z" fill="${c.fur}"/><path d="M50 14 L48 34 L62 28Z" fill="${c.fur2}"/><path d="M56 56 L58 32 L80 46Z" fill="${c.inner}" opacity=".8"/></g><g class="m-ear-r"><path d="M156 70 L150 14 L108 46 Z" fill="${c.fur}"/><path d="M150 14 L152 34 L138 28Z" fill="${c.fur2}"/><path d="M144 56 L142 32 L120 46Z" fill="${c.inner}" opacity=".8"/></g>`,
     head: `<ellipse cx="100" cy="94" rx="62" ry="54" fill="${c.fur}"/><path d="M40 104 q30 6 60 34 q30 -28 60 -34 q-6 42 -60 46 q-54 -4 -60 -46z" fill="${c.inner}"/>`,
     front: '',
     snout: `<ellipse cx="100" cy="114" rx="7" ry="5" fill="${c.fur2}"/>`,
@@ -199,9 +199,9 @@ export function mateSVG({ species = 'panda', colors, expr = 'idle', label = '', 
     ${s.tail || ''}
     <g class="m-body">
       <ellipse cx="100" cy="178" rx="44" ry="36" fill="${s.body}"/>
-      <ellipse cx="100" cy="184" rx="26" ry="22" fill="${belly}" opacity=".9"/>
-      <ellipse cx="78" cy="210" rx="14" ry="8" fill="${s.limbs}"/>
-      <ellipse cx="122" cy="210" rx="14" ry="8" fill="${s.limbs}"/>
+      <ellipse class="m-belly" cx="100" cy="184" rx="26" ry="22" fill="${belly}" opacity=".9"/>
+      <g class="m-foot m-foot-l"><ellipse cx="78" cy="210" rx="14" ry="8" fill="${s.limbs}"/></g>
+      <g class="m-foot m-foot-r"><ellipse cx="122" cy="210" rx="14" ry="8" fill="${s.limbs}"/></g>
     </g>
     <g class="m-arm m-arm-l"><ellipse cx="62" cy="172" rx="11" ry="18" transform="rotate(20 62 172)" fill="${s.limbs}"/></g>
     <g class="m-arm m-arm-r"><ellipse cx="138" cy="172" rx="11" ry="18" transform="rotate(-20 138 172)" fill="${s.limbs}"/></g>
@@ -211,9 +211,9 @@ export function mateSVG({ species = 'panda', colors, expr = 'idle', label = '', 
       ${s.back}
       ${s.head}
       ${s.front}
-      <g class="m-cheeks"><ellipse cx="64" cy="118" rx="10" ry="6" fill="${c.blush}" opacity=".75"/><ellipse cx="136" cy="118" rx="10" ry="6" fill="${c.blush}" opacity=".75"/></g>
+      <g class="m-cheeks"><ellipse class="m-cheek-l" cx="64" cy="118" rx="10" ry="6" fill="${c.blush}" opacity=".75"/><ellipse class="m-cheek-r" cx="136" cy="118" rx="10" ry="6" fill="${c.blush}" opacity=".75"/></g>
       <g class="m-eyes">${eyes(expr, c, species)}</g>
-      ${s.snout}
+      <g class="m-nose">${s.snout}</g>
       <g class="m-mouth">${mouth(expr, c, species)}</g>
       ${teeth}
       ${accessory('glam', outfit, c)}
@@ -281,4 +281,52 @@ export function burst(svg, kind = 'heart', n = 3) {
     fx.appendChild(g);
     setTimeout(() => g.remove(), 1800 + i * 140);
   }
+}
+
+/* ---------- which body part was touched? ---------- */
+// Works in the mate's own 200×220 drawing space, so it's the same at every size.
+const inE = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+const inTri = (x, y, [ax, ay], [bx, by], [cx, cy]) => {
+  const d = (px, py, qx, qy, rx, ry) => (px - rx) * (qy - ry) - (qx - rx) * (py - ry);
+  const d1 = d(x, y, ax, ay, bx, by), d2 = d(x, y, bx, by, cx, cy), d3 = d(x, y, cx, cy, ax, ay);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+};
+const EARS = {
+  panda: (x, y) => (inE(x, y, 54, 48, 24, 24) ? 'l' : inE(x, y, 146, 48, 24, 24) ? 'r' : ''),
+  teddy: (x, y) => (inE(x, y, 52, 50, 25, 25) ? 'l' : inE(x, y, 148, 50, 25, 25) ? 'r' : ''),
+  cat: (x, y) => (inTri(x, y, [40, 70], [55, 8], [96, 44]) ? 'l' : inTri(x, y, [160, 70], [145, 8], [104, 44]) ? 'r' : ''),
+  fox: (x, y) => (inTri(x, y, [38, 74], [49, 6], [96, 46]) ? 'l' : inTri(x, y, [162, 74], [151, 6], [104, 46]) ? 'r' : ''),
+  bunny: (x, y) => (inE(x, y, 78, 22, 19, 44) ? 'l' : inE(x, y, 134, 28, 20, 34) ? 'r' : ''),
+  puppy: (x, y) => (inE(x, y, 46, 94, 20, 40) ? 'l' : inE(x, y, 154, 94, 20, 40) ? 'r' : ''),
+  deer: (x, y) => (inE(x, y, 40, 82, 26, 14) || inE(x, y, 64, 28, 22, 22) ? 'l' : inE(x, y, 160, 82, 26, 14) || inE(x, y, 136, 28, 22, 22) ? 'r' : ''),
+};
+const TAIL = {
+  cat: (x, y) => x > 146 && x < 194 && y > 118 && y < 194,
+  fox: (x, y) => x > 142 && x < 190 && y > 118 && y < 204,
+  puppy: (x, y) => x > 140 && x < 170 && y > 144 && y < 188,
+  bunny: (x, y) => inE(x, y, 146, 196, 16, 16),
+};
+
+/** Returns { part, side } for a screen point on a mate, or null when it missed the mate. */
+export function partAt(svg, clientX, clientY) {
+  if (!svg) return null;
+  const r = svg.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  const x = ((clientX - r.left) / r.width) * 200;
+  const y = ((clientY - r.top) / r.height) * 220;
+  const sp = svg.dataset.species;
+  const lr = (cond) => (cond ? 'l' : 'r');
+  if (inE(x, y, 100, 114, 13, 10)) return { part: 'nose' };
+  if (inE(x, y, 100, 128, 13, 8)) return { part: 'mouth' };
+  if (inE(x, y, 78, 100, 13, 12) || inE(x, y, 122, 100, 13, 12)) return { part: 'eyes', side: lr(x < 100) };
+  // cheeks are drawn on top of the puppy's floppy ears, so they win where they overlap
+  if (inE(x, y, 62, 118, 15, 11) || inE(x, y, 138, 118, 15, 11)) return { part: 'cheeks', side: lr(x < 100) };
+  const ear = EARS[sp] && EARS[sp](x, y);
+  if (ear) return { part: 'ears', side: ear };
+  if (inE(x, y, 60, 172, 16, 23) || inE(x, y, 140, 172, 16, 23)) return { part: 'arms', side: lr(x < 100) };
+  if (inE(x, y, 78, 208, 19, 12) || inE(x, y, 122, 208, 19, 12)) return { part: 'feet', side: lr(x < 100) };
+  if (TAIL[sp] && TAIL[sp](x, y)) return { part: 'tail' };
+  if (inE(x, y, 100, 94, 64, 58)) return { part: 'head' };
+  if (inE(x, y, 100, 180, 46, 38)) return { part: 'belly' };
+  return null;
 }

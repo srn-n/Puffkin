@@ -159,7 +159,8 @@ const played = (log, name) => log.some((l) => l === `${name}:played`);
   await page.click('dialog button[type=submit]');
   await page.waitForTimeout(400);
   log = await sounds(page);
-  expect(!log.some((l) => l.endsWith(':played')), `no sound at all when sound is off (got ${log.join(', ')})`);
+  // vibration has its own switch, so buzz entries don't count as sound
+  expect(!log.some((l) => l.endsWith(':played') && !l.startsWith('buzz-')), `no sound at all when sound is off (got ${log.join(', ')})`);
 
   // settings survive reload
   await page.reload(); await page.waitForSelector('main h1');

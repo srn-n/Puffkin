@@ -1465,3 +1465,55 @@ html[data-vibe="simple"] .page.enter-tab > *, html[data-vibe="simple"] .page.ent
 /* #main is focused by the app on every page load (for screen readers); it's a container, not a control,
    so it never shows the focus ring — that ring was the two coloured side lines after a refresh */
 #main:focus, #main:focus-visible { outline: none; }
+
+/* =====================================================================
+   Touchable mate (Today hero): each body part reacts on its own
+   ===================================================================== */
+.mate .m-nose, .mate .m-belly, .mate .m-foot, .mate .m-eyes, .mate .m-cheek-l, .mate .m-cheek-r, .mate .m-antlers { transform-box: fill-box; transform-origin: 50% 50%; }
+.mate .m-foot { transform-origin: 50% 100%; }
+.mate .m-antlers { transform-origin: 50% 100%; }
+/* ears of every species can now move on their own */
+.mate:not(.mate--bunny):not(.mate--puppy) :is(.m-ear-l, .m-ear-r) { transform-box: fill-box; transform-origin: 50% 90%; }
+.scene-mate { cursor: pointer; }
+
+/* the hit part plays its animation; other parts of the mate keep their idle life */
+.mate[data-hit="nose"] .m-nose { animation: hit-boop .5s var(--ease-bounce); }
+.mate[data-hit="nose"] .m-head { animation: hit-sneeze .6s ease-out; }
+.mate[data-hit="mouth"] .m-head { animation: r-yum .45s ease-in-out 2; }
+.mate[data-hit="eyes"] .m-eyes { animation: hit-squint .5s ease-in-out; }
+.mate[data-hit="eyes"] .m-head { animation: hit-flinch .5s ease-out; }
+.mate[data-hit="head"] .m-head { animation: hit-pat .6s var(--ease-bounce); }
+.mate[data-hit="cheeks"][data-side="l"] .m-cheek-l, .mate[data-hit="cheeks"][data-side="r"] .m-cheek-r { animation: hit-blush 1s ease-out; }
+.mate[data-hit="cheeks"] .m-head { animation: hit-squish .5s var(--ease-bounce); }
+.mate[data-hit="ears"][data-side="l"] .m-ear-l { animation: hit-ear-l .7s ease-in-out; }
+.mate[data-hit="ears"][data-side="r"] .m-ear-r { animation: hit-ear-r .7s ease-in-out; }
+.mate[data-hit="ears"] .m-antlers { animation: hit-bloom .7s var(--ease-bounce); }
+.mate[data-hit="arms"][data-side="l"] .m-arm-l { animation: hit-arm-l 1s var(--ease-bounce); }
+.mate[data-hit="arms"][data-side="r"] .m-arm-r { animation: hit-arm-r 1s var(--ease-bounce); }
+.mate[data-hit="feet"][data-side="l"] .m-foot-l, .mate[data-hit="feet"][data-side="r"] .m-foot-r { animation: hit-foot .5s var(--ease-bounce) 2; }
+.mate[data-hit="feet"] .m-all { animation: hit-stomp .5s var(--ease-bounce); }
+.mate[data-hit="belly"] .m-body { animation: hit-jiggle .55s ease-in-out 2; transform-box: view-box; transform-origin: 100px 214px; }
+.mate[data-hit="belly"] .m-belly { animation: hit-boop .55s var(--ease-bounce) 2; }
+.mate[data-hit="belly"] .m-head { animation: hit-laugh .3s ease-in-out 4; }
+.mate[data-hit="tail"] .m-tail { animation: hit-wag .28s ease-in-out 4; }
+.mate[data-hit="dizzy"] .m-all { animation: hit-dizzy 1.6s ease-in-out; transform-box: view-box; transform-origin: 100px 214px; }
+
+@keyframes hit-boop { 0% { transform: scale(1); } 30% { transform: scale(.65); } 65% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes hit-sneeze { 0%, 100% { transform: none; } 25% { transform: rotate(-4deg) translateY(-3px); } 45% { transform: rotate(3deg) translateY(4px) scale(1.03, .97); } }
+@keyframes hit-squint { 0%, 100% { transform: none; } 20%, 60% { transform: scaleY(.15); } 80% { transform: scaleY(1.1); } }
+@keyframes hit-flinch { 0%, 100% { transform: none; } 20% { transform: translateY(-4px) rotate(-6deg); } 50% { transform: translateX(-3px) rotate(4deg); } }
+@keyframes hit-pat { 0% { transform: none; } 25% { transform: translateY(7px) scale(1.06, .9); } 55% { transform: translateY(-3px) scale(.98, 1.04); } 100% { transform: none; } }
+@keyframes hit-blush { 0% { transform: scale(1); opacity: .75; } 30% { transform: scale(1.7); opacity: 1; } 100% { transform: scale(1); opacity: .75; } }
+@keyframes hit-squish { 0%, 100% { transform: none; } 35% { transform: scale(1.08, .93); } 70% { transform: scale(.97, 1.03); } }
+@keyframes hit-ear-l { 0%, 100% { transform: none; } 20% { transform: rotate(-22deg); } 40% { transform: rotate(14deg); } 60% { transform: rotate(-12deg); } 80% { transform: rotate(6deg); } }
+@keyframes hit-ear-r { 0%, 100% { transform: none; } 20% { transform: rotate(22deg); } 40% { transform: rotate(-14deg); } 60% { transform: rotate(12deg); } 80% { transform: rotate(-6deg); } }
+@keyframes hit-bloom { 0%, 100% { transform: none; } 40% { transform: scale(1.18) rotate(-4deg); } 70% { transform: scale(.96) rotate(3deg); } }
+@keyframes hit-arm-l { 0%, 100% { transform: none; } 25%, 75% { transform: rotate(125deg); } 50% { transform: rotate(100deg); } }
+@keyframes hit-arm-r { 0%, 100% { transform: none; } 25%, 75% { transform: rotate(-125deg); } 50% { transform: rotate(-100deg); } }
+@keyframes hit-foot { 0%, 100% { transform: none; } 40% { transform: translateY(-9px) rotate(-8deg); } }
+@keyframes hit-stomp { 0%, 100% { transform: none; } 30% { transform: translateY(-10px); } 60% { transform: translateY(0) scale(1.05, .95); } }
+@keyframes hit-jiggle { 0%, 100% { transform: none; } 25% { transform: scale(1.07, .93); } 75% { transform: scale(.95, 1.05); } }
+@keyframes hit-laugh { 0%, 100% { transform: none; } 50% { transform: rotate(-5deg) translateY(-2px); } }
+@keyframes hit-wag { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-24deg); } }
+@keyframes hit-dizzy { 0% { transform: none; } 15% { transform: rotate(-14deg); } 30% { transform: rotate(12deg); } 45% { transform: rotate(-9deg); } 60% { transform: rotate(6deg) translateY(4px); } 100% { transform: none; } }
+html[data-motion-resolved="minimal"] .mate[data-hit] *, html[data-vibe="simple"] .mate[data-hit] * { animation: none !important; }
