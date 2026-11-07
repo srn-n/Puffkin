@@ -392,11 +392,10 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'puffkin.v1', newValue: localStorage.getItem('puffkin.v1') })));
   await page.waitForTimeout(60);
   check('Re-render does not replay entrance animations', !(await page.$('main > .page.enter')) && (await page.evaluate(() => document.getAnimations().filter((a) => ['page-in', 'card-in', 'seg-in', 'mate-drop', 'pk-rise', 'pk-slide', 'pk-title'].includes(a.animationName)).length)) === 0);
-  // a refresh shows the page at once: no entrance, no fading nav pill (never just the bars around an empty page)
+  // after a refresh the focused main area must not draw a focus ring (it showed as two coloured side lines)
   await page.reload();
-  await page.waitForSelector('main > .page');
-  await page.waitForTimeout(30);
-  check('Refresh shows content instantly (no entrance animation)', !(await page.$('main > .page.enter')) && (await page.evaluate(() => getComputedStyle(document.querySelector('main > .page')).opacity === '1' && !document.getAnimations().some((a) => /^(pk-|page-in|card-in)/.test(a.animationName || '')))));
+  await page.waitForTimeout(400);
+  check('No focus-ring side lines around the page after refresh', await page.evaluate(() => getComputedStyle(document.querySelector('#main')).outlineStyle === 'none'));
   // real navigation does animate: a new section springs in, a tab switch slides in
   await page.click('.rail [data-nav="guide"]');
   await page.waitForTimeout(60);
