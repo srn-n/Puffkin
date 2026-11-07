@@ -2,7 +2,7 @@
 // It never sees or stores your entries (those live in localStorage).
 // Only the files listed below are ever cached, and only successful responses,
 // so odd URLs (e.g. random query strings) can't fill up the cache.
-const CACHE = 'puffkin-v9';
+const CACHE = 'puffkin-v10';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/store.js', './js/themes.js', './js/characters.js', './js/icons.js',

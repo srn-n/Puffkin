@@ -105,17 +105,29 @@ function route() {
   const section = isExtra ? v : under ? under[0] : v;
   // How should the new page arrive?
   //  - same address again (a save, a setting, another tab, the hourly refresh): no animation, keep scroll
-  //  - another tab inside the same section (Guide → Partners, Tracker → Insights): a quick, quiet fade
-  //  - a different section: the full entrance
+  //  - another tab inside the same section (Guide → Partners, Tracker → Insights): content slides in sideways
+  //  - a different section or page: the full springy entrance
   const hash = location.hash || '#/today';
   const same = hash === lastRoute.hash;
-  const enter = same ? '' : section === lastRoute.section ? 'enter-soft' : 'enter';
+  let enter = same ? '' : 'enter';
+  const tabIndex = () => [...main.querySelectorAll(':scope > .page > .play-tabs .ptab')].findIndex((t) => t.classList.contains('on'));
+  const oldTab = tabIndex();
   const keepY = window.scrollY;
+  const lastSection = lastRoute.section;
   lastRoute = { hash, section };
   markNav(isExtra ? 'settings' : section);
   main.innerHTML = '';
   try { VIEWS[v](sub); } catch (err) { console.warn('Puffkin view error', err); main.innerHTML = '<section class="page"><h1>Oops — that page tripped over</h1><p>Your entries are safe. <a href="#/today">Back to Today</a></p></section>'; }
-  if (enter) main.querySelector(':scope > .page')?.classList.add(enter);
+  const page = main.querySelector(':scope > .page');
+  if (enter && page) {
+    // switching tabs inside a section: the header stays, the content slides in from the tab's side
+    const newTab = tabIndex();
+    if (section === lastSection && oldTab >= 0 && newTab >= 0) {
+      enter = 'enter-tab';
+      page.style.setProperty('--dir', newTab < oldTab ? -1 : 1);
+    }
+    page.classList.add(enter);
+  }
   if (same) window.scrollTo(0, keepY);
   else if (!sub || v !== 'guide') window.scrollTo(0, 0);
   document.title = `${isExtra ? EXTRA[v] : under ? under[1] : NAV.find(([id]) => id === v)[1]} · Puffkin`;

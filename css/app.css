@@ -1337,9 +1337,9 @@ html.paint-pending #splash { background: #fff; }
 .r-purr .m-head { animation: r-wiggle .9s ease-in-out; }
 
 /* ---------- entrances ---------- */
-html:not([data-motion-resolved="minimal"]) .page.enter .scene .scene-mate { animation: mate-drop .9s var(--ease-bounce) .12s both; }
-html:not([data-motion-resolved="minimal"]) .page.enter .scene .bubble:not(.pop) { animation: bubble-in .55s var(--ease-bounce) .5s both; transform-origin: 100% 80%; }
-html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked) { animation: hm-in .45s var(--ease-bounce) both; }
+html:not([data-motion-resolved="minimal"]) .page.enter .scene .scene-mate { animation: mate-drop .9s var(--ease-bounce) .12s backwards; }
+html:not([data-motion-resolved="minimal"]) .page.enter .scene .bubble:not(.pop) { animation: bubble-in .55s var(--ease-bounce) .5s backwards; transform-origin: 100% 80%; }
+html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked) { animation: hm-in .45s var(--ease-bounce) backwards; }
 html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(2) { animation-delay: .05s; } html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(3) { animation-delay: .1s; }
 html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(4) { animation-delay: .15s; } html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(5) { animation-delay: .2s; }
 html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(6) { animation-delay: .25s; } html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(7) { animation-delay: .3s; }
@@ -1349,7 +1349,7 @@ html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.pick
 .hm.on { animation-fill-mode: none !important; }
 
 /* journey beads fill in one after another */
-html:not([data-motion-resolved="minimal"]) .page.enter .j-seg { animation: seg-in .4s var(--ease-bounce) both; animation-delay: calc(var(--i, 0) * 16ms + .2s); }
+html:not([data-motion-resolved="minimal"]) .page.enter .j-seg { animation: seg-in .4s var(--ease-bounce) backwards; animation-delay: calc(var(--i, 0) * 16ms + .2s); }
 @keyframes seg-in { 0% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: none; } }
 
 /* softer, springier page + card entrances */
@@ -1403,3 +1403,62 @@ html[data-vibe="simple"] .scene-mate .m-eyes, html[data-vibe="simple"] .scene-ma
 @media (max-width: 420px) { .play-tabs .ptab { padding-left: 12px; padding-right: 12px; font-size: .92rem; } }
 /* the hopping mate keeps its rhythm across re-renders (no restart jump) */
 html[data-vibe="engaging"] .j-hopper .mate, html[data-vibe="funny"] .j-hopper .mate { animation-delay: var(--jt, 0ms); }
+
+/* =====================================================================
+   v1.1.2 — punchy, smooth page changes
+   Only on real navigation (.enter / .enter-tab); saves and re-draws stay still.
+   ===================================================================== */
+@keyframes pk-rise {
+  0%   { opacity: 0; transform: translateY(30px) scale(.95); }
+  55%  { opacity: 1; transform: translateY(-5px) scale(1.012); }
+  78%  { transform: translateY(1.5px) scale(.997); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes pk-slide {
+  0%   { opacity: 0; transform: translateX(calc(var(--dir, 1) * 42px)) scale(.97); }
+  58%  { opacity: 1; transform: translateX(calc(var(--dir, 1) * -5px)) scale(1.006); }
+  80%  { transform: translateX(calc(var(--dir, 1) * 1.5px)); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes pk-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pk-title { 0% { opacity: 0; transform: translateY(16px) scale(.92); } 60% { opacity: 1; transform: translateY(-2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
+@keyframes pk-tab { 0% { transform: scale(.82); } 55% { transform: scale(1.1); } 100% { transform: none; } }
+@keyframes pk-pill { 0% { transform: scale(.88); } 55% { transform: scale(1.05); } 100% { transform: none; } }
+
+/* new section/page: the page fades, then each block springs up in turn */
+.page.enter { animation: pk-fade .2s ease-out backwards; }
+.page.enter > *, .page.enter .stagger > *, .page.enter .play-grid > * { animation: pk-rise .7s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter > :is(.stagger, .play-grid), .page.enter > .page-head { animation: none; }
+.page.enter > .page-head > div > * { animation: pk-rise .65s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter > .page-head h1 { animation-name: pk-title; }
+.page.enter > .page-head > div > :nth-child(2) { animation-delay: .04s; }
+.page.enter > .page-head > div > :nth-child(3) { animation-delay: .09s; }
+.page.enter > :nth-child(2) { animation-delay: .08s; } .page.enter > :nth-child(3) { animation-delay: .14s; }
+.page.enter > :nth-child(4) { animation-delay: .2s; }  .page.enter > :nth-child(5) { animation-delay: .26s; }
+.page.enter > :nth-child(6) { animation-delay: .32s; } .page.enter > :nth-child(7) { animation-delay: .38s; }
+.page.enter > :nth-child(n+8) { animation-delay: .44s; }
+.page.enter :is(.stagger, .play-grid) > :nth-child(1) { animation-delay: .1s; }  .page.enter :is(.stagger, .play-grid) > :nth-child(2) { animation-delay: .17s; }
+.page.enter :is(.stagger, .play-grid) > :nth-child(3) { animation-delay: .24s; } .page.enter :is(.stagger, .play-grid) > :nth-child(4) { animation-delay: .31s; }
+.page.enter :is(.stagger, .play-grid) > :nth-child(5) { animation-delay: .38s; } .page.enter :is(.stagger, .play-grid) > :nth-child(n+6) { animation-delay: .45s; }
+
+/* tab switch inside a section: header and tabs stay put, the content slides in from the tab's side */
+.page.enter-tab > * { animation: pk-slide .6s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter-tab > :is(.page-head, .play-tabs, .demo-banner, .stagger, .play-grid) { animation: none; }
+.page.enter-tab > .page-head h1 { animation: pk-title .5s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter-tab .play-tabs .ptab.on { animation: pk-tab .45s var(--ease-bounce); }
+.page.enter-tab :is(.stagger, .play-grid) > * { animation: pk-slide .6s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter-tab > :nth-child(4) { animation-delay: .05s; } .page.enter-tab > :nth-child(5) { animation-delay: .1s; }
+.page.enter-tab > :nth-child(6) { animation-delay: .15s; } .page.enter-tab > :nth-child(n+7) { animation-delay: .2s; }
+.page.enter-tab :is(.stagger, .play-grid) > :nth-child(2) { animation-delay: .1s; } .page.enter-tab :is(.stagger, .play-grid) > :nth-child(3) { animation-delay: .15s; }
+.page.enter-tab :is(.stagger, .play-grid) > :nth-child(4) { animation-delay: .2s; } .page.enter-tab :is(.stagger, .play-grid) > :nth-child(n+5) { animation-delay: .25s; }
+
+/* the nav pill lands with a little bounce when the section changes */
+html:not([data-motion-resolved="minimal"]) .navlink.just { animation: pk-pill .45s var(--ease-bounce); }
+html:not([data-motion-resolved="minimal"]) .navlink.just svg { animation: nav-pop .5s var(--ease-bounce); }
+
+/* simple vibe: same moments, much calmer */
+html[data-vibe="simple"] .page.enter > *, html[data-vibe="simple"] .page.enter .stagger > *,
+html[data-vibe="simple"] .page.enter .play-grid > *, html[data-vibe="simple"] .page.enter > .page-head > div > *,
+html[data-vibe="simple"] .page.enter-tab > *, html[data-vibe="simple"] .page.enter-tab :is(.stagger, .play-grid) > * { animation: pk-fade .25s ease-out backwards; }
+/* sliding/springing content must never cause a sideways scrollbar wobble */
+#main { overflow-x: clip; overflow-clip-margin: 8px; }

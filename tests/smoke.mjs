@@ -391,7 +391,18 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   // re-renders (saving, settings, other tabs) never replay the page entrance
   await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'puffkin.v1', newValue: localStorage.getItem('puffkin.v1') })));
   await page.waitForTimeout(60);
-  check('Re-render does not replay entrance animations', !(await page.$('main > .page.enter')) && (await page.evaluate(() => document.getAnimations().filter((a) => ['page-in', 'card-in', 'seg-in', 'mate-drop'].includes(a.animationName)).length)) === 0);
+  check('Re-render does not replay entrance animations', !(await page.$('main > .page.enter')) && (await page.evaluate(() => document.getAnimations().filter((a) => ['page-in', 'card-in', 'seg-in', 'mate-drop', 'pk-rise', 'pk-slide', 'pk-title'].includes(a.animationName)).length)) === 0);
+  // real navigation does animate: a new section springs in, a tab switch slides in
+  await page.click('.rail [data-nav="guide"]');
+  await page.waitForTimeout(60);
+  check('Section change plays the springy entrance', (await page.$('main > .page.enter')) && (await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'pk-rise'))));
+  await page.waitForTimeout(900);
+  await page.click('.ptab:has-text("Partners")');
+  await page.waitForTimeout(60);
+  check('Tab switch slides content in (header stays)', (await page.$('main > .page.enter-tab')) && (await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'pk-slide') && !document.getAnimations().some((a) => a.animationName === 'pk-rise' && a.effect.target.closest('.page-head')))));
+  await page.waitForTimeout(900);
+  await page.click('.rail [data-nav="today"]');
+  await page.waitForTimeout(900);
   // hover-loop bug: put the cursor 1px inside the bottom edge and make sure the button never leaves it
   await page.mouse.move(5, 5); await page.waitForTimeout(400);
   const box = await page.locator('[data-log]').boundingBox(); // measured un-hovered
