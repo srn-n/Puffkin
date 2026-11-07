@@ -134,7 +134,7 @@ export function guessCountry() {
   } catch { return ''; }
 }
 
-export function productsView(main) {
+export function productsView(main, tabs = '') {
   const s = store.get().settings;
   const guess = guessCountry();
   const cid = s.country || guess || 'bd';
@@ -143,6 +143,7 @@ export function productsView(main) {
   <section class="page">
     <div class="page-head"><div><p class="eyebrow">${ICONS.drop.replace('<svg ', '<svg width="18" height="18" ')}Products</p><h1>Period products near you</h1>
       <p>Popular brands people can find in each country. No prices here — they change too often.</p></div></div>
+    ${tabs}
     <div class="card prod-picker">
       <div class="pp-mate">${mate({ expr: 'happy', idle: true })}</div>
       <div>
@@ -178,7 +179,7 @@ export function productsView(main) {
   </section>`;
   main.querySelector('[data-country]').addEventListener('change', (ev) => {
     store.setSetting('country', ev.target.value);
-    productsView(main);
+    productsView(main, tabs);
     const svg = main.querySelector('.pp-mate .mate');
     cheer(svg, { e: 'happy', fx: 'spark', settle: 'idle' });
     toast(`Showing brands for ${COUNTRIES.find((x) => x.id === ev.target.value).name}.`, { e: 'happy' });

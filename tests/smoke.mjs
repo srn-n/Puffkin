@@ -100,11 +100,30 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   check('Expected date saved', !!(await data(page)).expected);
   check('Today shows expected date', await page.isVisible('text=Expected around'));
 
-  for (const [id, text] of [['tracker', 'Your calendar'], ['play', 'Calm corner'], ['guide', 'Gentle, honest info'], ['products', 'Period products near you'], ['settings', 'Make it yours'], ['today', 'Today with']]) {
+  for (const [id, text] of [['tracker', 'Your calendar'], ['play', 'Calm corner'], ['guide', 'Gentle, honest info'], ['settings', 'Make it yours'], ['today', 'Today with']]) {
     await page.click(`.tabbar [data-nav="${id}"]`);
     await page.waitForTimeout(250);
     check(`Bottom nav → ${id}`, await page.isVisible(`h1:has-text("${text}")`));
   }
+  check('Bottom nav has 5 items', (await page.locator('.tabbar .navlink').count()) === 5);
+  await page.click('.tabbar [data-nav="guide"]');
+  await page.click('.ptab:has-text("Products")');
+  await page.waitForTimeout(250);
+  check('Guide → Products tab', await page.isVisible('h1:has-text("Period products near you")') && (await page.getAttribute('.tabbar [data-nav="guide"]', 'aria-current')) === 'page');
+  await page.click('.tabbar [data-nav="today"]');
+  await page.waitForTimeout(250);
+
+  // hero: one-tap mood saves today's mood, tap again clears it
+  await page.click('[data-qmood="calm"]');
+  await page.waitForTimeout(300);
+  check('Hero mood tap saves mood', (await data(page)).days[today]?.mood === 'calm' && await page.isVisible('.today-log:has-text("Calm")'));
+  check('Hero mood button shows as selected', (await page.getAttribute('[data-qmood="calm"]', 'aria-pressed')) === 'true');
+  await page.click('[data-qmood="calm"]');
+  await page.waitForTimeout(300);
+  check('Hero mood tap again clears it', !(await data(page)).days[today]);
+  const b0 = await page.textContent('[data-bubble]');
+  await page.click('[data-bubble]'); await page.waitForTimeout(150);
+  check('Tapping the bubble changes the line', (await page.textContent('[data-bubble]')) !== b0);
 
   // log today: medium + grumpy mood
   await page.click('[data-log]');
@@ -360,8 +379,19 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   check('Desktop side rail visible', await page.isVisible('.rail'));
   check('Desktop bottom tabbar hidden', !(await page.isVisible('.tabbar')));
   await page.hover('[data-log]');
-  await page.waitForTimeout(150);
-  check('Hover pop on buttons', (await page.$eval('[data-log]', (e) => getComputedStyle(e).animationName)) === 'hover-pop');
+  await page.waitForTimeout(450);
+  const grown = await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
+  check('Hover pop on buttons (grows in place)', grown > 1.02 && grown < 1.1);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(15);
+  const easing = await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
+  check('Hover eases back instead of snapping', easing > 1.003 && easing < grown);
+  await page.waitForTimeout(500);
+  check('Hover fully settles back', (await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a)) < 1.005);
+  // re-renders (saving, settings, other tabs) never replay the page entrance
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'puffkin.v1', newValue: localStorage.getItem('puffkin.v1') })));
+  await page.waitForTimeout(60);
+  check('Re-render does not replay entrance animations', !(await page.$('main > .page.enter')) && (await page.evaluate(() => document.getAnimations().filter((a) => ['page-in', 'card-in', 'seg-in', 'mate-drop'].includes(a.animationName)).length)) === 0);
   // hover-loop bug: put the cursor 1px inside the bottom edge and make sure the button never leaves it
   await page.mouse.move(5, 5); await page.waitForTimeout(400);
   const box = await page.locator('[data-log]').boundingBox(); // measured un-hovered

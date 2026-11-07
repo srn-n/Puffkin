@@ -14,14 +14,14 @@ Any static file server works (`python3 -m http.server` too). It has no build ste
 Quick tour:
 1. **Today**: empty state, or tap *Try it with sample data* to see estimates.
 2. **Log today**: choose a flow, plus optional symptoms, mood or a note. Then open **Tracker** to edit or delete days, log a past range, and see your history.
-3. **Settings**: choose one of 8 mates (the whole site re-themes), set motion to Minimal, export or delete your data.
+3. **Settings**: choose one of 7 mates (the whole site re-themes), set motion to Minimal, export or delete your data.
 4. **Play**: Cozy Corner, Breathe with me, Petal Match, Heart check-in. Each one earns a sticker.
 5. **Guide**: plain-language topics, each with sources and dates, plus a *Get help now* section.
 
 Checks:
 
 ```bash
-node tests/contrast-check.mjs                 # WCAG contrast for all 8 themes
+node tests/contrast-check.mjs                 # WCAG contrast for all 7 themes
 python3 serve.py --port 8765 &  node tests/smoke.mjs   # Playwright smoke test (115 checks; add `firefox` or `webkit` after the URL to test those engines)
 ```
 
@@ -177,7 +177,14 @@ Run everything with `npm run test:all` (with `python serve.py --port 8765` runni
   - Brands without a confirmed site say so instead of linking.
   - Softcare was left out after a February 2026 product-quality controversy in Senegal.
 
-## Testing in other browsers (on your computer)
+## v1.1 — calmer layout, interactive hero
+
+- **Fewer sections.** Today went from 8 blocks to 3: the hero, one cycle card (journey bar, expected date, Log today / Calendar / Log past dates, one Insights line) and one Today card (today's log, two quick links, tomorrow's mate). Play's three stat cards are now one progress card, and the sticker shelf and garden share one card. **Products moved into Guide** as a third tab (*For you · Partners · Products*), so the nav has 5 items; `#/products` still works.
+- **Interactive hero.** The mate's eyes and head follow your pointer, and the room shifts slightly for depth. Tap the mate for a move, or **stroke it side to side to pet it** (hearts and rosy cheeks). Tap the speech bubble for a new line, the window for a sky surprise, or the critters to make them hop. A **"How's today?" mood strip** saves today's mood in one tap (tap again to clear); the mate reacts, and low moods get a gentle link.
+- **No more flashing.** Entrance animations play only when you move to a different section. Saving, changing a setting, flipping the calendar month, changing country, or a sync from another tab re-draws the page quietly and keeps your scroll position. Switching tabs inside a section (Guide → Partners → Products, Tracker → Insights, Play tabs) uses a short fade. Hover effects ease in and out instead of snapping back. Checked chips, ratings and theme cards pop only when you pick them. The nav icon hops only when the section changes, and the cycle-bar mate keeps its hop rhythm across re-draws.
+- **Motion polish:** the mate drops in, the bubble and mood buttons pop in, journey beads fill in one by one, cards enter with a springier stagger, and the active nav icon hops. All of it is off with Minimal motion, the Simple vibe or the device's reduced-motion setting.
+
+
 
 This environment only has Chromium. To run the same 115 checks in Firefox and Safari's engine (WebKit):
 

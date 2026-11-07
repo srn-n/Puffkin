@@ -11,3 +11,7 @@ android/local.properties
 *.jks
 *.keystore
 *.zip
+
+# Built app packages (never commit or deploy)
+*.apk
+*.aab

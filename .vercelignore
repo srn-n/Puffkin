@@ -11,3 +11,8 @@ capacitor.config.json
 node_modules
 README.md
 .gitattributes
+
+# Built app packages
+*.apk
+*.aab
+PROJECT_OVERVIEW.md

@@ -525,7 +525,8 @@ html[data-motion-resolved="minimal"] .mcard.flip .front { display: grid; }
 .tcard .t-mode { position: absolute; right: 10px; top: 10px; display: inline-flex; gap: 4px; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: .74rem; font-weight: 800; }
 .tcard .t-mode svg { width: 14px; height: 14px; }
 .tcard .t-check { position: absolute; right: 10px; bottom: 74px; width: 30px; height: 30px; border-radius: 50%; display: none; place-items: center; font-weight: 900; }
-.tcard[aria-pressed="true"] .t-check { display: grid; animation: day-pop .5s var(--ease-bounce); }
+.tcard[aria-pressed="true"] .t-check { display: grid; }
+.tcard.just .t-check { animation: day-pop .5s var(--ease-bounce); }
 .settings { display: grid; gap: 18px; }
 @media (min-width: 1000px) { .settings { grid-template-columns: 1.5fr 1fr; align-items: start; } .settings .span-all { grid-column: 1 / -1; } }
 .theme-detail { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
@@ -586,20 +587,14 @@ html[data-motion-resolved="minimal"] .confetti { display: none; }
 @keyframes hover-jelly { 0% { transform: scale(1); } 35% { transform: scale(1.12, .92); } 60% { transform: scale(.95, 1.06); } 100% { transform: scale(1.05); } }
 @keyframes hover-wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-9deg) scale(1.1); } 65% { transform: rotate(7deg) scale(1.1); } }
 @media (hover: hover) and (pointer: fine) {
+  html:not([data-motion-resolved="minimal"]) :is(.chip:is(a, button), .tog, .choice, .mood-btn, .vibe-card, .food, .ward, .rate, .plot, .day, .ticket, .mini-link, .tcard) {
+    transition: transform .35s var(--ease-bounce), box-shadow .2s, background-color .2s, border-color .2s, filter .2s; }
   html:not([data-motion-resolved="minimal"]) .btn:hover:not([disabled]),
-  html:not([data-motion-resolved="minimal"]) .chip:is(a, button):hover,
-  html:not([data-motion-resolved="minimal"]) .tog:hover,
-  html:not([data-motion-resolved="minimal"]) .choice:hover,
-  html:not([data-motion-resolved="minimal"]) .mood-btn:hover,
-  html:not([data-motion-resolved="minimal"]) .vibe-card:hover,
-  html:not([data-motion-resolved="minimal"]) .food:hover,
-  html:not([data-motion-resolved="minimal"]) .ward:hover,
-  html:not([data-motion-resolved="minimal"]) .rate:hover,
-  html:not([data-motion-resolved="minimal"]) .plot:hover { animation: hover-pop .45s var(--ease-bounce) forwards; }
-  html:not([data-motion-resolved="minimal"]) .ticket:hover,
-  html:not([data-motion-resolved="minimal"]) .mini-link:hover,
-  html:not([data-motion-resolved="minimal"]) .tcard:hover { animation: hover-pop .5s var(--ease-bounce) forwards; }
-  html:not([data-motion-resolved="minimal"]) .day:hover { animation: hover-jelly .45s var(--ease-bounce) forwards; z-index: 3; }
+  html:not([data-motion-resolved="minimal"]) :is(.chip:is(a, button), .tog, .choice, .mood-btn, .vibe-card, .food, .ward, .rate, .plot):hover { transform: scale(1.04); }
+  html:not([data-motion-resolved="minimal"]) :is(.ticket, .mini-link, .tcard):hover { transform: scale(1.025); }
+  html:not([data-motion-resolved="minimal"]) .day:hover { transform: scale(1.09); z-index: 3; }
+  html:not([data-motion-resolved="minimal"]) .btn:active:not([disabled]) { transform: translateY(3px) scale(.98); }
+  html:not([data-motion-resolved="minimal"]) :is(.tog, .choice, .rate, .food, .ward, .plot, .day, .ticket, .tcard):active { transform: scale(.97); }
   html:not([data-motion-resolved="minimal"]) .navlink:hover svg { animation: hover-wiggle .5s ease-in-out; }
   html:not([data-motion-resolved="minimal"]) .scene-mate:hover .m-head { transform: rotate(-6deg); }
   html:not([data-motion-resolved="minimal"]) .ticket:hover .t-art .mate,
@@ -607,7 +602,7 @@ html[data-motion-resolved="minimal"] .confetti { display: none; }
   html[data-vibe="hybrid"]:not([data-motion-resolved="minimal"]) :is(.btn, .chip, .tog, .choice, .mood-btn, .vibe-card, .food, .ward, .rate, .plot, .ticket, .mini-link, .tcard, .day):hover { animation: none; transform: translateY(-2px); }
   .btn:hover, .tog:hover, .choice:hover { filter: brightness(1.04); }
 }
-.tog:has(input:checked), .choice:has(input:checked) { animation: day-pop .45s var(--ease-bounce); }
+.tog.just, .choice.just { animation: day-pop .45s var(--ease-bounce); }
 .emo { font-size: 1.15em; line-height: 1; }
 
 /* extra reactions */
@@ -769,7 +764,8 @@ dialog.onboard { width: min(640px, 100%); }
 .rate { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 18px; border: 2px solid var(--line); background: var(--surface2); cursor: pointer; font-weight: 700; }
 .rate input { position: absolute; opacity: 0; }
 .rate span { font-size: 1.9rem; line-height: 1.1; } .rate small { font-size: .75rem; }
-.rate:has(input:checked) { border-color: var(--ink); background: var(--surface); box-shadow: 0 4px 0 var(--ink); animation: day-pop .45s var(--ease-bounce); }
+.rate:has(input:checked) { border-color: var(--ink); background: var(--surface); box-shadow: 0 4px 0 var(--ink); }
+.rate.just { animation: day-pop .45s var(--ease-bounce); }
 .rate:has(input:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
 .fb-after { margin-top: 14px; padding: 14px; border-radius: 18px; background: var(--surface2); border: 2px dashed var(--stitch); }
 
@@ -820,7 +816,7 @@ html[data-vibe="hybrid"] .mate.idle .m-all { animation: none; }
 .ans.right::before { content: '✓ '; }
 .ans.wrong { border-color: var(--period); } .ans.wrong::before { content: '✗ '; }
 .ac-result { text-align: center; }
-@media (hover: hover) and (pointer: fine) { html:not([data-motion-resolved="minimal"]) :is(.level:not([disabled]), .ans:not([disabled])):hover { animation: hover-pop .45s var(--ease-bounce) forwards; } }
+@media (hover: hover) and (pointer: fine) { html:not([data-motion-resolved="minimal"]) :is(.level:not([disabled]), .ans:not([disabled])) { transition: transform .35s var(--ease-bounce), border-color .2s, background-color .2s; } html:not([data-motion-resolved="minimal"]) :is(.level:not([disabled]), .ans:not([disabled])):hover { transform: scale(1.03); } }
 /* journey bar spacing fix: keep the hopper's tag clear of the heading */
 .j-track { padding-top: 98px; }
 .j-hopper { top: 30px; }
@@ -837,7 +833,7 @@ html[data-vibe="simple"] .j-hopper { top: 8px; }
    which ended the hover, dropped it back under the cursor, and looped. */
 @keyframes hover-pop { 0% { transform: scale(1); } 45% { transform: scale(1.07); } 75% { transform: scale(1.03); } 100% { transform: scale(1.045); } }
 @keyframes hover-jelly { 0% { transform: scale(1); } 40% { transform: scale(1.14); } 70% { transform: scale(1.06); } 100% { transform: scale(1.09); } }
-.ticket:hover, .ticket:nth-child(even):hover, .mini-link:hover, .tcard:hover, .day:hover, .buddy-btn:hover { transform: none; }
+.buddy-btn:hover { transform: none; }
 @media (hover: hover) and (pointer: fine) {
   .buddy-btn:hover { transform: scale(1.06) rotate(-4deg); }
   html[data-vibe="hybrid"]:not([data-motion-resolved="minimal"]) :is(.btn, .chip, .tog, .choice, .mood-btn, .vibe-card, .food, .ward, .rate, .plot, .ticket, .mini-link, .tcard, .day, .level, .ans):hover { animation: none; transform: scale(1.025); }
@@ -1243,3 +1239,167 @@ html.paint-pending #splash { background: #fff; }
 .sp-mate, .sp-mate .mate { width: clamp(28px, 10.5vw, 52px); }
 .sp-mate.me, .sp-mate.me .mate { width: clamp(34px, 13vw, 64px); }
 @media (max-width: 380px) { .sp-mate, .sp-mate .mate { width: clamp(26px, 10vw, 40px); } .sp-mate.me, .sp-mate.me .mate { width: clamp(30px, 12vw, 48px); } }
+
+/* =====================================================================
+   v1.1 — calmer Today (3 cards), interactive hero, motion polish
+   ===================================================================== */
+
+/* ---------- 5-item tab bar (Products now lives under Guide) ---------- */
+.tabbar { grid-template-columns: repeat(5, 1fr); }
+.tabbar .navlink { font-size: .74rem; }
+
+/* ---------- Today layout: hero + cycle card, then one "today" card ---------- */
+.today { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.today .scene { grid-row: auto; min-height: 0; padding: 0 !important; display: flex; flex-direction: column; gap: 0; }
+@media (min-width: 900px) {
+  .today { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .today .today-card { grid-column: 1 / -1; }
+}
+.room { position: relative; overflow: hidden; flex: 1; padding: 22px 20px 0; display: flex; flex-direction: column; justify-content: flex-end; min-height: 250px; }
+@media (min-width: 900px) { .room { padding: 30px 28px 0; min-height: 360px; } }
+.scene .scene-copy { padding-bottom: 34px; }
+
+/* cycle card: status + expected date + actions + one insight line */
+.status-card { display: grid; gap: 16px; align-content: start; }
+.status-card > * { margin: 0; }
+.status-card .expect-card { border: 0; box-shadow: none; padding: 14px 16px; background: var(--surface2); border-radius: var(--r-md); }
+.status-card .expect-card h2 { font-size: 1.05rem; }
+.status-card .today-actions { gap: 10px; }
+.insight-peek { display: flex; gap: 12px; align-items: flex-start; padding-top: 14px; border-top: 2px dashed var(--stitch); color: var(--ink); text-decoration: none; line-height: 1.4; }
+.insight-peek .ip-emo { font-size: 1.4rem; line-height: 1; }
+.insight-peek small { display: block; margin-top: 4px; color: var(--ink-soft); font-size: .82rem; }
+.insight-peek:hover strong { text-decoration: underline; }
+
+/* today card: what you logged + where to go next */
+.today-card { display: grid; gap: 14px 22px; align-items: start; }
+.today-card .today-log h2 { margin-bottom: 6px; }
+.today-card .today-log p { margin: 0; }
+.quick-links { display: grid; gap: 10px; }
+.ql { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: var(--r-md); border: 2px solid var(--line); background: var(--surface2); color: var(--ink); text-decoration: none; transition: transform .25s var(--ease-bounce), border-color .2s; }
+.ql svg { width: 38px; height: 38px; flex: none; }
+.ql strong { display: block; font-family: var(--display); font-weight: 600; }
+.ql small { color: var(--ink-soft); }
+.ql:hover { border-color: var(--primary); transform: translateX(3px); }
+.today-card .next-mate { margin: 0; color: var(--ink-soft); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.today-card .next-mate .mate { width: 30px; }
+@media (min-width: 700px) {
+  .today-card { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .today-card .next-mate { grid-column: 1 / -1; }
+}
+
+/* ---------- hero: mood strip ---------- */
+.hero-moods { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 8px 12px; flex-wrap: wrap; padding: 12px 14px 14px; background: var(--surface); border-top: 3px dashed var(--stitch); }
+.hm-label { font-family: var(--display); font-weight: 600; color: var(--ink-soft); }
+.hm-list { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.hm { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface2); font-size: 1.3rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0;
+  transition: transform .25s var(--ease-bounce), background-color .2s, border-color .2s, box-shadow .2s; -webkit-tap-highlight-color: transparent; }
+.hm:hover { transform: scale(1.12); border-color: var(--primary); }
+.hm:active { transform: scale(.92); }
+.hm:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.hm.on { background: color-mix(in srgb, var(--primary) 16%, var(--surface)); border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); transform: scale(1.08); }
+.hm.picked { animation: hm-pick .55s var(--ease-bounce); }
+@keyframes hm-pick { 0% { transform: scale(1); } 35% { transform: scale(1.35) rotate(-12deg); } 70% { transform: scale(.96) rotate(6deg); } 100% { transform: scale(1.08); } }
+.mood-link { margin: 8px 0 0; min-height: 0; }
+.mood-link:empty { display: none; }
+.mood-link a { font-weight: 700; }
+@media (max-width: 400px) { .hm { width: 38px; height: 38px; font-size: 1.15rem; } .hm-list { gap: 4px; } }
+
+/* ---------- hero: things you can touch ---------- */
+.scene .bubble { cursor: pointer; user-select: none; }
+.scene-mate { touch-action: pan-y; }
+.scene .window { cursor: pointer; pointer-events: auto; transition: transform .3s var(--ease-bounce); }
+.scene .window:hover { transform: scale(1.05) rotate(-2deg); }
+.critters { pointer-events: none; }
+.critter { pointer-events: auto; cursor: pointer; }
+.critter.hop .mate { animation: c-hop .7s var(--ease-bounce) !important; }
+.critter.hop .c-toy { animation: c-toss .7s var(--ease-soft) !important; }
+@keyframes c-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-26px) rotate(-10deg); } 70% { transform: translateY(0) scale(1.15, .85); } }
+@keyframes c-toss { 0%, 100% { transform: none; } 45% { transform: translate(8px, -40px) rotate(220deg); } }
+
+/* window surprise: the sun/moon spins and a shooting star crosses */
+.window .shoot { position: absolute; left: -30%; top: 20%; width: 24px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; }
+.window.wink .sky-thing { animation: sky-spin 1.2s var(--ease-bounce); }
+.window.wink .shoot { animation: shoot 1s ease-out .15s; }
+@keyframes sky-spin { 0% { transform: none; } 50% { transform: scale(1.4) rotate(180deg); } 100% { transform: rotate(360deg); } }
+@keyframes shoot { 0% { opacity: 0; transform: translate(0, 0) rotate(20deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(130px, 46px) rotate(20deg); } }
+
+/* look at the pointer (eyes + head, and a little depth in the room) */
+.scene { --lx: 0; --ly: 0; }
+.scene-mate .m-eyes { translate: calc(var(--lx) * 5px) calc(var(--ly) * 4px); transition: translate .35s var(--ease-soft); }
+.scene-mate .m-head { rotate: calc(var(--lx) * 5deg); transition: rotate .5s var(--ease-soft), transform .5s var(--ease-bounce); }
+.scene .window { translate: calc(var(--lx) * -8px) calc(var(--ly) * -4px); transition: translate .6s var(--ease-soft), transform .3s var(--ease-bounce); }
+.scene .critters { translate: calc(var(--lx) * 6px) 0; transition: translate .6s var(--ease-soft); }
+.scene .rug { translate: calc(var(--lx) * 4px) 0; transition: translate .6s var(--ease-soft); }
+
+/* petting: rosy cheeks + a happy purr */
+.scene.petted .scene-mate .m-cheeks { transform: scale(1.4); transform-box: fill-box; transform-origin: center; transition: transform .3s var(--ease-bounce); }
+.r-purr .m-all { animation: r-squish .45s ease-in-out 2; }
+.r-purr .m-head { animation: r-wiggle .9s ease-in-out; }
+
+/* ---------- entrances ---------- */
+html:not([data-motion-resolved="minimal"]) .page.enter .scene .scene-mate { animation: mate-drop .9s var(--ease-bounce) .12s both; }
+html:not([data-motion-resolved="minimal"]) .page.enter .scene .bubble:not(.pop) { animation: bubble-in .55s var(--ease-bounce) .5s both; transform-origin: 100% 80%; }
+html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked) { animation: hm-in .45s var(--ease-bounce) both; }
+html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(2) { animation-delay: .05s; } html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(3) { animation-delay: .1s; }
+html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(4) { animation-delay: .15s; } html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(5) { animation-delay: .2s; }
+html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(6) { animation-delay: .25s; } html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.picked):nth-child(7) { animation-delay: .3s; }
+@keyframes mate-drop { 0% { opacity: 0; transform: translateY(-40px) scale(.9); } 55% { opacity: 1; transform: translateY(4px) scale(1.06, .92); } 75% { transform: translateY(-3px) scale(.98, 1.03); } 100% { transform: none; } }
+@keyframes bubble-in { 0% { opacity: 0; transform: scale(.6) translateY(10px); } 100% { opacity: 1; transform: none; } }
+@keyframes hm-in { 0% { opacity: 0; transform: translateY(12px) scale(.6); } 100% { opacity: 1; transform: none; } }
+.hm.on { animation-fill-mode: none !important; }
+
+/* journey beads fill in one after another */
+html:not([data-motion-resolved="minimal"]) .page.enter .j-seg { animation: seg-in .4s var(--ease-bounce) both; animation-delay: calc(var(--i, 0) * 16ms + .2s); }
+@keyframes seg-in { 0% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: none; } }
+
+/* softer, springier page + card entrances */
+.page, .stagger > * { animation: none; }
+.page.enter { animation: page-in .5s var(--ease-soft) both; }
+.page.enter .stagger > * { animation: card-in .6s var(--ease-soft) both; }
+.page.enter-soft { animation: page-soft .22s ease-out both; }
+@keyframes page-soft { from { opacity: .4; } to { opacity: 1; } }
+.page.enter .stagger > *:nth-child(6) { animation-delay: .3s; } .stagger > *:nth-child(7) { animation-delay: .36s; } .stagger > *:nth-child(8) { animation-delay: .42s; }
+@keyframes card-in { 0% { opacity: 0; transform: translateY(22px) scale(.97); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+
+/* nav: the icon of the page you open does a little hop */
+html:not([data-motion-resolved="minimal"]) .navlink.just svg { animation: nav-pop .5s var(--ease-bounce); }
+@keyframes nav-pop { 0% { transform: scale(1); } 40% { transform: scale(1.3) translateY(-3px) rotate(-8deg); } 100% { transform: none; } }
+.navlink { transition: background-color .25s, color .25s, transform .25s var(--ease-bounce); }
+
+/* simple vibe keeps the room still and plain */
+html[data-vibe="simple"] .scene .window, html[data-vibe="simple"] .scene .rug { display: none; }
+html[data-vibe="simple"] .room { min-height: 0; padding: 16px 18px; }
+html[data-vibe="simple"] .scene .scene-copy { padding-bottom: 0; }
+html[data-vibe="simple"] .scene-mate .m-eyes, html[data-vibe="simple"] .scene-mate .m-head { translate: none; rotate: none; }
+
+/* ---------- Play: one progress card, one collection card ---------- */
+.play-progress.merged { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
+.play-progress.merged > * { border: 0; box-shadow: none; border-radius: 0; background: none; margin: 0; padding: 18px 20px; }
+.play-progress.merged > * + * { border-top: 2px dashed var(--stitch); }
+@media (min-width: 820px) {
+  .play-progress.merged { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .play-progress.merged > * + * { border-top: 0; border-left: 2px dashed var(--stitch); }
+}
+.play-progress.merged h2 { font-size: 1.1rem; }
+.play-progress.merged a.pp-daily { color: inherit; text-decoration: none; transition: background-color .2s; }
+.play-progress.merged a.pp-daily:hover { background: var(--surface2); }
+.collection { display: grid; gap: 18px; margin-top: 18px; }
+.collection > section h2 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.collection > section h2 small { font-family: var(--body, inherit); font-weight: 600; font-size: .85rem; color: var(--ink-soft); }
+@media (min-width: 820px) { .collection { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .collection > section + section { border-left: 2px dashed var(--stitch); padding-left: 18px; } }
+.room > .scene-inner { flex: 1; }
+.room .scene-copy { align-self: center; }
+.status-card .today-actions .btn-row { display: grid; gap: 10px; }
+.ql > svg, .ql .badge, .ql > span:first-child { flex: none; }
+@media (min-width: 700px) {
+  .today-card { grid-template-rows: auto 1fr; }
+  .today-card .quick-links { grid-column: 2; grid-row: 1 / span 2; }
+  .today-card .today-log { grid-column: 1; grid-row: 1; }
+  .today-card .next-mate { grid-column: 1; grid-row: 2; align-self: start; }
+}
+.play-tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.play-tabs::-webkit-scrollbar { display: none; }
+.play-tabs .ptab { white-space: nowrap; flex: none; }
+@media (max-width: 420px) { .play-tabs .ptab { padding-left: 12px; padding-right: 12px; font-size: .92rem; } }
+/* the hopping mate keeps its rhythm across re-renders (no restart jump) */
+html[data-vibe="engaging"] .j-hopper .mate, html[data-vibe="funny"] .j-hopper .mate { animation-delay: var(--jt, 0ms); }

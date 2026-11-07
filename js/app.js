@@ -22,6 +22,7 @@ import { runSplash } from './splash.js';
 import { play as sfx, SOUND_DEFAULTS } from './sound.js';
 import { IS_APP } from './platform.js';
 import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
+import { bindHero } from './hero.js';
 
 const main = $('#main');
 const NAV = [
@@ -29,7 +30,6 @@ const NAV = [
   ['tracker', 'Tracker', ICONS.tracker],
   ['play', 'Play', ICONS.play],
   ['guide', 'Guide', ICONS.guide],
-  ['products', 'Products', ICONS.bag],
   ['settings', 'Settings', ICONS.settings],
 ];
 const FLOW_LABEL = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
@@ -72,8 +72,17 @@ function renderNav() {
   $('#tabbar').innerHTML = links;
 }
 
+let lastNav = null;
 function markNav(id) {
-  $$('[data-nav]').forEach((a) => (a.dataset.nav === id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  // the icon hop plays only when the section really changes — not when the nav is rebuilt
+  const moved = id !== lastNav;
+  lastNav = id;
+  $$('[data-nav]').forEach((a) => {
+    if (a.dataset.nav === id) {
+      a.setAttribute('aria-current', 'page');
+      if (moved) { a.classList.add('just'); setTimeout(() => a.classList.remove('just'), 600); }
+    } else { a.removeAttribute('aria-current'); a.classList.remove('just'); }
+  });
 }
 
 function demoBanner() {
@@ -83,18 +92,33 @@ function demoBanner() {
 }
 
 /* ================= router ================= */
+let lastRoute = { hash: null, section: null };
 function route() {
   const [, view = 'today', sub] = (location.hash || '#/today').split('/');
   const EXTRA = { feedback: 'Feedback', about: 'About', terms: 'Terms of Use', privacy: 'Privacy Policy' };
-  const VIEWS = { today, tracker, play, guide, settings, products: () => productsView(main), feedback: () => feedbackView(main), about: () => aboutView(main), terms: () => termsView(main), privacy: () => privacyView(main) };
+  const UNDER = { products: ['guide', 'Products'] }; // pages that live inside another section's tabs
+  const VIEWS = { today, tracker, play, guide, settings, products: () => productsView(main, guideTabs('products')), feedback: () => feedbackView(main), about: () => aboutView(main), terms: () => termsView(main), privacy: () => privacyView(main) };
   // only our own routes — never inherited object keys like "__proto__" or "constructor"
   const v = Object.prototype.hasOwnProperty.call(VIEWS, view) ? view : 'today';
   const isExtra = Object.prototype.hasOwnProperty.call(EXTRA, v);
-  markNav(isExtra ? 'settings' : v);
+  const under = Object.prototype.hasOwnProperty.call(UNDER, v) ? UNDER[v] : null;
+  const section = isExtra ? v : under ? under[0] : v;
+  // How should the new page arrive?
+  //  - same address again (a save, a setting, another tab, the hourly refresh): no animation, keep scroll
+  //  - another tab inside the same section (Guide → Partners, Tracker → Insights): a quick, quiet fade
+  //  - a different section: the full entrance
+  const hash = location.hash || '#/today';
+  const same = hash === lastRoute.hash;
+  const enter = same ? '' : section === lastRoute.section ? 'enter-soft' : 'enter';
+  const keepY = window.scrollY;
+  lastRoute = { hash, section };
+  markNav(isExtra ? 'settings' : section);
   main.innerHTML = '';
   try { VIEWS[v](sub); } catch (err) { console.warn('Puffkin view error', err); main.innerHTML = '<section class="page"><h1>Oops — that page tripped over</h1><p>Your entries are safe. <a href="#/today">Back to Today</a></p></section>'; }
-  if (!sub || v !== 'guide') window.scrollTo(0, 0);
-  document.title = `${isExtra ? EXTRA[v] : NAV.find(([id]) => id === v)[1]} · Puffkin`;
+  if (enter) main.querySelector(':scope > .page')?.classList.add(enter);
+  if (same) window.scrollTo(0, keepY);
+  else if (!sub || v !== 'guide') window.scrollTo(0, 0);
+  document.title = `${isExtra ? EXTRA[v] : under ? under[1] : NAV.find(([id]) => id === v)[1]} · Puffkin`;
   renderBuddy();
   main.focus({ preventScroll: true });
 }
@@ -124,7 +148,7 @@ function journeyBar(st, iso, { compact = false } = {}) {
     const p = isPeriodDay(e);
     const cls = [p ? 'p' : '', i + 1 === cur ? 't' : '', d > iso ? 'f' : '', !inPeriod && st.est && d >= st.est.from && d <= st.est.to && d > iso ? 'w' : ''].join(' ');
     const label = inPeriod || i === 0 || i + 1 === cur || (i + 1) % 7 === 0 ? `<small>${inPeriod ? `Day ${i + 1}` : i + 1}</small>` : '';
-    return `<li class="j-seg ${cls}">${p && inPeriod ? `<span class="j-drops">${MINI_DROP.repeat(DROPS[e.flow])}</span>` : ''}${label}</li>`;
+    return `<li class="j-seg ${cls}" style="--i:${i}">${p && inPeriod ? `<span class="j-drops">${MINI_DROP.repeat(DROPS[e.flow])}</span>` : ''}${label}</li>`;
   }).join('');
   const pct = ((cur - 0.5) / n) * 100;
   const logged = store.getDay(iso);
@@ -133,7 +157,7 @@ function journeyBar(st, iso, { compact = false } = {}) {
   <div class="journey ${inPeriod ? 'is-period' : 'is-cycle'} ${compact ? 'compact' : ''} jt-${currentTheme().id}">
     <div class="j-head"><strong>${title}</strong><span>${sub}</span></div>
     <div class="j-track" role="img" aria-label="${title}. ${inPeriod ? `${st.last.days.length} period day${st.last.days.length > 1 ? 's' : ''} logged so far.` : ''} ${sub}">
-      <div class="j-hopper" style="left:${pct}%">${mate({ expr: inPeriod && logged && logged.flow === 'heavy' ? 'care' : 'happy', label: '' })}<span class="j-tag">${tag}</span><span class="j-toy" aria-hidden="true">${currentTheme().toy}</span></div>
+      <div class="j-hopper" style="left:${pct}%;--jt:-${Date.now() % 2600}ms">${mate({ expr: inPeriod && logged && logged.flow === 'heavy' ? 'care' : 'happy', label: '' })}<span class="j-tag">${tag}</span><span class="j-toy" aria-hidden="true">${currentTheme().toy}</span></div>
       <ol class="j-segs" style="--n:${n}">${segs}</ol>
     </div>
     <ul class="legend"><li><span class="bead p"></span>Period day${inPeriod ? ' (drops = flow)' : ''}</li><li><span class="bead t"></span>Today</li>${!inPeriod && st.est ? '<li><span class="bead w"></span>Possible start</li>' : ''}</ul>
@@ -176,34 +200,55 @@ function statusHTML(st, iso) {
   }
 }
 
-/** What was logged today, in a friendly card. */
-function todayLogCard(iso) {
+/** What was logged today (inner part of the Today card). */
+function todayLogHTML(iso) {
   const e = store.getDay(iso);
-  if (!e) return `<div class="card today-log empty"><h2>📝 Today’s log</h2><p class="muted">Nothing logged today yet. A quick tap is all it takes — flow, mood, symptoms or a note, all optional.</p></div>`;
+  if (!e) return `<div class="today-log empty"><h2>📝 Today’s log</h2><p class="muted">Nothing logged today yet. Tap a mood above, or <strong>Log today</strong> for flow, symptoms or a note — all optional.</p></div>`;
   const mood = e.mood && MOODS.find((m) => m.id === e.mood);
   const chips = [
     e.flow ? `<span class="chip">${FLOW_ICON[e.flow].replace('<svg ', '<svg width="22" height="18" style="color:var(--period)" ')}${FLOW_LABEL[e.flow]}${PERIOD_FLOWS.includes(e.flow) ? ' flow' : ''}</span>` : '<span class="chip">No bleeding</span>',
     mood ? `<span class="chip"><span class="emo" aria-hidden="true">${mood.emoji}</span>${mood.label}</span>` : '',
     ...e.symptoms.map((k) => { const s = SYMPTOMS.find((x) => x[0] === k); return s ? `<span class="chip"><span class="emo" aria-hidden="true">${s[2]}</span>${s[1]}</span>` : ''; }),
   ].join('');
-  return `<div class="card today-log"><h2>📝 Today’s log <span class="chip ok">✓ Saved</span></h2><div class="chips">${chips}</div>${e.note ? `<p class="small note-preview">“${esc(e.note)}”</p>` : ''}</div>`;
+  return `<div class="today-log"><h2>📝 Today’s log <span class="chip ok">✓ Saved</span></h2><div class="chips">${chips}</div>${e.note ? `<p class="small note-preview">“${esc(e.note)}”</p>` : ''}</div>`;
 }
 
+/** One line from Insights, shown inside the cycle card. */
 function insightsPeek() {
   const ps = planState();
   const a = analyse();
   const ph = PHASES.find((p) => p.id === ps.phase);
-  return `<a class="card insight-peek" href="#/tracker/insights">
-    <h2>📊 Insights</h2>
-    ${ph ? `<p><span class="emo" aria-hidden="true">${ph.emoji}</span> <strong>${esc(ph.title)}</strong> — ${esc(ph.tips[0][0])}</p>` : '<p class="muted">Set an expected date or log your periods to get a phase-by-phase plan.</p>'}
-    <p class="small muted">${a.periods.length >= 3 ? `${a.periods.length} periods logged · cycles ${a.steadiness ? a.steadiness.toLowerCase() : '—'}` : `${a.periods.length} of 3 periods logged for full charts`} · Open Insights →</p>
+  return `<a class="insight-peek" href="#/tracker/insights">
+    <span class="ip-emo" aria-hidden="true">${ph ? ph.emoji : '📊'}</span>
+    <span>${ph ? `<strong>${esc(ph.title)}</strong> — ${esc(ph.tips[0][0])}` : '<span class="muted">Set an expected date or log your periods to get a phase-by-phase plan.</span>'}
+      <small>${a.periods.length >= 3 ? `${a.periods.length} periods logged · cycles ${a.steadiness ? a.steadiness.toLowerCase() : '—'}` : `${a.periods.length} of 3 periods logged for full charts`} · Insights →</small></span>
   </a>`;
 }
 
-/** Little critters of today's species playing in the background. */
+/** Little critters of today's species playing in the background (tap them!). */
 function critters(t) {
-  const items = [0, 1, 2].map((i) => `<span class="critter c${i}" aria-hidden="true">${mateSVG({ species: t.species, colors: t.char, expr: i === 1 ? 'yum' : 'happy', tid: t.id, label: '' })}<span class="c-toy">${t.toy}</span></span>`).join('');
+  const items = [0, 1, 2].map((i) => `<span class="critter c${i}" data-critter aria-hidden="true">${mateSVG({ species: t.species, colors: t.char, expr: i === 1 ? 'yum' : 'happy', tid: t.id, label: '' })}<span class="c-toy">${t.toy}</span></span>`).join('');
   return `<div class="critters" aria-hidden="true">${items}</div>`;
+}
+
+/** Quick mood row in the hero: one tap saves today's mood. */
+function moodRow(iso) {
+  const cur = store.getDay(iso)?.mood;
+  return `<div class="hero-moods" data-nosound role="group" aria-label="How are you feeling today?">
+    <span class="hm-label">How’s today?</span>
+    <div class="hm-list">${MOODS.map((m) => `<button type="button" class="hm ${cur === m.id ? 'on' : ''}" data-qmood="${m.id}" aria-pressed="${cur === m.id}" title="${m.label}"><span aria-hidden="true">${m.emoji}</span><span class="sr-only">${m.label}</span></button>`).join('')}</div>
+  </div>`;
+}
+
+function quickLinks(st, t) {
+  const inP = st.kind === 'period' || st.kind === 'period-maybe';
+  const tomorrow = themeForDate(addDays(new Date(), 1));
+  const pinned = store.get().settings.themeMode === 'pinned';
+  return `<div class="quick-links">
+    <a class="ql" href="#/play/${st.kind === 'period' ? 'cozy' : 'snack'}">${badge(st.kind === 'period' ? 'blanket' : 'heart')}<span><strong>${st.kind === 'period' ? 'Cozy Corner' : `Feed ${esc(t.mate)}`}</strong><small>${st.kind === 'period' ? 'A tiny, optional moment' : 'Snack Time in the Game Garden'}</small></span></a>
+    <a class="ql" href="#/guide/${inP ? 'comfort' : st.kind === 'late' ? 'late' : 'expect'}">${badge('guide')}<span><strong>${inP ? 'Comfort ideas' : st.kind === 'late' ? 'Late periods' : 'Period basics'}</strong><small>From trusted health sources</small></span></a>
+  </div>
+  <p class="next-mate small">${pinned ? `${esc(t.mate)} is pinned as your mate. <a href="#/settings">Daily mates</a>` : `Tomorrow: <strong>${esc(tomorrow.mate)}</strong> the ${esc(tomorrow.speciesName)} ${mateSVG({ species: tomorrow.species, colors: tomorrow.char, expr: 'wink', tid: tomorrow.id, label: '' })}`}</p>`;
 }
 
 function today() {
@@ -215,14 +260,13 @@ function today() {
   const tod = timeOfDay();
   const line = greeting({ theme: t, st, vibe: vibe(), logged: !!loggedToday, nudge: s.nudge });
   const name = s.name ? `, ${esc(s.name)}` : '';
-  const tomorrow = themeForDate(addDays(new Date(), 1));
-  const pinned = s.themeMode === 'pinned';
   const showExpect = !st.est && st.kind !== 'period' && st.kind !== 'period-maybe';
   main.innerHTML = `
   <section class="page">
     ${demoBanner()}
     <div class="today stagger">
-      <div class="card scene tod-${tod}">
+      <div class="card scene tod-${tod}" data-scene>
+       <div class="room">
         <div class="rug" aria-hidden="true"></div>
         ${critters(t)}
         <div class="scene-inner">
@@ -230,35 +274,45 @@ function today() {
             <p class="eyebrow"><span aria-hidden="true">${TOD[tod].emoji}</span> ${TOD[tod].word}${name}</p>
             <h1>Today with ${esc(t.mate)}</h1>
             <p class="date">${new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-            <p class="bubble" aria-live="polite">${esc(line)}</p>
-            <p class="next-mate small">${pinned ? `${esc(t.mate)} is pinned as your mate. <a href="#/settings">Daily mates</a>` : `Tomorrow: <strong>${esc(tomorrow.mate)}</strong> the ${esc(tomorrow.speciesName)} ${mateSVG({ species: tomorrow.species, colors: tomorrow.char, expr: 'wink', tid: tomorrow.id, label: '' })}`}</p>
+            <p class="bubble" data-bubble aria-live="polite" title="Tap for another line">${esc(line)}</p>
+            <p class="mood-link small" data-mood-link></p>
           </div>
           <div class="scene-art">
-            <div class="window" aria-hidden="true"><span class="sky-thing"></span><i class="star s1"></i><i class="star s2"></i></div>
-            <button class="scene-mate" data-poke aria-label="Play with ${esc(t.mate)}">${mate({ idle: true, expr: tod === 'night' ? 'sleepy' : 'idle' })}</button>
+            <div class="window" data-window data-nosound aria-hidden="true"><span class="sky-thing"></span><i class="star s1"></i><i class="star s2"></i><i class="shoot"></i></div>
+            <button class="scene-mate" data-poke aria-label="Play with ${esc(t.mate)}" title="Tap me — or stroke me to pet!">${mate({ idle: true, expr: tod === 'night' ? 'sleepy' : 'idle' })}</button>
             <p class="scene-play small" aria-hidden="true">${t.toy} ${esc(t.mate)} is ${esc(t.play)}</p>
           </div>
         </div>
+       </div>
+        ${moodRow(iso)}
       </div>
       <div class="card status-card">
         ${statusHTML(st, iso)}
-      </div>
-      <div class="card soft today-actions">
-        <button class="btn big" data-log="${iso}">${ICONS.plus}${loggedToday ? 'Edit today’s log' : 'Log today'}</button>
-        <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <a class="btn ghost" href="#/tracker">${ICONS.tracker}Calendar</a>
-          <button class="btn ghost" data-range>${ICONS.edit}Log past dates</button>
+        ${showExpect ? expectCardHTML() : ''}
+        <div class="today-actions">
+          <button class="btn big" data-log="${iso}">${ICONS.plus}${loggedToday ? 'Edit today’s log' : 'Log today'}</button>
+          <div class="btn-row">
+            <a class="btn ghost" href="#/tracker">${ICONS.tracker}Calendar</a>
+            <button class="btn ghost" data-range>${ICONS.edit}Log past dates</button>
+          </div>
         </div>
+        ${insightsPeek()}
       </div>
-      ${todayLogCard(iso)}
-      ${showExpect ? expectCardHTML() : ''}
-      ${insightsPeek()}
-      <div class="mini-links">
-        <a class="mini-link" href="#/play/${st.kind === 'period' ? 'cozy' : 'snack'}">${badge(st.kind === 'period' ? 'blanket' : 'heart')}<strong>${st.kind === 'period' ? 'Cozy Corner' : `Feed ${esc(t.mate)}`}</strong><span>${st.kind === 'period' ? 'A tiny, optional moment' : 'Snack Time in the Game Garden'}</span></a>
-        <a class="mini-link" href="#/guide/${st.kind === 'period' || st.kind === 'period-maybe' ? 'comfort' : st.kind === 'late' ? 'late' : 'expect'}">${badge('guide')}<strong>${st.kind === 'period' || st.kind === 'period-maybe' ? 'Comfort ideas' : st.kind === 'late' ? 'Late periods' : 'Period basics'}</strong><span>From trusted health sources</span></a>
+      <div class="card today-card" data-today-card>
+        ${todayLogHTML(iso)}
+        ${quickLinks(st, t)}
       </div>
     </div>
   </section>`;
+  bindHero(main.querySelector('[data-scene]'), {
+    iso, theme: t,
+    onMood: () => {
+      const card = $('[data-today-card] .today-log');
+      if (card) card.outerHTML = todayLogHTML(iso);
+      const btn = $('.today-actions [data-log]');
+      if (btn) btn.innerHTML = `${ICONS.plus}${store.getDay(iso) ? 'Edit today’s log' : 'Log today'}`;
+    },
+  });
 }
 
 /* ================= DAY SHEET ================= */
@@ -523,19 +577,19 @@ function playProgress() {
   const ch = todaysChallenge();
   const next = Object.keys(UNLOCKS).map(Number).find((l) => l > p.level);
   const dots = weekDots();
-  return `<div class="play-progress">
-    <div class="card pp-level">
+  return `<div class="card play-progress merged">
+    <div class="pp-level">
       <div class="lv-badge" aria-hidden="true">${p.level}</div>
       <div><h2>Puffkin level ${p.level}</h2>
         <div class="progress big" role="progressbar" aria-label="Hearts to next level" aria-valuemin="0" aria-valuemax="${p.need}" aria-valuenow="${p.into}"><i style="width:${p.pct}%"></i></div>
         <p class="small muted">💗 ${p.xp} hearts${next ? ` · Level ${next} unlocks: ${esc(UNLOCKS[next])}` : ''}</p></div>
     </div>
-    <a class="card pp-daily ${ch.done ? 'done' : ''}" href="#/play/${ch.game}">
+    <a class="pp-daily ${ch.done ? 'done' : ''}" href="#/play/${ch.game}">
       <h2>${ch.done ? '✅' : '🎯'} Today’s challenge</h2>
       <p>${esc(ch.text)}</p>
       <p class="small muted">${ch.done ? 'Done! A new one arrives tomorrow.' : `Best today: ${ch.best} / ${ch.goal} · +40 💗`}</p>
     </a>
-    <div class="card pp-week">
+    <div class="pp-week">
       <h2>🗓️ This week</h2>
       <div class="week-dots">${dots.map((d) => `<span class="${d.on ? 'on' : ''} ${d.today ? 'today' : ''}" title="${d.d}">${d.on ? '💗' : ''}</span>`).join('')}</div>
       <p class="small muted">Days you played. Skipping a day never resets anything.</p>
@@ -573,22 +627,21 @@ function play(sub) {
           <span><h3>${a.title}</h3><p>${a.blurb}</p><span class="chip">${a.time}</span></span>
         </a>`).join('')}
     </div>
-    <div class="grid" style="margin-top:18px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))">
-      <div class="card stitched">
-        <h2>Sticker shelf</h2>
+    <div class="card stitched collection">
+      <section>
+        <h2>Sticker shelf <small>${stickers.length} of ${total} collected</small></h2>
         <p class="small muted">Finish an activity, game or Partner Academy level to earn a sticker of the mate you’re with. A new mate visits every day — collect the whole family!</p>
         <div class="shelf">${stickers.length ? stickers.map((sid) => {
           const [act, tid] = sid.split(':');
           const th = themeById(tid);
           return `<span class="sticker" title="${esc(th.mate)} · ${esc(act)}">${mateSVG({ species: th.species, colors: th.char, expr: 'happy', tid: th.id, label: `${th.mate} sticker` })}<span class="badge">${badgeFor(act)}</span></span>`;
         }).join('') : '<p class="muted">No stickers yet — they’ll collect here.</p>'}</div>
-        <p class="small muted" style="margin-top:8px">${stickers.length} of ${total} collected</p>
-      </div>
-      <div class="card stitched">
-        <h2>Your garden</h2>
+      </section>
+      <section>
+        <h2>Your garden <small>${garden} flower${garden === 1 ? '' : 's'}</small></h2>
         <p class="small muted">Petal Match and Sprout Garden both plant flowers here.</p>
         <div class="garden" role="img" aria-label="${garden} flower${garden === 1 ? '' : 's'} in your garden">${garden ? Array.from({ length: garden }, (_, i) => flowerSvg(i)).join('') : '<p class="muted">Nothing planted yet.</p>'}</div>
-      </div>
+      </section>
     </div>
   </section>`;
 }
@@ -615,10 +668,10 @@ function quizHTML() {
     <div class="quiz-why" data-quiz-why hidden></div>`;
 }
 
-function guideTabs(partners) {
+function guideTabs(which = 'you') {
+  const tab = (id, href, label) => `<a role="tab" class="ptab ${which === id ? 'on' : ''}" aria-selected="${which === id}" href="${href}">${label}</a>`;
   return `<div class="play-tabs" role="tablist" aria-label="Guide sections">
-      <a role="tab" class="ptab ${partners ? '' : 'on'}" aria-selected="${!partners}" href="#/guide">🌸 For you</a>
-      <a role="tab" class="ptab ${partners ? 'on' : ''}" aria-selected="${partners}" href="#/guide/partners">👋 For guys & partners</a>
+      ${tab('you', '#/guide', '🌸 For you')}${tab('partners', '#/guide/partners', '👋 Partners')}${tab('products', '#/products', '🛍️ Products')}
     </div>`;
 }
 
@@ -630,7 +683,7 @@ function guide(sub) {
     <section class="page">
       <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>For guys & partners</h1>
         <p>Partner Academy: ${p.pct}% · ${esc(p.rank)}</p></div></div>
-      ${guideTabs(true)}
+      ${guideTabs('partners')}
       ${partnersHTML()}
       <p class="small muted" style="margin-top:18px">Facts are summarised from the linked sources (checked 1 November 2026). Support tips are Puffkin’s friendly suggestions.</p>
     </section>`;
@@ -642,7 +695,7 @@ function guide(sub) {
   <section class="page">
     <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>Gentle, honest info</h1>
       <p>${read.length} of ${TOPICS.length} topics read ${'🌸'.repeat(read.length)}</p></div></div>
-    ${guideTabs(false)}
+    ${guideTabs('you')}
     <div class="guide-top">
       <div class="card guide-intro">
         ${mate({ expr: 'care' })}
@@ -815,6 +868,7 @@ async function chooseTheme(id, ev) {
   if (s.themeMode === 'pinned' && id === s.theme) return;
   const apply = () => { store.setSetting('theme', id); store.setSetting('themeMode', 'pinned'); applyTheme(); renderNav(); markNav('settings'); settings(); };
   await withTransition(apply, ev.currentTarget);
+  justPicked($('.tcard[aria-pressed="true"]'));
   const t = currentTheme();
   const svg = $('[data-theme-detail] .mate');
   cheer(svg, { e: 'cheer', fx: 'heart', settle: 'happy' });
@@ -1014,8 +1068,15 @@ document.addEventListener('click', (ev) => {
   sfx(el.matches('.navlink, .ptab, .ticket, .mini-link') ? 'nav' : 'tap');
 }, true);
 document.addEventListener('click', (ev) => { if (ev.target.closest('[data-log], [data-day]')) sfx('tap'); }, true);
+/** Give the control you just changed a one-off pop (re-renders never replay it). */
+function justPicked(el) {
+  if (!el) return;
+  el.classList.remove('just'); void el.offsetWidth; el.classList.add('just');
+  setTimeout(() => el.classList.remove('just'), 600);
+}
 document.addEventListener('change', (ev) => {
   const i = ev.target;
+  if (i.checked && i.matches('input[type=checkbox], input[type=radio]')) justPicked(i.closest('.tog, .choice, .rate'));
   if (i.matches('.switch input[type=checkbox]') && !i.name.startsWith('snd-')) sfx(i.checked ? 'toggleOn' : 'toggleOff');
 }, true);
 
