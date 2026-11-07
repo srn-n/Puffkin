@@ -75,7 +75,7 @@ function renderNav() {
 let lastNav = null;
 function markNav(id) {
   // the icon hop plays only when the section really changes — not when the nav is rebuilt
-  const moved = id !== lastNav;
+  const moved = lastNav !== null && id !== lastNav;
   lastNav = id;
   $$('[data-nav]').forEach((a) => {
     if (a.dataset.nav === id) {
@@ -104,12 +104,15 @@ function route() {
   const under = Object.prototype.hasOwnProperty.call(UNDER, v) ? UNDER[v] : null;
   const section = isExtra ? v : under ? under[0] : v;
   // How should the new page arrive?
+  //  - first load / refresh: no animation (the content must be there straight away)
   //  - same address again (a save, a setting, another tab, the hourly refresh): no animation, keep scroll
   //  - another tab inside the same section (Guide → Partners, Tracker → Insights): content slides in sideways
   //  - a different section or page: the full springy entrance
   const hash = location.hash || '#/today';
   const same = hash === lastRoute.hash;
-  let enter = same ? '' : 'enter';
+  // first render after loading/refreshing: show the page at once — never just the bars around an empty page
+  const boot = lastRoute.hash === null;
+  let enter = same || boot ? '' : 'enter';
   const tabIndex = () => [...main.querySelectorAll(':scope > .page > .play-tabs .ptab')].findIndex((t) => t.classList.contains('on'));
   const oldTab = tabIndex();
   const keepY = window.scrollY;
@@ -1106,6 +1109,9 @@ store.onExternalChange(() => {
 });
 
 /* ================= boot ================= */
+// no colour/size transitions on the very first paint (the active nav pill must not fade in on refresh)
+document.documentElement.classList.add('booting');
+requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('booting')));
 applyTheme();
 renderNav();
 window.addEventListener('hashchange', route);

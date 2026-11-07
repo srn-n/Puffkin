@@ -1462,3 +1462,6 @@ html[data-vibe="simple"] .page.enter .play-grid > *, html[data-vibe="simple"] .p
 html[data-vibe="simple"] .page.enter-tab > *, html[data-vibe="simple"] .page.enter-tab :is(.stagger, .play-grid) > * { animation: pk-fade .25s ease-out backwards; }
 /* sliding/springing content must never cause a sideways scrollbar wobble */
 #main { overflow-x: clip; overflow-clip-margin: 8px; }
+/* while the first-visit loading screen is up, the page behind it shouldn't show a scrollbar */
+html:has(> body > #splash) { overflow: hidden; }
+html.booting *, html.booting *::before, html.booting *::after { transition: none !important; }
