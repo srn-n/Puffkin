@@ -84,7 +84,7 @@ export function privacyView(main) {
     ${section('Information kept on your device', `<p>Puffkin saves what you enter in your browser’s local storage on the device you are using. This includes:</p>
       <ul>
         <li>period days and flow, symptoms, moods and notes, and any expected dates you set;</li>
-        <li>your settings: chosen vibe, mate and theme options, optional name, country for the Products page, motion and other preferences;</li>
+        <li>your settings: chosen vibe, mate and theme options, optional name or nickname, whether you said you’re a girl or a guy (only used to pick a nickname style; you can skip it), country for the Products page, motion and other preferences;</li>
         <li>game progress, stickers, quiz and Partner Academy scores, and feedback drafts you save.</li>
       </ul>
       <p>This information stays on that device. We cannot see it, and it is not sent to us or anyone else. Health information is sensitive, so please keep your device and browser profile private: Puffkin has no passcode yet, and anyone using the same browser profile can open it.</p>

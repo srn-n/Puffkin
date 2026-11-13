@@ -198,6 +198,12 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## v1.3 — nicknames, girl/guy step, calendar today fix
+
+- **Onboarding asks "Are you a girl or a guy?"** before the name (👧 Girl / 👦 Guy, or Skip for neutral). It's only used to pick a matching nickname style and stays on the device.
+- **Cute default nickname.** Leave the name empty and Puffkin picks one, such as *Peachy Muffin*, *Chill Pancake* or *Snuggly Noodle*. The name step shows which one you'll get, and 🎲 rolls another. In Settings you can roll a new nickname or change the nickname style any time.
+- **Calendar:** today's cell now shows the flow you logged (drops or spotting dot) like every other day. The "today" ring no longer covers it.
+
 ## v1.2.1 — corner buddy fix
 
 - The corner buddy no longer covers the last line of a page on phones and tablets (found in browser QA on Guide → Partners at 412 × 548; the same happened on Guide, Products, Tracker and About). While the buddy is showing, pages get enough bottom space to scroll their last line clear above it.

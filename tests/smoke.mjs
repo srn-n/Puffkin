@@ -59,13 +59,36 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.waitForTimeout(300);
   await page.screenshot({ path: OUT + 'm-onboard-2.png' });
   await page.click('[data-next]');
+  check('Onboarding asks girl or guy before the name', (await page.textContent('#ob-title')).includes('girl or a guy'));
+  await page.click('[data-gender="female"]');
+  await page.waitForSelector('#ob-name');
+  const suggested = await page.getAttribute('#ob-name', 'placeholder');
+  check('Name step suggests a nickname in advance', !!suggested && (await page.textContent('.ob-suggest')) === suggested);
+  await page.click('[data-reroll]');
+  check('🎲 fills in another nickname', (await page.inputValue('#ob-name')).length > 2 && (await page.inputValue('#ob-name')) !== suggested);
   await page.fill('#ob-name', 'Sam');
   await page.click('[data-done]');
   await page.waitForTimeout(500);
   const d = await data(page);
-  check('Onboarding saves vibe + name', d.settings.vibe === 'funny' && d.settings.name === 'Sam' && d.settings.onboarded);
+  check('Onboarding saves vibe + gender + name', d.settings.vibe === 'funny' && d.settings.gender === 'female' && d.settings.name === 'Sam' && d.settings.onboarded);
   check('Vibe applied to page', (await page.evaluate(() => document.documentElement.dataset.vibe)) === 'funny');
   check('Greeting uses name', await page.isVisible('text=, Sam'));
+  await ctx.close();
+}
+{
+  // no name typed → the random cute nickname shown on the name step is used
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, MOBILE, { onboarded: false });
+  await page.goto(BASE);
+  await page.waitForSelector('dialog.onboard[open]');
+  await page.click('[data-next]'); await page.click('[data-next]');
+  await page.click('[data-next]'); // Skip the girl/guy question → neutral nickname
+  await page.waitForSelector('#ob-name');
+  const shown = await page.textContent('.ob-suggest');
+  await page.click('[data-done]');
+  await page.waitForTimeout(500);
+  const d = await data(page);
+  check('Empty name → the shown cute nickname is saved', d.settings.name === shown && /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(shown) && d.settings.gender === '');
+  check('Greeting uses the nickname', await page.isVisible(`text=, ${shown}`));
   await ctx.close();
 }
 
@@ -443,6 +466,20 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     }
     check(`Corner buddy never covers page text at the end of a page (${covered.join(', ') || 'none covered'})`, covered.length === 0);
     await ctx2.close();
+  }
+  // the calendar's today cell shows the logged flow like any other day (not clipped by the today ring)
+  {
+    const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const p3 = await ctx3.newPage();
+    await p3.addInitScript((t) => { sessionStorage.setItem('puffkin.splash', '1'); localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true }, days: { [t]: { flow: 'heavy', symptoms: [], mood: null, note: '' } } })); }, today);
+    await p3.goto(BASE + '#/tracker'); await p3.waitForSelector('.day.today');
+    const ok = await p3.evaluate(() => {
+      const c = document.querySelector('.day.today'); const C = c.getBoundingClientRect();
+      const drops = [...c.querySelectorAll('.marks svg')].map((s) => s.getBoundingClientRect());
+      return c.classList.contains('period') && drops.length === 3 && drops.every((r) => r.left >= C.left && r.right <= C.right) && getComputedStyle(c).alignItems === 'center';
+    });
+    check('Calendar today cell shows the logged flow (3 drops, centred, not clipped)', ok);
+    await ctx3.close();
   }
   // real navigation does animate: a new section springs in, a tab switch slides in
   await page.click('.rail [data-nav="guide"]');

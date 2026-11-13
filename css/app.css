@@ -1249,10 +1249,10 @@ html.paint-pending #splash { background: #fff; }
 .tabbar .navlink { font-size: .74rem; }
 
 /* ---------- Today layout: hero + cycle card, then one "today" card ---------- */
-.today { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.today:not(.day) { grid-template-columns: minmax(0, 1fr); align-items: stretch; } /* :not(.day) — the calendar's today cell also has class "today" */
 .today .scene { grid-row: auto; min-height: 0; padding: 0 !important; display: flex; flex-direction: column; gap: 0; }
 @media (min-width: 900px) {
-  .today { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .today:not(.day) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
   .today .today-card { grid-column: 1 / -1; }
 }
 .room { position: relative; overflow: hidden; flex: 1; padding: 22px 20px 0; display: flex; flex-direction: column; justify-content: flex-end; min-height: 250px; }
@@ -1531,3 +1531,30 @@ body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 30px + 60px + 20px
 @media (min-width: 900px) {
   body:has(> #buddy) main { padding-bottom: calc(22px + 74px + 24px); }                         /* desktop: no tab bar */
 }
+
+/* =====================================================================
+   v1.3 — today's calendar cell shows the logged flow like every other day
+   The "today" ring used to be a 3px border + inset ring inside the cell, which
+   shrank the cell and clipped the flow drops / spotting dot. It's now drawn
+   just outside the cell, so today looks exactly like any other logged day.
+   ===================================================================== */
+.day.today { border: 0; box-shadow: none; outline: 2.5px solid var(--today); outline-offset: 1.5px; z-index: 2; display: flex; align-items: center; justify-content: center; }
+.day.today.spot { box-shadow: inset 0 0 0 2px var(--period); }
+.day.today.maybe { border: 2.5px dashed var(--predicted); }
+.day.today.selected { box-shadow: 0 0 0 4px var(--surface), 0 0 0 7px var(--ink); outline-offset: 1.5px; }
+.day.today:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- v1.3 onboarding: girl / guy step + nickname dice ---------- */
+.gender-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 6px; }
+.gender-card { display: grid; justify-items: center; gap: 6px; padding: 18px 10px; border-radius: var(--r-md); border: 2px solid var(--line); background: var(--surface2); color: var(--ink); cursor: pointer; font: inherit;
+  box-shadow: 0 4px 0 var(--line); transition: transform .3s var(--ease-bounce), border-color .2s, background-color .2s, box-shadow .2s; }
+.gender-card span { font-size: 2.6rem; line-height: 1; }
+.gender-card strong { font-family: var(--display); font-weight: 600; font-size: 1.15rem; }
+.gender-card:hover { transform: translateY(-2px) scale(1.03); border-color: var(--primary); }
+.gender-card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.gender-card.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, var(--surface)); box-shadow: 0 4px 0 var(--primary); }
+.gender-card:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.ob-name-row { display: flex; gap: 8px; align-items: stretch; }
+.ob-name-row input { flex: 1; min-width: 0; }
+.ob-name-row .btn { flex: none; font-size: 1.25rem; padding-inline: 14px; }
+.ob-suggest { font-weight: 800; }

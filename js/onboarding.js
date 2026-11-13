@@ -1,11 +1,15 @@
 // First-visit welcome: today's mate says hello, explains the daily mates,
-// and asks how the person likes to hang out (the "vibe"), which changes the
-// whole interface. Everything can be changed later in Settings.
+// asks how the person likes to hang out (the "vibe", which changes the whole
+// interface), whether they're a girl or a guy (only to pick a matching nickname
+// style; skippable), then what to call them. Leaving the name empty gives them a
+// random cute nickname, which the name step shows in advance. Everything can be
+// changed later in Settings.
 import { store } from './store.js';
 import { WEEK, DAY_NAMES } from './themes.js';
 import { mateSVG } from './characters.js';
-import { $, $$, esc, mate, expr, currentTheme, confetti, announce } from './ui.js';
+import { $, $$, esc, mate, expr, currentTheme, confetti, announce, toast } from './ui.js';
 import { react, burst } from './characters.js';
+import { randomNickname } from './nicknames.js';
 
 export const VIBES = [
   { id: 'engaging', label: 'Bubbly', emoji: '🎉', blurb: 'Lots of bounce, cheering and chatty mates. Full Puffkin experience.', e: 'cheer' },
@@ -18,6 +22,7 @@ export function startOnboarding(onDone) {
   const t = currentTheme();
   const today = DAY_NAMES[new Date().getDay()];
   let step = 0;
+  let suggestion = randomNickname(store.get().settings.gender);
   const dlg = document.createElement('dialog');
   dlg.className = 'sheet onboard';
   dlg.setAttribute('aria-labelledby', 'ob-title');
@@ -41,11 +46,24 @@ export function startOnboarding(onDone) {
         ${VIBES.map((v) => `<label class="vibe-card"><input type="radio" name="vibe" value="${v.id}" ${store.get().settings.vibe === v.id ? 'checked' : ''}><span class="v-emoji" aria-hidden="true">${v.emoji}</span><strong>${v.label}</strong><small>${v.blurb}</small></label>`).join('')}
       </div>
       <div class="sheet-actions"><button class="btn ghost" data-back>Back</button><button class="btn big" data-next>Next</button></div>`,
+    () => {
+      const g = store.get().settings.gender;
+      return `
+      <div class="ob-mate small">${mate({ expr: 'wink', idle: true })}</div>
+      <h2 id="ob-title">Are you a girl or a guy?</h2>
+      <p class="muted">So I can pick a cute nickname that suits you. It stays on this device, and you can change it any time in Settings.</p>
+      <div class="gender-pick" role="group" aria-label="Are you a girl or a guy?">
+        <button type="button" class="gender-card ${g === 'female' ? 'on' : ''}" data-gender="female" aria-pressed="${g === 'female'}"><span aria-hidden="true">👧</span><strong>Girl</strong></button>
+        <button type="button" class="gender-card ${g === 'male' ? 'on' : ''}" data-gender="male" aria-pressed="${g === 'male'}"><span aria-hidden="true">👦</span><strong>Guy</strong></button>
+      </div>
+      <div class="sheet-actions"><button class="btn ghost" data-back>Back</button><button class="btn ghost" data-next>Skip</button></div>`;
+    },
     () => `
       <div class="ob-mate small">${mate({ expr: 'happy', idle: true })}</div>
       <h2 id="ob-title">What should we call you?</h2>
-      <p class="muted">Totally optional — it’s only used for greetings and stays on this device.</p>
-      <div class="field"><label class="sr-only" for="ob-name">Your name</label><input type="text" id="ob-name" maxlength="30" placeholder="Your name or nickname" value="${esc(store.get().settings.name)}" autocomplete="off"></div>
+      <p class="muted">Type your name or a nickname — or leave it empty and I’ll call you <strong class="ob-suggest">${esc(suggestion)}</strong>. Only used for greetings, and it stays on this device.</p>
+      <div class="field ob-name-row"><label class="sr-only" for="ob-name">Your name</label><input type="text" id="ob-name" maxlength="30" placeholder="${esc(suggestion)}" value="${esc(store.get().settings.name)}" autocomplete="off">
+        <button type="button" class="btn ghost" data-reroll aria-label="Pick another nickname">🎲</button></div>
       <div class="sheet-actions"><button class="btn ghost" data-back>Back</button><button class="btn big" data-done>Let’s go! ✨</button></div>`,
   ];
 
@@ -68,16 +86,39 @@ export function startOnboarding(onDone) {
     announce(`${v.label} selected.`);
   });
   dlg.addEventListener('click', (ev) => {
+    const gb = ev.target.closest('[data-gender]');
+    if (gb) {
+      store.setSetting('gender', gb.dataset.gender);
+      suggestion = randomNickname(gb.dataset.gender);
+      $$('[data-gender]', dlg).forEach((b) => { const on = b === gb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      const svg = $('.ob-mate .mate', dlg);
+      expr(svg, 'happy'); react(svg, t.signature);
+      announce(`${gb.textContent.trim()} selected.`);
+      setTimeout(() => { if (step === 2) { step++; render(); } }, 380);
+      return;
+    }
+    if (ev.target.closest('[data-reroll]')) {
+      suggestion = randomNickname(store.get().settings.gender, suggestion);
+      const input = $('#ob-name', dlg);
+      input.value = suggestion;
+      input.placeholder = suggestion;
+      $('.ob-suggest', dlg).textContent = suggestion;
+      react($('.ob-mate .mate', dlg), 'hop');
+      input.focus();
+      return;
+    }
     if (ev.target.closest('[data-next]')) { step++; render(); }
     if (ev.target.closest('[data-back]')) { step--; render(); }
     if (ev.target.closest('[data-done]')) finish();
   });
   dlg.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'ob-name') finish(); });
-  dlg.addEventListener('cancel', (ev) => ev.preventDefault()); // finish the 3 quick steps (or tap “Let’s go”)
+  dlg.addEventListener('cancel', (ev) => ev.preventDefault()); // finish the 4 quick steps (or tap “Let’s go”)
 
   function finish() {
-    const name = ($('#ob-name', dlg)?.value || '').trim().slice(0, 30);
+    const typed = ($('#ob-name', dlg)?.value || '').trim().slice(0, 30);
+    const name = typed || suggestion; // no name typed → the cute nickname shown on this step
     store.setSetting('name', name);
+    if (!typed) setTimeout(() => toast(`Hi, ${name}! 💗 You can change your nickname any time in Settings.`, { e: 'happy', ms: 4200 }), 600);
     store.setSetting('onboarded', true);
     dlg.close();
     dlg.remove();

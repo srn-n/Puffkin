@@ -11,7 +11,7 @@ const DEFAULT = () => ({
   days: {}, // 'YYYY-MM-DD' -> { flow, symptoms:[], mood, note }
   settings: {
     theme: 'mochi', themeMode: 'daily', vibe: 'engaging', onboarded: false, buddy: true,
-    motion: 'system', solid: false, name: '', weekStart: 1, nudge: true,
+    motion: 'system', solid: false, name: '', gender: '', weekStart: 1, nudge: true,
     outfit: { hat: 'none', glasses: 'none', neck: 'none', glam: 'none' },
     country: '',
     sound: { on: true, volume: 60, ui: true, mates: true, games: true, celebrate: true, vibrate: true },
@@ -64,7 +64,7 @@ function sanitize(raw) {
     theme: oneOf(s.theme, THEME_IDS, 'mochi'), themeMode: oneOf(s.themeMode, ['daily', 'pinned'], 'daily'),
     vibe: oneOf(s.vibe, ['engaging', 'funny', 'hybrid', 'simple'], 'engaging'), onboarded: s.onboarded === true,
     buddy: s.buddy !== false, motion: oneOf(s.motion, ['system', 'playful', 'minimal'], 'system'), solid: s.solid === true,
-    name: str(s.name, 30), weekStart: oneOf(s.weekStart, [0, 1, 6], 1), nudge: s.nudge !== false,
+    name: str(s.name, 30), gender: oneOf(s.gender, ['', 'female', 'male'], ''), weekStart: oneOf(s.weekStart, [0, 1, 6], 1), nudge: s.nudge !== false,
     outfit: Object.fromEntries(['hat', 'glasses', 'neck', 'glam'].map((p) => [p, word(o[p]) ? o[p] : 'none'])),
     country: typeof s.country === 'string' && /^[a-z]{2,6}$/.test(s.country) ? s.country : '',
     sound: (() => { const so = isObj(s.sound) ? s.sound : {}; return { on: so.on !== false, volume: Math.round(num(typeof so.volume === 'number' ? so.volume : 60, 0, 100)), ui: so.ui !== false, mates: so.mates !== false, games: so.games !== false, celebrate: so.celebrate !== false, vibrate: so.vibrate !== false }; })(),

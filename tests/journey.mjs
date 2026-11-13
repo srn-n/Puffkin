@@ -33,6 +33,9 @@ await page.waitForSelector('dialog.onboard[open]');
 await page.click('[data-next]');
 await page.click('label.vibe-card:has-text("Bubbly")');
 await page.click('[data-next]');
+await page.click('[data-gender="female"]');
+await page.clock.runFor(500); // picking girl/guy moves on to the name step after a short beat
+await page.waitForSelector('#ob-name');
 await page.fill('#ob-name', 'Ayesha');
 await page.click('[data-done]');
 await page.waitForTimeout(300);

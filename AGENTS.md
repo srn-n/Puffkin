@@ -25,7 +25,7 @@ All user data stays on the device.
 
 - **Repo:** https://github.com/srn-n/Puffkin (branch `main`)
 - **Local folder:** `C:\Working Projects\PuffkinWeb`
-- **Current state:** v1.2.1. See the [Update log](#14-update-log).
+- **Current state:** v1.3. See the [Update log](#14-update-log).
 
 ---
 
@@ -106,7 +106,7 @@ Expected results:
 | Suite | Result |
 |---|---|
 | contrast | all themes pass |
-| `smoke.mjs` | **131/131** |
+| `smoke.mjs` | **137/137** |
 | `attack.mjs` | **27/27** |
 | `journey.mjs` | 183 checks |
 | `endpoint.mjs` | **28/28** |
@@ -153,7 +153,8 @@ js/partners.js        For guys & partners + Partner Academy
 js/products.js        products by country (70 countries); productsView(main, tabsHTML)
 js/legal.js           About / Terms / Privacy (mentions INTERNET + VIBRATE permissions)
 js/feedback.js        feedback saved on device; copy/download/email
-js/onboarding.js      first-visit welcome + vibe picker
+js/onboarding.js      first-visit welcome: hello → vibe → girl/guy (skippable) → name (empty = cute nickname)
+js/nicknames.js       randomNickname(gender, avoid): girl / guy / neutral "Adjective Noun" nicknames
 js/buddy.js           bottom-right corner buddy + 10-minute check-in
 js/splash.js          5 s loading screen, once per visit (sessionStorage puffkin.splash)
 js/preload.js         paints theme colours before first frame; adds html.no-splash on revisit
@@ -193,7 +194,7 @@ js/icons.js           icon set, flow glyphs, flowers
 
 - localStorage key `puffkin.v1`. Shape (see `DEFAULT()`):
   - `days`: `'YYYY-MM-DD' → { flow, symptoms[], mood, note }`
-  - `settings`: theme, themeMode `daily|pinned`, vibe `engaging|funny|balanced|simple`, motion, solid, name, buddy, outfit, country, `sound: { on, volume, ui, mates, games, celebrate, vibrate }`
+  - `settings`: theme, themeMode `daily|pinned`, vibe `engaging|funny|balanced|simple`, motion, solid, name, gender (`''|'female'|'male'`, only used for nickname style), buddy, outfit, country, `sound: { on, volume, ui, mates, games, celebrate, vibrate }`
   - `play`: stickers, garden, plots, best, xp, …
   - `feedback`, `expected`, `expectHistory`, `demo`
 - Other keys:
@@ -223,9 +224,10 @@ js/icons.js           icon set, flow glyphs, flowers
 4. **One-off "pop" feedback** goes through `.just`: `justPicked(el)` in `app.js` for chips, ratings and theme cards. Never put an animation on a `:checked` or `[aria-pressed]` state, because it replays on every render.
 5. The cycle-bar hopper keeps its rhythm across renders with `--jt` (a negative delay derived from `Date.now()`). Use the same trick for any looping animation that gets re-rendered.
 6. `#main { overflow-x: clip }`: sliding content must never cause a sideways scrollbar or wobble.
-7. `#main:focus, #main:focus-visible { outline: none }`. Without it, a refresh drew the focus ring as **two coloured vertical side lines**.
-8. Every decorative motion respects `html[data-motion-resolved="minimal"]` and `html[data-vibe="simple"]`.
-9. Main keyframes: `pk-rise`, `pk-slide`, `pk-title`, `pk-tab`, `pk-pill` (pages); `mate-drop`, `bubble-in`, `hm-in`, `seg-in` (hero/journey); `hit-*` (body-part reactions).
+7. **Never style a bare `.today`.** The class `today` is on both the Today page container (`.today.stagger`) and the calendar's today cell (`.day.today`). Use `.today:not(.day)` or `.day.today`.
+8. `#main:focus, #main:focus-visible { outline: none }`. Without it, a refresh drew the focus ring as **two coloured vertical side lines**.
+9. Every decorative motion respects `html[data-motion-resolved="minimal"]` and `html[data-vibe="simple"]`.
+10. Main keyframes: `pk-rise`, `pk-slide`, `pk-title`, `pk-tab`, `pk-pill` (pages); `mate-drop`, `bubble-in`, `hm-in`, `seg-in` (hero/journey); `hit-*` (body-part reactions).
 
 ---
 
@@ -274,7 +276,7 @@ Theme ids are validated in `store.js` (`THEME_IDS`). If you add a mate, update `
 - The app bundle gets its own CSP in `scripts/build-web.mjs`. It allows `'unsafe-inline'` scripts for Capacitor's bridge and `worker-src 'none'`.
 - Other headers: `X-Frame-Options DENY`, `nosniff`, `Referrer-Policy no-referrer`, a locked-down `Permissions-Policy`, `COOP same-origin`.
 - **Adding a public file:**
-  - add it to `FILES` in `sw.js` and **bump `CACHE`** (currently `puffkin-v13`);
+  - add it to `FILES` in `sw.js` and **bump `CACHE`** (currently `puffkin-v14`);
   - make sure it sits under `/css/`, `/js/` or `/assets/`, otherwise `serve.py` will 404 it.
 - **Android:** `allowBackup=false` plus data-extraction rules, no cleartext traffic, WebView debugging off, FileProvider not exported. Permissions: `INTERNET` (required by WebView) and `VIBRATE`.
 
@@ -290,7 +292,7 @@ Theme ids are validated in `store.js` (`THEME_IDS`). If you add a mate, update `
 | `tests/journey.mjs` | 4 simulated months of daily use with a moving clock |
 | `tests/endpoint.mjs` | Clicks like a user. Checks which sounds played, that Settings → Sounds & vibration works and persists, that nothing contacts another server, offline mode and app-only behaviour. Lines starting `buzz-` don't count as sound |
 
-Selectors the tests depend on (don't rename without updating the tests): `[data-log]`, `[data-qmood]`, `[data-bubble]`, `.scene-mate .mate` (+ `data-hit`), `.ptab`, `.rail/.tabbar [data-nav]`, `.today-log`, `[data-sound-test]`, `#snd-volume`, `input[name="snd-*"]`, `#expect-date`, `.day`, `dialog label.choice`.
+Selectors the tests depend on (don't rename without updating the tests): `[data-log]`, `[data-qmood]`, `[data-bubble]`, `.scene-mate .mate` (+ `data-hit`), `.ptab`, `.rail/.tabbar [data-nav]`, `.today-log`, `[data-sound-test]`, `#snd-volume`, `input[name="snd-*"]`, `#expect-date`, `.day`, `.day.today`, `dialog label.choice`, onboarding `[data-next]`, `[data-gender]`, `#ob-name`, `.ob-suggest`, `[data-reroll]`, `[data-done]`, Settings `[data-nickname]`.
 
 ---
 
@@ -327,6 +329,16 @@ Selectors the tests depend on (don't rename without updating the tests): `[data-
 ## 14. Update log
 
 Newest first. Every change adds an entry here.
+
+### 2026-11-13 — v1.3: girl/guy step, cute default nicknames, today's calendar cell shows its flow
+Notion "Up next" tasks (Projects → Puffkin → Tasks):
+- **Ask girl or guy before the name (onboarding).** New step 3 of 4, "Are you a girl or a guy?", with 👧 Girl / 👦 Guy cards. Tapping one saves `settings.gender` (`'female'|'male'`) and moves on after 380 ms. There's also a quiet **Skip**, which gives neutral nicknames (`gender: ''`). The Skip was the agent's addition so nobody is forced to answer; remove it if the owner doesn't want it.
+- **Random cute nickname if no name is entered.** New `js/nicknames.js` → `randomNickname(gender, avoid)` returns an "Adjective Noun" from girl, guy or neutral word lists (e.g. "Peachy Muffin", "Chill Pancake", "Snuggly Noodle"). The name step tells the user in advance which nickname they'll get, and 🎲 rolls another. Leaving the name empty saves the shown nickname and shows a toast. Settings → "What should your mates call you?" gains a 🎲 button (`[data-nickname]`), and a "Nickname style" choice (Girl / Guy / Neutral, `input[name="gender"]`) was added.
+- **Calendar: today's cell shows the logged flow.** Two causes:
+  - The today ring was a 3px border inside the cell, which shrank it. It's now an outline just outside the cell.
+  - **A v1.1 selector leak:** the Today page container's rule `.today { align-items: stretch }` also matched the calendar cell `.day.today`, which pushed the drops left where they were clipped. Those rules are now scoped to `.today:not(.day)`, and `.day.today` pins `display:flex; align-items:center`. **Lesson: the class `today` exists on both the Today page container and the calendar cell. Never style a bare `.today`.**
+- Files: `js/nicknames.js` (new, added to `sw.js` FILES), `js/onboarding.js`, `js/app.js` (settings field + `[data-nickname]` handler), `js/store.js` (`gender` in `DEFAULT()` + `sanitize()`), `js/legal.js` (privacy: the girl/guy answer is stored locally, only for the nickname style), `css/app.css` (v1.3 sections), `tests/smoke.mjs` (onboarding with the gender step, empty name → nickname, 🎲, calendar today cell), `tests/journey.mjs` (onboarding has 4 steps now).
+- `sw.js` CACHE → `puffkin-v14`. Smoke 137/137, attack 27/27, endpoint 28/28. Journey passed onboarding and 100 simulated days before the sandbox's usual browser crash.
 
 ### 2026-11-13 — v1.2.1: corner buddy no longer covers page text (QA report P2)
 - **Bug (browser QA, live site, 412 × 548):** the fixed corner buddy covered the last line of Guide → Partners (the Partner Academy note). The same happened at the end of Guide, Products, Tracker and About on phones and tablets: the page's bottom padding only allowed for the tab bar, while the buddy floats higher (up to 166 px from the bottom on phones, 180 px on tablets).

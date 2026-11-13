@@ -23,6 +23,7 @@ import { play as sfx, buzz, SOUND_DEFAULTS } from './sound.js';
 import { IS_APP } from './platform.js';
 import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
 import { bindHero } from './hero.js';
+import { randomNickname } from './nicknames.js';
 
 const main = $('#main');
 const NAV = [
@@ -849,7 +850,9 @@ function settings() {
         ${sw2('solid', 'Solid surfaces', 'Turns off the see-through blur on navigation bars for easier reading.')}
         ${sw2('nudge', 'Gentle “log today?” nudge', 'Your mate asks on the Today screen if nothing is logged yet. No notifications.')}
         <div class="field" style="margin-top:14px"><label for="name">What should your mates call you? <span class="muted small">(optional)</span></label>
-          <input type="text" id="name" name="name" maxlength="30" value="${esc(s.name)}" placeholder="Leave blank to skip" autocomplete="off"></div>
+          <div class="ob-name-row"><input type="text" id="name" name="name" maxlength="30" value="${esc(s.name)}" placeholder="Leave blank to skip" autocomplete="off">
+          <button type="button" class="btn ghost" data-nickname aria-label="Give me a random cute nickname" title="Random cute nickname">🎲</button></div></div>
+        <fieldset class="field"><legend>Nickname style <span class="muted small">(for 🎲 nicknames)</span></legend><div class="seg">${seg('gender', 'female', '👧 Girl')}${seg('gender', 'male', '👦 Guy')}${seg('gender', '', 'Neutral')}</div></fieldset>
         <fieldset class="field"><legend>Week starts on</legend><div class="seg">${seg('weekStart', 1, 'Monday')}${seg('weekStart', 0, 'Sunday')}${seg('weekStart', 6, 'Saturday')}</div></fieldset>
         <div class="btn-row"><button class="btn ghost small" data-replay-intro>👋 Replay welcome</button><a class="btn ghost small" href="#/feedback">💬 Send feedback</a><a class="btn ghost small" href="#/about">💛 About</a></div>
         <p class="small muted" style="margin-top:10px">Puffkin by <a href="#/about">${esc(STUDIO.name)}</a> · <a href="#/terms">Terms of Use</a> · <a href="#/privacy">Privacy Policy</a></p>
@@ -904,7 +907,7 @@ async function withTransition(apply, el) {
 
 /* ================= events ================= */
 document.addEventListener('click', async (ev) => {
-  const el = ev.target.closest('[data-log],[data-range],[data-day],[data-month],[data-goto],[data-delp],[data-ended],[data-demo],[data-clear-demo],[data-poke],[data-theme],[data-export],[data-wipe],[data-jump],[data-quiz],[data-quiz-next],[data-quiz-reset],[data-read],[data-replay-intro],[data-expect-clear],[data-sound-test]');
+  const el = ev.target.closest('[data-log],[data-range],[data-day],[data-month],[data-goto],[data-delp],[data-ended],[data-demo],[data-clear-demo],[data-poke],[data-theme],[data-export],[data-wipe],[data-jump],[data-quiz],[data-quiz-next],[data-quiz-reset],[data-read],[data-replay-intro],[data-expect-clear],[data-sound-test],[data-nickname]');
   if (!el) return;
   const d = el.dataset;
   if (d.log) return openDay(d.log);
@@ -1005,6 +1008,15 @@ document.addEventListener('click', async (ev) => {
     return;
   }
   if ('expectClear' in d) { store.setExpected(null); toast('Expected date cleared.', { e: 'idle', kind: 'nod' }); route(); return; }
+  if ('nickname' in d) {
+    const input = $('#name');
+    const nick = randomNickname(store.get().settings.gender, input?.value.trim());
+    store.setSetting('name', nick);
+    if (input) input.value = nick;
+    toast(`Hi, ${nick}! 💗`, { e: 'happy' });
+    renderNav(); markNav('settings');
+    return;
+  }
   if ('soundTest' in d) {
     const sp = currentTheme().species;
     ['tap', 'save', 'sparkle'].forEach((n, i) => setTimeout(() => sfx(n), i * 380));
@@ -1045,6 +1057,7 @@ document.addEventListener('change', async (ev) => {
   }
   if (el.name === 'motion') { store.setSetting('motion', el.value); resolveMotion(); toast(el.value === 'minimal' ? 'Minimal motion on. Things will stay still.' : 'Motion setting saved.', { e: 'happy' }); }
   if (el.name === 'weekStart') { store.setSetting('weekStart', Number(el.value)); toast('Calendar week updated.'); }
+  if (el.name === 'gender') { store.setSetting('gender', el.value); toast('Nickname style saved. Tap 🎲 for a new nickname.'); }
   if (el.name === 'solid') { store.setSetting('solid', el.checked); applyTheme(); toast(el.checked ? 'Solid surfaces on.' : 'See-through surfaces back on.'); }
   if (el.name === 'nudge') { store.setSetting('nudge', el.checked); toast('Saved.'); }
   if (el.name && el.name.startsWith('snd-')) {
