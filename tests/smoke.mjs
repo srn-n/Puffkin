@@ -175,6 +175,9 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   check('History lists periods', (await page.locator('.history li').count()) === 2);
   await page.screenshot({ path: OUT + 'm-tracker.png', fullPage: true });
 
+  // after logging a past range the calendar shows that range's month (by design);
+  // step forward to the current month so today's cell is on screen, whatever today's date is
+  for (let i = 0; i < 3 && !(await page.$(`[data-day="${today}"]`)); i++) { await page.click('[data-month="1"]'); await page.waitForTimeout(150); }
   await page.click(`[data-day="${today}"]`);
   await page.click('dialog [data-del]');
   await page.waitForSelector('dialog.sheet[open]');
@@ -419,6 +422,28 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     await page.waitForTimeout(700);
   }
   check('Touching the mate vibrates (default on)', (await page.evaluate(() => window.__vib.length)) >= 3);
+  // QA 2026-11-13: the corner buddy must never cover the last text on a page (412×548, Guide → Partners)
+  {
+    const ctx2 = await browser.newContext({ viewport: { width: 412, height: 548 }, isMobile: true, hasTouch: true });
+    const p2 = await ctx2.newPage();
+    await p2.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, vibe: 'balanced' } })); });
+    const covered = [];
+    for (const r of ['guide/partners', 'guide', 'products', 'tracker', 'about']) {
+      await p2.goto(BASE + '#/' + r); await p2.waitForTimeout(900);
+      await p2.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await p2.waitForTimeout(250);
+      const hit = await p2.evaluate(() => {
+        const bb = document.querySelector('.buddy-btn'); if (!bb) return false;
+        const B = bb.getBoundingClientRect();
+        const w = document.createTreeWalker(document.querySelector('#main'), NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) { if (!w.currentNode.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(w.currentNode);
+          for (const R of rg.getClientRects()) if (R.right > B.left + 2 && R.left < B.right - 2 && R.bottom > B.top + 2 && R.top < B.bottom - 2) return true; }
+        return false;
+      });
+      if (hit) covered.push(r);
+    }
+    check(`Corner buddy never covers page text at the end of a page (${covered.join(', ') || 'none covered'})`, covered.length === 0);
+    await ctx2.close();
+  }
   // real navigation does animate: a new section springs in, a tab switch slides in
   await page.click('.rail [data-nav="guide"]');
   await page.waitForTimeout(60);

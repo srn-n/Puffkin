@@ -198,6 +198,10 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## v1.2.1 — corner buddy fix
+
+- The corner buddy no longer covers the last line of a page on phones and tablets (found in browser QA on Guide → Partners at 412 × 548; the same happened on Guide, Products, Tracker and About). While the buddy is showing, pages get enough bottom space to scroll their last line clear above it.
+
 ## v1.2 — touchable mates, sounds & vibration
 
 - **Touch any body part** of the mate on Today, like a Talking Tom-style pet: nose (boop), mouth, eyes, cheeks, head (pat), ears or antlers, arms (high five), belly (tickle), feet (stomp) and tail. Only that part reacts (left or right where it applies), the mate answers in its own words, and **poking 7 times in quick succession makes it dizzy**. Stroke side to side to pet it. Keyboard Enter/Space keeps the random move. Hit areas live in `partAt()` in `js/characters.js`.

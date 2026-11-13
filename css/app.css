@@ -1517,3 +1517,17 @@ html[data-vibe="simple"] .page.enter-tab > *, html[data-vibe="simple"] .page.ent
 @keyframes hit-wag { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-24deg); } }
 @keyframes hit-dizzy { 0% { transform: none; } 15% { transform: rotate(-14deg); } 30% { transform: rotate(12deg); } 45% { transform: rotate(-9deg); } 60% { transform: rotate(6deg) translateY(4px); } 100% { transform: none; } }
 html[data-motion-resolved="minimal"] .mate[data-hit] *, html[data-vibe="simple"] .mate[data-hit] * { animation: none !important; }
+
+/* =====================================================================
+   v1.2.1 — the corner buddy never covers the end of a page
+   The buddy floats bottom-right. While it's on screen, every page gets enough
+   bottom space for its last line to scroll clear above the buddy.
+   (#buddy is removed from the page when hidden: Simple vibe, turned off, games.)
+   ===================================================================== */
+body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 30px + 60px + 20px); }            /* phones: 60px buddy */
+@media (min-width: 641px) and (max-width: 899px) {
+  body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 30px + 74px + 20px); }          /* tablets: 74px buddy */
+}
+@media (min-width: 900px) {
+  body:has(> #buddy) main { padding-bottom: calc(22px + 74px + 24px); }                         /* desktop: no tab bar */
+}

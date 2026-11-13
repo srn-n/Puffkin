@@ -25,7 +25,7 @@ All user data stays on the device.
 
 - **Repo:** https://github.com/srn-n/Puffkin (branch `main`)
 - **Local folder:** `C:\Working Projects\PuffkinWeb`
-- **Current state:** v1.2. See the [Update log](#14-update-log).
+- **Current state:** v1.2.1. See the [Update log](#14-update-log).
 
 ---
 
@@ -106,7 +106,7 @@ Expected results:
 | Suite | Result |
 |---|---|
 | contrast | all themes pass |
-| `smoke.mjs` | **130/130** |
+| `smoke.mjs` | **131/131** |
 | `attack.mjs` | **27/27** |
 | `journey.mjs` | 183 checks |
 | `endpoint.mjs` | **28/28** |
@@ -274,7 +274,7 @@ Theme ids are validated in `store.js` (`THEME_IDS`). If you add a mate, update `
 - The app bundle gets its own CSP in `scripts/build-web.mjs`. It allows `'unsafe-inline'` scripts for Capacitor's bridge and `worker-src 'none'`.
 - Other headers: `X-Frame-Options DENY`, `nosniff`, `Referrer-Policy no-referrer`, a locked-down `Permissions-Policy`, `COOP same-origin`.
 - **Adding a public file:**
-  - add it to `FILES` in `sw.js` and **bump `CACHE`** (currently `puffkin-v12`);
+  - add it to `FILES` in `sw.js` and **bump `CACHE`** (currently `puffkin-v13`);
   - make sure it sits under `/css/`, `/js/` or `/assets/`, otherwise `serve.py` will 404 it.
 - **Android:** `allowBackup=false` plus data-extraction rules, no cleartext traffic, WebView debugging off, FileProvider not exported. Permissions: `INTERNET` (required by WebView) and `VIBRATE`.
 
@@ -285,7 +285,7 @@ Theme ids are validated in `store.js` (`THEME_IDS`). If you add a mate, update `
 | File | What it covers |
 |---|---|
 | `tests/contrast-check.mjs` | WCAG contrast for every theme |
-| `tests/smoke.mjs` | Feature checks on phone + desktop: nav (5 items), Guide → Products tab, hero mood tap/clear, bubble tap, body-part touches + vibration, hover eases back, re-render doesn't replay entrances, refresh has no focus-ring lines, section/tab transitions, … |
+| `tests/smoke.mjs` | Feature checks on phone + desktop: nav (5 items), Guide → Products tab, hero mood tap/clear, bubble tap, body-part touches + vibration, hover eases back, re-render doesn't replay entrances, refresh has no focus-ring lines, section/tab transitions, corner buddy never covers end-of-page text, … |
 | `tests/attack.mjs` | XSS through inputs, tampered/huge backups, crafted URLs, full/blocked storage, two tabs, time zones/DST, 280 px screens, server path traversal/headers |
 | `tests/journey.mjs` | 4 simulated months of daily use with a moving clock |
 | `tests/endpoint.mjs` | Clicks like a user. Checks which sounds played, that Settings → Sounds & vibration works and persists, that nothing contacts another server, offline mode and app-only behaviour. Lines starting `buzz-` don't count as sound |
@@ -327,6 +327,14 @@ Selectors the tests depend on (don't rename without updating the tests): `[data-
 ## 14. Update log
 
 Newest first. Every change adds an entry here.
+
+### 2026-11-13 — v1.2.1: corner buddy no longer covers page text (QA report P2)
+- **Bug (browser QA, live site, 412 × 548):** the fixed corner buddy covered the last line of Guide → Partners (the Partner Academy note). The same happened at the end of Guide, Products, Tracker and About on phones and tablets: the page's bottom padding only allowed for the tab bar, while the buddy floats higher (up to 166 px from the bottom on phones, 180 px on tablets).
+- **Fix (`css/app.css`, appended section "v1.2.1"):** while the buddy is on the page (`body:has(> #buddy)`), `main` gets bottom padding for the buddy's footprint: phones `nav-h + 30 + 60 + 20`, tablets `nav-h + 30 + 74 + 20`, desktop `22 + 74 + 24`. When the buddy is hidden (Simple vibe, turned off, in games), `#buddy` is removed, so no extra space is added. No visual change apart from the extra end-of-page space.
+- **Tests (`tests/smoke.mjs`):**
+  - New check: at 412 × 548, no text under the buddy at the end of Partners, Guide, Products, Tracker or About.
+  - Fixed a date-dependent test bug: after logging a past range, the calendar intentionally shows that range's month, and the test assumed today's cell was still visible (it failed on 13 Nov). The test now steps forward to the current month first.
+- `sw.js` CACHE → `puffkin-v13`. Smoke 131/131, attack 27/27, endpoint 28/28.
 
 ### 2026-11-10 — AGENTS.md added
 - Added this file (full project context for Codex and other agents) and `CLAUDE.md` (a pointer here). `PROJECT_OVERVIEW.md` now points here too.
