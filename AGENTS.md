@@ -26,7 +26,7 @@ All user data stays on the device.
 - **Repo:** https://github.com/srn-n/Puffkin (branch `main`)
 - **Local folder:** `C:\Working Projects\PuffkinWeb`
 - **Release folder (not git):** `C:\Working Projects\PuffkinApp`: upload key (`keys\`), store graphics, signed builds, `PLAY-STORE-UPLOAD.md`, `HANDOVER.md`, `PLAY-CHECKLIST.md`. Upload cert SHA-256 `20:72:FD:61:19:F1:44:8F:9E:E8:50:92:8B:FA:A6:5B:58:27:0E:78:A6:39:EC:BD:6D:0D:76:1E:51:90:42:29`.
-- **Current state:** **1.5.0 (versionCode 2)**, in the working tree, not pushed yet. Signed files `Puffkin-1.5.0.aab/.apk` are in `PuffkinApp`. Nothing uploaded to Play yet (code 1 was built but never uploaded). See [§15 Releasing](#15-releasing-and-release-history) and the [Update log](#14-update-log).
+- **Current state:** **1.5.0 (versionCode 2)**, pushed as `a5dd6f1` (14 Nov 2026). Signed files `Puffkin-1.5.0.aab/.apk` (built from that commit) are in `PuffkinApp`, ready to upload. Nothing uploaded to Play yet (code 1 was built but never uploaded). See [§15 Releasing](#15-releasing-and-release-history) and the [Update log](#14-update-log).
 - **Task source:** Notion → Tasks database (Status: Not started / Up next / In progress / Done). Tasks whose **Project** relation is the "Puffkin" project page are this app's backlog; other tasks there belong to other apps (Islam Everyday, Bouncy Calculator…). When asked to "do the Up next tasks", do those and set them to Done.
 
 ---
