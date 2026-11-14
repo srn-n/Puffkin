@@ -350,7 +350,7 @@ await scenario('Loading screen: reduced motion is calm and short', async (page, 
 }, { splash: true, ctxOpts: { reducedMotion: 'reduce' } });
 
 await scenario('Studio email address is never printed on any page', async (page, ctx, notes) => {
-  for (const r of ['#/today', '#/tracker', '#/tracker/insights', '#/play', '#/play/games', '#/guide', '#/guide/partners', '#/products', '#/settings', '#/feedback', '#/about', '#/terms', '#/privacy']) {
+  for (const r of ['#/today', '#/tracker', '#/tracker/insights', '#/play', '#/play/games', '#/guide', '#/guide/partners', '#/products', '#/more', '#/settings', '#/feedback', '#/about', '#/terms', '#/privacy']) {
     await page.goto(BASE + r); await page.waitForTimeout(250);
     const html = await page.evaluate(() => document.body.innerText + document.body.innerHTML.replace(/mailto:[^"']*/g, ''));
     if (/samiiiur|@yahoo\.com/i.test(html)) notes.push(`address visible on ${r}`);

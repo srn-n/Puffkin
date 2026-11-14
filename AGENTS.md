@@ -26,7 +26,7 @@ All user data stays on the device.
 - **Repo:** https://github.com/srn-n/Puffkin (branch `main`)
 - **Local folder:** `C:\Working Projects\PuffkinWeb`
 - **Release folder (not git):** `C:\Working Projects\PuffkinApp`: upload key (`keys\`), store graphics, signed builds, `PLAY-STORE-UPLOAD.md`, `HANDOVER.md`, `PLAY-CHECKLIST.md`. Upload cert SHA-256 `20:72:FD:61:19:F1:44:8F:9E:E8:50:92:8B:FA:A6:5B:58:27:0E:78:A6:39:EC:BD:6D:0D:76:1E:51:90:42:29`.
-- **Current state:** **1.5.0 (versionCode 2)**, pushed as `a5dd6f1` (14 Nov 2026). Signed files `Puffkin-1.5.0.aab/.apk` (built from that commit) are in `PuffkinApp`, ready to upload. Nothing uploaded to Play yet (code 1 was built but never uploaded). See [§15 Releasing](#15-releasing-and-release-history) and the [Update log](#14-update-log).
+- **Current state:** **1.6.0 (versionCode 3)** in the working tree, waiting for the owner's push; then the GitHub artifact gets signed into `PuffkinApp` (replacing 1.5.0). 1.5.0 (code 2, `a5dd6f1`) was signed but never uploaded. Nothing is on Play yet (codes 1 and 2 were built but never uploaded). See [§15 Releasing](#15-releasing-and-release-history) and the [Update log](#14-update-log).
 - **Task source:** Notion → Tasks database (Status: Not started / Up next / In progress / Done). Tasks whose **Project** relation is the "Puffkin" project page are this app's backlog; other tasks there belong to other apps (Islam Everyday, Bouncy Calculator…). When asked to "do the Up next tasks", do those and set them to Done.
 
 ---
@@ -116,11 +116,11 @@ Expected results:
 | Suite | Result |
 |---|---|
 | contrast | all themes pass |
-| `smoke.mjs` | **139/139** |
+| `smoke.mjs` | **142/142** |
 | `attack.mjs` | **27/27** |
 | `journey.mjs` | 183 checks |
 | `endpoint.mjs` | **28/28** web, **30/30** app |
-| `native.mjs` | **27/27** (app bundle) |
+| `native.mjs` | **31/31** (app bundle) |
 
 - `journey.mjs` currently ends **181/183**: "hearts earned over months (xp=0)" and "days played tracked" fail on unchanged v1.3 code too (checked 14 Nov 2026 against a clean checkout). The Snack Stack play loop under the fake clock no longer earns hearts. Not a v1.4 regression; open item in §12.
 - In some sandboxes, the journey test's headless Chromium crashes partway through (around simulated day 70–100) on unchanged code too. That's environmental, not an app bug; CI runs it properly.
@@ -201,8 +201,10 @@ js/icons.js           icon set, flow glyphs, flowers
 | A tab change inside a section where both pages have `.play-tabs` | `.page.enter-tab` | content slides in; `--dir` is -1/1 from the tab index |
 | The same hash re-rendered (save, setting, storage sync, hourly refresh) | none | no animation, scroll position kept |
 
+- **Navigation (1.6.0):** tabs are Today · Tracker · Play · **More** (`NAV`). Guide (+ Partners/Products tabs), Settings, Feedback, About, Terms and Privacy are reached from the More page (`more()`) and keep More highlighted (`UNDER_MORE`). Android Back from them goes to `#/more` (`backTarget()` in `js/native.js`).
 - `route()` sets `data-section` on `<html>` (today, tracker, play, guide, settings, about…). CSS uses it to treat sections differently; e.g. the app-only compact typography skips Play.
-- **App vs website:** `js/native.js` adds `html.native` in the app bundle. App-only styling goes under `html.native` (safe areas, compact page mates and lighter headings on phones; on Guide/Partners/Products/Settings/About the mate floats top-right so text uses the full width, Today and Tracker keep their layout). The website must look the same as before.
+- **App vs website:** `js/native.js` adds `html.native` in the app bundle. App-only styling goes under `html.native` (safe areas; on phones: lighter headings, Tracker mate 46 px in the header's top-right corner, Insights/Partners/Products/About mates 64 px floated top-right, no mate in the Guide intro or the Settings mate card). Today's hero mate is untouched. The website keeps its layout. The website must look the same as before.
+- **Day bar (Today / Tracker):** period segments get `data-flow` + `.fill` like the calendar (no drop icons since 1.6.0).
 - **Calendar cells:** a logged day has `data-flow` and a `.fill` that rises from the bottom (spotting 14 %, light 34 %, medium 67 %, heavy 100 %), plus `.fill-num`, a white copy of the date clipped to the fill so the number stays readable.
 - `markNav(id)` adds `.just` to the nav link only when the section really changes, which drives the icon hop and pill bounce.
 - `main.focus({ preventScroll: true })` runs on every route (for screen readers). `#main` has `outline: none` on purpose; see §7.
@@ -300,7 +302,7 @@ Theme ids are validated in `store.js` (`THEME_IDS`). If you add a mate, update `
 - The app bundle gets its own CSP in `scripts/build-web.mjs`. It allows `'unsafe-inline'` scripts for Capacitor's bridge and `worker-src 'none'`.
 - Other headers: `X-Frame-Options DENY`, `nosniff`, `Referrer-Policy no-referrer`, a locked-down `Permissions-Policy`, `COOP same-origin`.
 - **Adding a public file:**
-  - add it to `FILES` in `sw.js` and **bump `CACHE`** (currently `puffkin-v16`);
+  - add it to `FILES` in `sw.js` and **bump `CACHE`** (currently `puffkin-v17`);
   - make sure it sits under `/css/`, `/js/` or `/assets/`, otherwise `serve.py` will 404 it.
 - **Android:** `allowBackup=false` plus data-extraction rules, no cleartext traffic, WebView debugging off, FileProvider not exported. Permissions: **`VIBRATE` only**. Capacitor's `INTERNET` is stripped in the manifest; the app loads its files locally and must never need the network. CI fails if INTERNET comes back. External links (guide sources, products) open in the phone's browser.
 - **Signing:** builds are unsigned everywhere (Gradle has no signing config). They are signed only on the owner's PC with `PuffkinApp\keys\puffkin-upload.jks`, read in place (§15). No GitHub secrets. Never commit or upload keys, `.apk` or `.aab` files.
@@ -358,6 +360,14 @@ Selectors the tests depend on (don't rename without updating the tests): `.day[d
 ## 14. Update log
 
 Newest first. Every change adds an entry here.
+
+### 2026-11-15 — 1.6.0 (code 3): six Notion tasks after testing 1.5.0 on a phone
+Record: `docs/releases/1.6.0.md`.
+- **More tab:** Today · Tracker · Play · More; Guide, Products, Settings (and Feedback, About, Terms, Privacy) live on the new More page and keep More highlighted; Back from them → More.
+- **Day bar fills by flow** (Today / Tracker): no more full blocks with drop icons; legend "Period day (fills up with your flow)".
+- **Buddy close smoother:** 560 ms ease-in-out minimise that moves from the first frame (was an accelerating 440 ms curve that looked like a jump).
+- **App layout:** Tracker mate 46 px in the header's top-right corner; Insights mate top-right; no mate in the Guide intro or the Settings mate card; Guide tabs fit the width on phones (the chosen tab no longer presses into the box edge).
+- Version 1.6.0 / code 3. `sw.js` CACHE → `puffkin-v17`. Tests: smoke 142/142, native 31/31, attack 27/27 web + app, endpoint 28/28 + 30/30, contrast pass.
 
 ### 2026-11-14 — 1.5.0 (code 2): Notion "Up next" tasks + Bouncy Calculator build flow
 Record: `docs/releases/1.5.0.md` and `docs/changes/2026-11-14-build-flow.md`.
@@ -460,5 +470,6 @@ Closed testing → Create new release → upload the AAB → paste the notes fro
 | Version | Code | Highlights | Record |
 |---|---|---|---|
 | 1.3.0 | 1 | Play groundwork (app ID, no INTERNET, Back button, safe areas, store kit). Signed, **never uploaded** | §14 (v1.4) |
-| 1.5.0 | 2 | Calendar fills by flow, buddy chat minimises, compact page tops in the app; Bouncy Calculator build flow. **First upload to Play** | `docs/releases/1.5.0.md` |
+| 1.5.0 | 2 | Calendar fills by flow, buddy chat minimises, compact page tops in the app; Bouncy Calculator build flow. Signed, not uploaded | `docs/releases/1.5.0.md` |
+| 1.6.0 | 3 | More tab, Day bar fills by flow, smoother buddy close, roomier app pages. **First upload to Play** | `docs/releases/1.6.0.md` |
 

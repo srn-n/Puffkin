@@ -21,8 +21,7 @@ const natQ = (plugin, method, opts) => { nat(plugin, method, opts).catch(() => {
 export function backTarget(hash) {
   const [v = 'today', sub] = String(hash || '').replace(/^#\/?/, '').split('/');
   if (sub) return `#/${v}`;                                   // #/play/cozy, #/guide/partners, #/tracker/insights
-  if (v === 'products') return '#/guide';                      // Products lives under Guide
-  if (['about', 'terms', 'privacy', 'feedback'].includes(v)) return '#/settings';
+  if (['guide', 'products', 'settings', 'about', 'terms', 'privacy', 'feedback'].includes(v)) return '#/more'; // these live under More
   if (v && v !== 'today') return '#/today';
   return null;
 }

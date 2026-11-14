@@ -8,6 +8,7 @@ export const ICONS = {
   tracker: s('<rect x="5" y="7" width="22" height="20" rx="6"/><path d="M5 13h22M11 4v5M21 4v5"/><path d="M16 17.2c1.7 2 2.6 3.4 2.6 4.5a2.6 2.6 0 0 1-5.2 0c0-1.1.9-2.5 2.6-4.5z" fill="currentColor" stroke="none"/>'),
   play: s('<path d="M16 5.5c1.6 3 3 4.6 6.2 4.9-2.2 2.3-2.8 4.4-2 7.6-3-1.3-5.3-1.3-8.4 0 .8-3.2.2-5.3-2-7.6 3.2-.3 4.6-1.9 6.2-4.9z"/><path d="M8 26c2.5-2 5-3 8-3s5.5 1 8 3"/>'),
   guide: s('<path d="M16 9c-3-2.4-6.6-3-10-2.4v17c3.4-.6 7 0 10 2.4 3-2.4 6.6-3 10-2.4v-17C22.6 6 19 6.6 16 9z"/><path d="M16 9v17"/><path d="M9.5 13.5c1.5-.2 2.8 0 4 .6M18.5 14c1.2-.6 2.5-.8 4-.6"/>'),
+  more: s('<rect x="6" y="6" width="8.5" height="8.5" rx="3"/><rect x="17.5" y="6" width="8.5" height="8.5" rx="3"/><rect x="6" y="17.5" width="8.5" height="8.5" rx="3"/><circle cx="21.75" cy="21.75" r="4.4"/>'),
   settings: s('<path d="M16 5C9.4 5 5 9.8 5 15.6 5 21 9.3 27 14.6 27c2 0 2.4-1.4 1.6-2.8-.9-1.6.2-3.2 2-3.2h3.2C24.6 21 27 18.6 27 15.4 27 9.6 22.2 5 16 5z"/><circle cx="11" cy="13" r="1.8" fill="currentColor"/><circle cx="16.5" cy="10.5" r="1.8" fill="currentColor"/><circle cx="21.5" cy="14" r="1.8" fill="currentColor"/>'),
   bag: s('<path d="M7 11h18l-1.5 14.5a2 2 0 0 1-2 1.5h-11a2 2 0 0 1-2-1.5z"/><path d="M12 11V9a4 4 0 0 1 8 0v2"/><path d="M16 16.5c1.4 1.6 2.1 2.7 2.1 3.6a2.1 2.1 0 0 1-4.2 0c0-.9.7-2 2.1-3.6z" fill="currentColor" stroke="none"/>'),
   left: s('<path d="M19 7l-9 9 9 9"/>'),

@@ -44,8 +44,8 @@ const hash = (page) => page.evaluate(() => location.hash);
 
   const steps = [
     ['#/play/cozy', '#/play'], ['#/play', '#/today'], ['#/guide/partners', '#/guide'],
-    ['#/products', '#/guide'], ['#/privacy', '#/settings'], ['#/about', '#/settings'],
-    ['#/settings', '#/today'], ['#/tracker', '#/today'],
+    ['#/guide', '#/more'], ['#/products', '#/more'], ['#/privacy', '#/more'], ['#/about', '#/more'],
+    ['#/settings', '#/more'], ['#/more', '#/today'], ['#/tracker', '#/today'],
   ];
   for (const [from, to] of steps) {
     await page.evaluate((h) => { location.hash = h; }, from);
@@ -105,23 +105,31 @@ const hash = (page) => page.evaluate(() => location.hash);
   await page.waitForTimeout(800);
   const m = await page.evaluate(() => ({
     mate: document.querySelector('[data-cal-mate]').getBoundingClientRect().width,
-    oneRow: getComputedStyle(document.querySelector('.page-head')).flexWrap === 'nowrap',
+    corner: (() => { const a = document.querySelector('[data-cal-mate]').getBoundingClientRect(), h = document.querySelector('.page-head').getBoundingClientRect(); return Math.abs(a.top - h.top) < 4 && Math.abs(a.right - h.right) < 4; })(),
     h1: getComputedStyle(document.querySelector('main h1')).fontWeight,
   }));
-  check('App: tracker mate is small and sits beside the title', m.mate <= 60 && m.oneRow, `${m.mate}px`);
+  check('App: tracker mate is small, in the top-right corner', m.mate <= 48 && m.corner, JSON.stringify(m));
   check('App: page headings are lighter', Number(m.h1) <= 500, `weight ${m.h1}`);
   await page.goto(BASE + '#/guide');
   await page.waitForTimeout(800);
   const g = await page.evaluate(() => {
-    const m = document.querySelector('.guide-intro .mate').getBoundingClientRect(), c = document.querySelector('.guide-intro').getBoundingClientRect();
+    const m = document.querySelector('.guide-intro .mate'), c = document.querySelector('.guide-intro').getBoundingClientRect();
     const t = document.querySelector('.guide-intro p, .guide-intro strong').getBoundingClientRect();
-    return { w: m.width, right: c.right - m.right, top: m.top - c.top, textLeft: t.left - c.left };
+    return { hidden: !m || getComputedStyle(m).display === 'none', textLeft: t.left - c.left, textWidth: t.width / c.width };
   });
-  check('App: guide intro mate is small, top-right, text uses the full width', g.w <= 66 && g.right < 30 && g.top < 30 && g.textLeft < 30, JSON.stringify(g));
+  check('App: Guide intro has no mate, text uses the full width', g.hidden && g.textLeft < 30 && g.textWidth > 0.8, JSON.stringify(g));
+  await page.goto(BASE + '#/settings');
+  await page.waitForTimeout(800);
+  const st = await page.evaluate(() => getComputedStyle(document.querySelector('.theme-detail > .mate')).display);
+  check('App: Settings mate card has no character', st === 'none', st);
   await page.goto(BASE + '#/tracker/insights');
   await page.waitForTimeout(800);
-  const ins = await page.evaluate(() => { const m = document.querySelector('.ins-mate').getBoundingClientRect(), c = document.querySelector('.ins-hero').getBoundingClientRect(); return m.left - c.left; });
-  check('App: Tracker keeps its mate on the left', ins < 30, `${ins}px`);
+  const ins = await page.evaluate(() => { const m = document.querySelector('.ins-mate').getBoundingClientRect(), c = document.querySelector('.ins-hero').getBoundingClientRect(); return { right: c.right - m.right, w: m.width }; });
+  check('App: Insights mate is small, top-right', ins.right < 30 && ins.w <= 66, JSON.stringify(ins));
+  await page.goto(BASE + '#/guide');
+  await page.waitForTimeout(800);
+  const tabs = await page.evaluate(() => { const t = document.querySelector('.play-tabs'); return { fits: t.scrollWidth <= t.clientWidth + 1, w: t.getBoundingClientRect().width }; });
+  check('App: Guide tabs fit the screen (no edge overlap)', tabs.fits, JSON.stringify(tabs));
   await page.goto(BASE + '#/play');
   await page.waitForTimeout(800);
   const ph = await page.evaluate(() => getComputedStyle(document.querySelector('main h1')).fontWeight);

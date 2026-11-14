@@ -3,7 +3,7 @@ import { THEMES, WEEK, DAY_NAMES, themeById, themeForDate, activeThemeId, applyT
 import {
   store, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS,
 } from './store.js';
-import { ICONS, FLOW_ICON, MINI_DROP, badge } from './icons.js';
+import { ICONS, FLOW_ICON, badge } from './icons.js';
 import { $, $$, esc, mate, expr, cheer, toast, openSheet, confirmDialog, currentTheme, motionOn, announce, moment, vibe, lively, confetti } from './ui.js';
 import { mateSVG, react } from './characters.js';
 import { ACTIVITIES, RUNNERS, BADGE_ICON, MOODS } from './activities.js';
@@ -31,9 +31,10 @@ const NAV = [
   ['today', 'Today', ICONS.today],
   ['tracker', 'Tracker', ICONS.tracker],
   ['play', 'Play', ICONS.play],
-  ['guide', 'Guide', ICONS.guide],
-  ['settings', 'Settings', ICONS.settings],
+  ['more', 'More', ICONS.more], // Guide, Products, Settings, About… live under More (Notion, 15 Nov 2026)
 ];
+// sections and pages shown under the More tab
+const UNDER_MORE = ['guide', 'products', 'settings', 'more', 'feedback', 'about', 'terms', 'privacy'];
 const FLOW_LABEL = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
 const SYMPTOMS = [['cramps', 'Cramps', '😖'], ['backache', 'Back ache', '💢'], ['headache', 'Headache', '🤕'], ['bloating', 'Bloating', '🎈'], ['tender', 'Tender breasts', '💗'], ['tired', 'Tired', '🥱'], ['skin', 'Skin changes', '🫧'], ['nausea', 'Nausea', '🤢'], ['cravings', 'Cravings', '🍫']];
 const SYM_LABEL = Object.fromEntries(SYMPTOMS);
@@ -94,12 +95,13 @@ function demoBanner() {
 }
 
 /* ================= router ================= */
+const TITLES = { today: 'Today', tracker: 'Tracker', play: 'Play', more: 'More', guide: 'Guide', settings: 'Settings' };
 let lastRoute = { hash: null, section: null };
 function route() {
   const [, view = 'today', sub] = (location.hash || '#/today').split('/');
   const EXTRA = { feedback: 'Feedback', about: 'About', terms: 'Terms of Use', privacy: 'Privacy Policy' };
   const UNDER = { products: ['guide', 'Products'] }; // pages that live inside another section's tabs
-  const VIEWS = { today, tracker, play, guide, settings, products: () => productsView(main, guideTabs('products')), feedback: () => feedbackView(main), about: () => aboutView(main), terms: () => termsView(main), privacy: () => privacyView(main) };
+  const VIEWS = { today, tracker, play, more, guide, settings, products: () => productsView(main, guideTabs('products')), feedback: () => feedbackView(main), about: () => aboutView(main), terms: () => termsView(main), privacy: () => privacyView(main) };
   // only our own routes — never inherited object keys like "__proto__" or "constructor"
   const v = Object.prototype.hasOwnProperty.call(VIEWS, view) ? view : 'today';
   const isExtra = Object.prototype.hasOwnProperty.call(EXTRA, v);
@@ -118,7 +120,7 @@ function route() {
   const lastSection = lastRoute.section;
   lastRoute = { hash, section };
   document.documentElement.dataset.section = section; // lets CSS treat sections differently (e.g. the app keeps Play as is)
-  markNav(isExtra ? 'settings' : section);
+  markNav(UNDER_MORE.includes(section) ? 'more' : section);
   main.innerHTML = '';
   try { VIEWS[v](sub); } catch (err) { console.warn('Puffkin view error', err); main.innerHTML = '<section class="page"><h1>Oops — that page tripped over</h1><p>Your entries are safe. <a href="#/today">Back to Today</a></p></section>'; }
   const page = main.querySelector(':scope > .page');
@@ -133,13 +135,12 @@ function route() {
   }
   if (same) window.scrollTo(0, keepY);
   else if (!sub || v !== 'guide') window.scrollTo(0, 0);
-  document.title = `${isExtra ? EXTRA[v] : under ? under[1] : NAV.find(([id]) => id === v)[1]} · Puffkin`;
+  document.title = `${isExtra ? EXTRA[v] : under ? under[1] : TITLES[v] || 'Puffkin'} · Puffkin`;
   renderBuddy();
   main.focus({ preventScroll: true });
 }
 
 /* ================= TODAY ================= */
-const DROPS = { light: 1, medium: 2, heavy: 3 };
 
 /** The journey bar: Day 1, Day 2, Day 3… with the mate hopping along. */
 function journeyBar(st, iso, { compact = false } = {}) {
@@ -163,7 +164,8 @@ function journeyBar(st, iso, { compact = false } = {}) {
     const p = isPeriodDay(e);
     const cls = [p ? 'p' : '', i + 1 === cur ? 't' : '', d > iso ? 'f' : '', !inPeriod && st.est && d >= st.est.from && d <= st.est.to && d > iso ? 'w' : ''].join(' ');
     const label = inPeriod || i === 0 || i + 1 === cur || (i + 1) % 7 === 0 ? `<small>${inPeriod ? `Day ${i + 1}` : i + 1}</small>` : '';
-    return `<li class="j-seg ${cls}" style="--i:${i}">${p && inPeriod ? `<span class="j-drops">${MINI_DROP.repeat(DROPS[e.flow])}</span>` : ''}${label}</li>`;
+    // a period day fills up by its flow (heavy full … light a third), same as the calendar — no drop icons
+    return `<li class="j-seg ${cls}"${p ? ` data-flow="${e.flow}"` : ''} style="--i:${i}">${p ? '<span class="fill" aria-hidden="true"></span>' : ''}${label}</li>`;
   }).join('');
   const pct = ((cur - 0.5) / n) * 100;
   const logged = store.getDay(iso);
@@ -175,7 +177,7 @@ function journeyBar(st, iso, { compact = false } = {}) {
       <div class="j-hopper" style="left:${pct}%;--jt:-${Date.now() % 2600}ms">${mate({ expr: inPeriod && logged && logged.flow === 'heavy' ? 'care' : 'happy', label: '' })}<span class="j-tag">${tag}</span><span class="j-toy" aria-hidden="true">${currentTheme().toy}</span></div>
       <ol class="j-segs" style="--n:${n}">${segs}</ol>
     </div>
-    <ul class="legend"><li><span class="bead p"></span>Period day${inPeriod ? ' (drops = flow)' : ''}</li><li><span class="bead t"></span>Today</li>${!inPeriod && st.est ? '<li><span class="bead w"></span>Possible start</li>' : ''}</ul>
+    <ul class="legend"><li><span class="bead p"></span>Period day${inPeriod ? ' (fills up with your flow)' : ''}</li><li><span class="bead t"></span>Today</li>${!inPeriod && st.est ? '<li><span class="bead w"></span>Possible start</li>' : ''}</ul>
   </div>`;
 }
 
@@ -806,6 +808,28 @@ function soundSettingsHTML() {
   </div>`;
 }
 
+/* ================= more ================= */
+function more() {
+  const t = currentTheme();
+  const row = (href, icon, title, text) => `<li><a class="more-row" href="${href}"><span class="more-ic" aria-hidden="true">${icon}</span><span class="more-tx"><strong>${title}</strong><span>${text}</span></span><span class="more-go" aria-hidden="true">${ICONS.right}</span></a></li>`;
+  main.innerHTML = `
+  <section class="page more-page">
+    <div class="page-head"><div><p class="eyebrow">${ICONS.more.replace('<svg ', '<svg width="18" height="18" ')}More</p><h1>Everything else</h1>
+      <p>The health guide, period products, and your settings.</p></div></div>
+    <ul class="more-list card" style="--i:1">
+      ${row('#/guide', ICONS.guide, 'Health guide', 'Periods, pain, PMS and when to see someone')}
+      ${row('#/guide/partners', '<span class="more-emoji">👋</span>', 'For guys & partners', 'Understand periods and how to help · Partner Academy')}
+      ${row('#/products', ICONS.bag, 'Period products', 'Pads, tampons, cups and period underwear near you')}
+    </ul>
+    <ul class="more-list card" style="--i:2">
+      ${row('#/settings', ICONS.settings, 'Settings', `Mates, vibe, sounds and your data · ${esc(t.mate)} today`)}
+      ${row('#/feedback', '<span class="more-emoji">💌</span>', 'Send feedback', 'Ideas, bugs, kind words')}
+      ${row('#/about', '<span class="more-emoji">🌱</span>', `About ${esc(STUDIO.name)}`, 'Who made Puffkin')}
+    </ul>
+    <p class="small muted more-legal"><a href="#/privacy">Privacy Policy</a> · <a href="#/terms">Terms of Use</a></p>
+  </section>`;
+}
+
 function settings() {
   const s = store.get().settings;
   const t = currentTheme();
@@ -885,7 +909,7 @@ function settings() {
 async function chooseTheme(id, ev) {
   const s = store.get().settings;
   if (s.themeMode === 'pinned' && id === s.theme) return;
-  const apply = () => { store.setSetting('theme', id); store.setSetting('themeMode', 'pinned'); applyTheme(); renderNav(); markNav('settings'); settings(); };
+  const apply = () => { store.setSetting('theme', id); store.setSetting('themeMode', 'pinned'); applyTheme(); renderNav(); markNav('more'); settings(); };
   await withTransition(apply, ev.currentTarget);
   justPicked($('.tcard[aria-pressed="true"]'));
   const t = currentTheme();
@@ -1015,7 +1039,7 @@ document.addEventListener('click', async (ev) => {
     store.setSetting('name', nick);
     if (input) input.value = nick;
     toast(`Hi, ${nick}! 💗`, { e: 'happy' });
-    renderNav(); markNav('settings');
+    renderNav(); markNav('more');
     return;
   }
   if ('soundTest' in d) {
@@ -1050,7 +1074,7 @@ document.addEventListener('change', async (ev) => {
     try {
       if (file.size > 15 * 1024 * 1024) throw new Error('That file is too big to be a Puffkin backup.');
       const r = store.importJSON(await file.text());
-      applyTheme(); renderNav(); markNav('settings'); settings();
+      applyTheme(); renderNav(); markNav('more'); settings();
       toast(r.kept < r.total ? `Backup imported: ${r.kept} of ${r.total} days kept (invalid or very old entries were skipped).` : `Backup imported: ${r.kept} day${r.kept === 1 ? '' : 's'}.`, { e: 'cheer', ms: 5000 });
     } catch (err) { toast(err.message || 'That file couldn’t be read.', { e: 'care', kind: 'nod' }); }
     el.value = '';
@@ -1073,18 +1097,18 @@ document.addEventListener('change', async (ev) => {
   }
   if (el.name === 'buddy') { store.setSetting('buddy', el.checked); renderBuddy(); toast(el.checked ? 'Your corner buddy is back! 👋' : 'Corner buddy hidden.'); }
   if (el.name === 'daily') {
-    await withTransition(() => { store.setSetting('themeMode', el.checked ? 'daily' : 'pinned'); if (!el.checked) store.setSetting('theme', currentTheme().id); applyTheme(); renderNav(); markNav('settings'); settings(); }, el);
+    await withTransition(() => { store.setSetting('themeMode', el.checked ? 'daily' : 'pinned'); if (!el.checked) store.setSetting('theme', currentTheme().id); applyTheme(); renderNav(); markNav('more'); settings(); }, el);
     toast(el.checked ? `Daily mates on! Today it’s ${currentTheme().mate}.` : `${currentTheme().mate} will stay with you every day.`, { e: 'happy' });
   }
   if (el.name === 'vibe') {
-    store.setSetting('vibe', el.value); applyTheme(); renderNav(); markNav('settings'); settings(); renderBuddy();
+    store.setSetting('vibe', el.value); applyTheme(); renderNav(); markNav('more'); settings(); renderBuddy();
     const v = VIBES.find((x) => x.id === el.value);
     toast(`${v.emoji} ${v.label} vibe on.`, { e: el.value === 'funny' ? 'wink' : 'happy' });
   }
   if (el.name === 'name') {
     store.setSetting('name', el.value.trim().slice(0, 30));
     toast(el.value.trim() ? `Nice to meet you, ${el.value.trim().slice(0, 30)}!` : 'Okay — no name. That’s fine too.', { e: 'happy' });
-    renderNav(); markNav('settings');
+    renderNav(); markNav('more');
   }
 });
 

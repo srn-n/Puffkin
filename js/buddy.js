@@ -15,10 +15,11 @@ function genie(node, target) {
   const dx = (target.left + target.width / 2) - (p.left + p.width / 2), dy = (target.top + target.height / 2) - (p.top + p.height / 2);
   return node.animate([
     { transform: 'none', opacity: 1, offset: 0 },
-    { transform: `translate(${dx * 0.12}px, ${dy * 0.2}px) scale(.62, .9)`, opacity: 1, offset: 0.4 },
-    { transform: `translate(${dx * 0.75}px, ${dy * 0.8}px) scale(.16, .32)`, opacity: 0.85, offset: 0.82 },
-    { transform: `translate(${dx}px, ${dy}px) scale(.04, .06)`, opacity: 0, offset: 1 },
-  ], { duration: 440, easing: 'cubic-bezier(.55, 0, .7, .4)' });
+    { transform: `translate(${dx * 0.06}px, ${dy * 0.04}px) scale(1.03, .97)`, opacity: 1, offset: 0.12 },
+    { transform: `translate(${dx * 0.3}px, ${dy * 0.35}px) scale(.66, .78)`, opacity: 1, offset: 0.45 },
+    { transform: `translate(${dx * 0.78}px, ${dy * 0.82}px) scale(.22, .3)`, opacity: 0.8, offset: 0.8 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.06, .08)`, opacity: 0, offset: 1 },
+  ], { duration: 560, easing: 'cubic-bezier(.45, 0, .3, 1)' }); // 1.6.0: moves from the first frame, glides in, settles softly
 }
 const catchIt = (btn) => btn?.isConnected && btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12, .9)' }, { transform: 'scale(.96, 1.05)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' });
 

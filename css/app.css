@@ -1645,19 +1645,69 @@ body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 30px + 60px + 20px
   html.native .page-head { flex-wrap: nowrap; align-items: center; margin-bottom: 12px; }
   html.native .page-head p:not(.eyebrow) { font-size: .95rem; }
   html.native [data-cal-mate] { width: 58px !important; flex: none; }
-  /* Guide, Partners, Products, Settings, About: the mate sits small in the top-right corner and the text flows
-     around it, using the full card width. Tracker (Insights) keeps the small mate on the left; Today is untouched. */
-  html.native :is(.guide-intro, .theme-detail, .about-hero, .partner-hero, .prod-picker) {
+  /* Partners, Products, About, Insights: the mate sits small in the top-right corner and the text flows around it,
+     using the full card width (1.6.0: the Guide intro and Settings mates are hidden further down). Today untouched. */
+  html.native :is(.guide-intro, .theme-detail, .ins-hero, .about-hero, .partner-hero, .prod-picker) {
     display: flow-root; text-align: left;
   }
   html.native :is(.guide-intro, .theme-detail) > .mate,
-  html.native :is(.ab-mate, .ph-mate, .pp-mate) { float: right; width: 64px; margin: 0 0 6px 10px; }
-  html.native :is(.guide-intro, .theme-detail, .about-hero, .partner-hero, .prod-picker) .eyebrow { display: block; }
-  html.native .ins-hero { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: start; text-align: left; }
-  html.native .ins-mate { width: 64px; margin: 0; }
+  html.native :is(.ins-mate, .ab-mate, .ph-mate, .pp-mate) { float: right; width: 64px; margin: 0 0 6px 10px; }
+  html.native :is(.guide-intro, .theme-detail, .ins-hero, .about-hero, .partner-hero, .prod-picker) .eyebrow { display: block; }
   html.native :is(.ins-mate, .ab-mate, .ph-mate, .pp-mate) .mate { width: 64px; }
   html.native .about-hero .btn-row { justify-content: flex-start; }
   html.native .guide-intro strong { font-weight: 600; }
   html.native .theme-detail dl { grid-template-columns: minmax(0, 1fr); gap: 0 12px; }
   html.native .theme-detail dd { margin-bottom: 6px; }
+}
+
+/* =====================================================================
+   v1.6 — Notion tasks (15 Nov 2026)
+   ===================================================================== */
+
+/* ---------- Today's Day 1 / Day 2… bar: period days fill by flow like the calendar (no drop icons) ---------- */
+.j-seg.p[data-flow] { background-color: var(--surface2); border-color: var(--period); overflow: hidden; color: var(--ink); }
+.j-seg[data-flow] > .fill {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill, 100%);
+  background: var(--period); transform-origin: 50% 100%; pointer-events: none;
+}
+.j-seg[data-flow="light"] { --fill: 34%; }
+.j-seg[data-flow="medium"] { --fill: 67%; }
+.j-seg[data-flow="heavy"] { --fill: 100%; }
+html:not([data-motion-resolved="minimal"]) .page.enter .j-seg > .fill { animation: fill-rise .6s var(--ease-soft) backwards; animation-delay: calc(var(--i, 0) * 16ms + .35s); }
+
+/* ---------- More tab (Guide, Products, Settings, About… live here) ---------- */
+.more-list { list-style: none; margin: 0 0 14px; padding: 6px; }
+.more-list li + li { border-top: 1.5px solid var(--line); }
+.more-row {
+  display: flex; align-items: center; gap: 14px; padding: 12px 10px; border-radius: 16px;
+  text-decoration: none; color: var(--ink); min-height: 64px; transition: background-color .2s ease, transform .2s var(--ease-bounce);
+}
+.more-row:hover { background: var(--surface2); }
+.more-row:active { transform: scale(.98); }
+.more-ic {
+  flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary);
+}
+.more-ic svg { width: 24px; height: 24px; }
+.more-emoji { font-size: 1.35rem; line-height: 1; }
+.more-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.more-tx strong { font-family: var(--display); font-weight: 600; font-size: 1.05rem; }
+.more-tx span { color: var(--ink-soft); font-size: .92rem; line-height: 1.35; }
+.more-go { flex: none; color: var(--ink-soft); } .more-go svg { width: 18px; height: 18px; }
+.more-legal { text-align: center; margin-top: 4px; }
+html.native .more-tx strong { font-weight: 500; }
+
+/* ---------- Guide tabs: fit the width on phones, so the chosen tab never presses into the edge ---------- */
+@media (max-width: 520px) {
+  html[data-section="guide"] .play-tabs { display: flex; width: 100%; gap: 4px; overflow: visible; }
+  html[data-section="guide"] .play-tabs .ptab { flex: 1 1 auto; justify-content: center; padding: 8px 10px; min-width: 0; }
+}
+@media (max-width: 380px) { html[data-section="guide"] .play-tabs .ptab { padding: 8px 6px; font-size: .88rem; } }
+
+/* ---------- Android app: Tracker mate small in the top-right corner; no mates squeezing the Guide intro or Settings ---------- */
+@media (max-width: 640px) {
+  html.native .page-head:has([data-cal-mate]) { position: relative; padding-right: 52px; }
+  html.native [data-cal-mate] { position: absolute; top: 0; right: 0; width: 46px !important; }
+  html.native .guide-intro > .mate,
+  html.native .theme-detail > .mate { display: none; }
 }

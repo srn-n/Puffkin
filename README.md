@@ -198,6 +198,13 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.6.0 — More tab, fuller period bar, roomier app
+
+- **New More tab.** The bottom bar is now Today · Tracker · Play · More. The health guide, period products, settings, feedback and About live under More.
+- **The Day 1, Day 2… bar fills up with your flow**, just like the calendar: heavy is full, light about a third. No more drop icons.
+- **Smoother corner buddy.** Its chat now glides down into it when it closes.
+- **Roomier pages in the app.** The Tracker character sits small in the top-right corner, and the Guide intro and the Settings mate card no longer have a character squeezing the text. The Guide tabs fit the screen on small phones.
+
 ## 1.5.0 — fuller calendar, smoother buddy, roomier app
 
 - **The calendar fills up with your flow.** A heavy day is a full cell, medium about two thirds, light a third and spotting a thin line, so a month reads at a glance. The date stays readable on top, and the fill rises when you save.

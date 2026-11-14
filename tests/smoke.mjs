@@ -108,7 +108,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     // Notion 14 Nov: closing minimises the chat into the buddy (macOS-style), not an instant hide or a fade
     await page.waitForTimeout(150);
     const mid = await page.evaluate(() => { const p = document.querySelector('.buddy-panel'); return { shown: !p.hidden, closing: p.classList.contains('closing'), scaled: getComputedStyle(p).transform !== 'none' }; });
-    await page.waitForTimeout(550);
+    await page.waitForTimeout(650);
     const end = await page.evaluate(() => document.querySelector('.buddy-panel').hidden);
     check('Buddy chat minimises into the buddy, then hides', mid.shown && mid.closing && mid.scaled && end);
   }
@@ -131,16 +131,25 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   check('Expected date saved', !!(await data(page)).expected);
   check('Today shows expected date', await page.isVisible('text=Expected around'));
 
-  for (const [id, text] of [['tracker', 'Your calendar'], ['play', 'Calm corner'], ['guide', 'Gentle, honest info'], ['settings', 'Make it yours'], ['today', 'Today with']]) {
+  for (const [id, text] of [['tracker', 'Your calendar'], ['play', 'Calm corner'], ['more', 'Everything else'], ['today', 'Today with']]) {
     await page.click(`.tabbar [data-nav="${id}"]`);
     await page.waitForTimeout(250);
     check(`Bottom nav → ${id}`, await page.isVisible(`h1:has-text("${text}")`));
   }
-  check('Bottom nav has 5 items', (await page.locator('.tabbar .navlink').count()) === 5);
-  await page.click('.tabbar [data-nav="guide"]');
+  check('Bottom nav has 4 items (Today, Tracker, Play, More)', (await page.locator('.tabbar .navlink').count()) === 4);
+  // Notion 15 Nov: Guide, Products and Settings live under More
+  for (const [href, text] of [['#/guide', 'Gentle, honest info'], ['#/products', 'Period products near you'], ['#/settings', 'Make it yours']]) {
+    await page.click('.tabbar [data-nav="more"]');
+    await page.waitForTimeout(250);
+    await page.click(`.more-row[href="${href}"]`);
+    await page.waitForTimeout(250);
+    check(`More → ${href} (More stays highlighted)`, await page.isVisible(`h1:has-text("${text}")`) && (await page.getAttribute('.tabbar [data-nav="more"]', 'aria-current')) === 'page');
+  }
+  await page.click('.tabbar [data-nav="more"]');
+  await page.click('.more-row[href="#/guide"]');
   await page.click('.ptab:has-text("Products")');
   await page.waitForTimeout(250);
-  check('Guide → Products tab', await page.isVisible('h1:has-text("Period products near you")') && (await page.getAttribute('.tabbar [data-nav="guide"]', 'aria-current')) === 'page');
+  check('Guide → Products tab', await page.isVisible('h1:has-text("Period products near you")') && (await page.getAttribute('.tabbar [data-nav="more"]', 'aria-current')) === 'page');
   await page.click('.tabbar [data-nav="today"]');
   await page.waitForTimeout(250);
 
@@ -500,10 +509,16 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
       return [fl, Math.round(c.querySelector('.fill').getBoundingClientRect().height / c.getBoundingClientRect().height * 100)];
     })));
     check(`Calendar fills by flow (${JSON.stringify(ratios)})`, ratios.heavy >= 88 && ratios.medium > 55 && ratios.medium < 75 && ratios.light > 25 && ratios.light < 42 && ratios.spotting > 5 && ratios.spotting < 22 && !(await p3.$('.day .marks svg')));
+    // Notion 15 Nov: Today's Day 1 / Day 2 bar fills period days by flow too (no drop icons)
+    await p3.goto(BASE + '#/today'); await p3.waitForTimeout(700);
+    const jb = await p3.evaluate(() => { const seg = document.querySelector('.j-seg[data-flow]'); return { fill: !!seg?.querySelector('.fill'), drops: document.querySelectorAll('.j-drops, .j-seg svg').length }; });
+    check('Today bar fills period days by flow (no drops)', jb.fill && jb.drops === 0, JSON.stringify(jb));
     await ctx3.close();
   }
   // real navigation does animate: a new section springs in, a tab switch slides in
-  await page.click('.rail [data-nav="guide"]');
+  await page.click('.rail [data-nav="more"]');
+  await page.waitForTimeout(900);
+  await page.click('.more-row[href="#/guide"]');
   await page.waitForTimeout(60);
   check('Section change plays the springy entrance', (await page.$('main > .page.enter')) && (await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'pk-rise'))));
   await page.waitForTimeout(900);
