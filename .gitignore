@@ -15,3 +15,9 @@ android/local.properties
 # Built app packages (never commit or deploy)
 *.apk
 *.aab
+
+# Upload key for Google Play (never commit; see release/PLAY-RELEASE.md)
+keys/
+
+# Local release builds (build-release.cmd)
+release/out/

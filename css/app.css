@@ -1558,3 +1558,106 @@ body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 30px + 60px + 20px
 .ob-name-row input { flex: 1; min-width: 0; }
 .ob-name-row .btn { flex: none; font-size: 1.25rem; padding-inline: 14px; }
 .ob-suggest { font-weight: 800; }
+
+/* =====================================================================
+   v1.4 — safe areas (Android app edge-to-edge, iPhone notch)
+   On Android 15+ the app draws under the status bar and the navigation bar.
+   Capacitor's SystemBars injects --safe-area-inset-* (correct on every WebView);
+   env() is the fallback for browsers. On a desktop browser all of these are 0.
+   --nav-h grows with the navigation bar, so everything placed above the tab bar
+   (buddy, toasts, mate moments, page bottom space) moves up with it.
+   ===================================================================== */
+:root {
+  --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --nav-h: calc(76px + max(0px, var(--sab) - 10px));
+}
+.topbar { padding-top: calc(10px + var(--sat)); padding-left: max(18px, calc(10px + var(--sal))); padding-right: max(18px, calc(10px + var(--sar))); }
+.tabbar { bottom: max(10px, var(--sab)); left: max(8px, var(--sal)); right: max(8px, var(--sar)); }
+@media (max-width: 899px) {
+  main { padding-left: max(16px, var(--sal)); padding-right: max(16px, var(--sar)); }
+  .buddy { right: max(14px, var(--sar)); }
+}
+@media (max-width: 340px) { main { padding-left: max(10px, var(--sal)); padding-right: max(10px, var(--sar)); } }
+@media (max-width: 640px) {
+  dialog.sheet .sheet-body { padding-bottom: calc(24px + var(--sab)); max-height: calc(92dvh - var(--sat)); }
+  dialog.sheet { max-height: calc(92dvh - var(--sat)); }
+}
+@media (min-width: 900px) {
+  .rail { padding-top: calc(22px + var(--sat)); padding-bottom: calc(22px + var(--sab)); padding-left: max(16px, var(--sal)); }
+  .buddy { bottom: calc(22px + var(--sab)); right: max(22px, var(--sar)); }
+  .toasts { bottom: calc(28px + var(--sab)); }
+  body:has(> #buddy) main { padding-bottom: calc(22px + 74px + 24px + var(--sab)); }
+}
+
+/* =====================================================================
+   v1.5 — Notion tasks (14 Nov 2026)
+   ===================================================================== */
+
+/* ---------- calendar: each logged day fills up with its flow (heavy = full, light = a third) ---------- */
+.day[data-flow] { overflow: hidden; }
+.day.period, .day.spot { background: var(--surface2); color: var(--ink); border-radius: 16px; box-shadow: none; }
+.day.today.spot { box-shadow: none; }
+.day > .num, .day > .marks { position: relative; z-index: 1; }
+.day .note-dot { z-index: 3; }
+.day > .fill {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill, 0%); z-index: 0;
+  background: var(--period); border-radius: 40% 40% 0 0 / 7px 7px 0 0; transform-origin: 50% 100%;
+}
+.day[data-flow="spotting"] { --fill: 14%; }
+.day[data-flow="light"] { --fill: 34%; }
+.day[data-flow="medium"] { --fill: 67%; }
+.day[data-flow="heavy"] { --fill: 100%; }
+.day[data-flow="heavy"] > .fill { border-radius: 0; }
+/* the date number turns white exactly where the fill covers it (a white copy clipped to the fill) */
+.day > .fill-num {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; color: var(--on-period);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  clip-path: inset(calc(100% - var(--fill)) 0 0 0 round 40% 40% 0 0 / 7px 7px 0 0);
+}
+.day[data-flow="heavy"] > .fill-num { clip-path: none; }
+.day.period .note-dot { background: var(--accent); border-color: var(--surface); }
+.day[data-flow="heavy"] .note-dot { background: var(--on-period); border-color: var(--period); }
+.day.just-saved > .fill { animation: fill-rise .7s var(--ease-soft) backwards; }
+.day.just-saved > .fill-num { animation: fill-num-in .7s linear backwards; }
+@keyframes fill-rise { from { transform: scaleY(0); } }
+@keyframes fill-num-in { 0%, 60% { opacity: 0; } }
+.legend .fill-key { display: inline-flex; align-items: center; gap: 3px; }
+.legend .fk { position: relative; width: 14px; height: 15px; border-radius: 5px; background: var(--surface2); border: 1.5px solid var(--line); overflow: hidden; }
+.legend .fk::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill); background: var(--period); }
+.legend .fk[data-flow="spotting"] { --fill: 14%; } .legend .fk[data-flow="light"] { --fill: 34%; }
+.legend .fk[data-flow="medium"] { --fill: 67%; } .legend .fk[data-flow="heavy"] { --fill: 100%; margin-right: 4px; }
+
+/* ---------- corner buddy: chat minimises into the buddy (js/buddy.js genie()) ---------- */
+.buddy-panel.closing, .buddy-ghost { pointer-events: none; animation: none; transform-origin: 50% 100%; will-change: transform, opacity; }
+
+/* ---------- Android app only: smaller characters at the top of pages, lighter type ----------
+   html.native is set by js/native.js. The website is unchanged. Play keeps its look (no page mate there),
+   and the Today hero keeps its full-size touchable mate. */
+@media (max-width: 640px) {
+  html.native:not([data-section="play"]) main h1 { font-size: 1.62rem; font-weight: 500; }
+  html.native:not([data-section="play"]) main h2 { font-size: 1.24rem; font-weight: 500; }
+  html.native:not([data-section="play"]) main h3 { font-weight: 500; }
+  html.native:not([data-section="play"]) main :is(strong, b) { font-weight: 650; }
+  html.native:not([data-section="play"]) main .eyebrow { font-weight: 650; }
+  html.native .page-head { flex-wrap: nowrap; align-items: center; margin-bottom: 12px; }
+  html.native .page-head p:not(.eyebrow) { font-size: .95rem; }
+  html.native [data-cal-mate] { width: 58px !important; flex: none; }
+  /* Guide, Partners, Products, Settings, About: the mate sits small in the top-right corner and the text flows
+     around it, using the full card width. Tracker (Insights) keeps the small mate on the left; Today is untouched. */
+  html.native :is(.guide-intro, .theme-detail, .about-hero, .partner-hero, .prod-picker) {
+    display: flow-root; text-align: left;
+  }
+  html.native :is(.guide-intro, .theme-detail) > .mate,
+  html.native :is(.ab-mate, .ph-mate, .pp-mate) { float: right; width: 64px; margin: 0 0 6px 10px; }
+  html.native :is(.guide-intro, .theme-detail, .about-hero, .partner-hero, .prod-picker) .eyebrow { display: block; }
+  html.native .ins-hero { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: start; text-align: left; }
+  html.native .ins-mate { width: 64px; margin: 0; }
+  html.native :is(.ins-mate, .ab-mate, .ph-mate, .pp-mate) .mate { width: 64px; }
+  html.native .about-hero .btn-row { justify-content: flex-start; }
+  html.native .guide-intro strong { font-weight: 600; }
+  html.native .theme-detail dl { grid-template-columns: minmax(0, 1fr); gap: 0 12px; }
+  html.native .theme-detail dd { margin-bottom: 6px; }
+}

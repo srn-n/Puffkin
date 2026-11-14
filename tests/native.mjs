@@ -1,0 +1,157 @@
+// Android-app behaviour that a browser can check, with a stand-in for Capacitor's bridge:
+// the Back button (js/native.js) and the safe-area insets (css "v1.4 — safe areas").
+// Usage: npm run start:app   (serves dist/ on :8766, in another terminal)
+//        node tests/native.mjs [baseUrl]
+import { createRequire } from 'module';
+const pw = createRequire(import.meta.url)('playwright');
+const BASE = process.argv[2] || 'http://127.0.0.1:8766/';
+
+const results = [];
+const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? ' — ' + extra : ''}`); };
+
+const browser = await pw.chromium.launch();
+async function open({ onboarded = true, insets = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(([onb, ins]) => {
+    try { sessionStorage.setItem('puffkin.splash', '1'); } catch (e) {}
+    if (onb && !localStorage.getItem('puffkin.v1')) localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, vibe: 'engaging', sound: { on: false } } }));
+    // stand-in for the Capacitor bridge
+    window.__calls = []; window.__back = null;
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      nativePromise: (p, m, o) => { window.__calls.push(`${p}.${m}`); return Promise.resolve({}); },
+      addListener: (p, ev, fn) => { if (p === 'App' && ev === 'backButton') window.__back = fn; return { remove() {} }; },
+    };
+    if (ins) document.addEventListener('DOMContentLoaded', () => {
+      for (const [k, v] of Object.entries(ins)) document.documentElement.style.setProperty(`--safe-area-inset-${k}`, v);
+    });
+  }, [onboarded, insets]);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  return { ctx, page, errors };
+}
+const back = async (page) => { await page.evaluate(() => window.__back && window.__back({ canGoBack: true })); await page.waitForTimeout(350); };
+const hash = (page) => page.evaluate(() => location.hash);
+
+/* ---------- Back button ---------- */
+{
+  const { ctx, page, errors } = await open();
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(600);
+  check('App mode: html.native set', await page.evaluate(() => document.documentElement.classList.contains('native')));
+  check('Back listener registered', await page.evaluate(() => typeof window.__back === 'function'));
+
+  const steps = [
+    ['#/play/cozy', '#/play'], ['#/play', '#/today'], ['#/guide/partners', '#/guide'],
+    ['#/products', '#/guide'], ['#/privacy', '#/settings'], ['#/about', '#/settings'],
+    ['#/settings', '#/today'], ['#/tracker', '#/today'],
+  ];
+  for (const [from, to] of steps) {
+    await page.evaluate((h) => { location.hash = h; }, from);
+    await page.waitForTimeout(350);
+    await back(page);
+    check(`Back from ${from} goes to ${to}`, (await hash(page)) === to, await hash(page));
+  }
+  const len = await page.evaluate(() => history.length);
+  await page.evaluate((h) => { location.hash = h; }, '#/play/cozy');
+  await page.waitForTimeout(300);
+  await back(page);
+  check('Back replaces history (no growing back-stack)', (await page.evaluate(() => history.length)) === len + 1);
+
+  await page.evaluate(() => { location.hash = '#/today'; });
+  await page.waitForTimeout(350);
+  await page.evaluate(() => { window.__calls.length = 0; });
+  await back(page);
+  check('Back on Today minimizes the app', (await page.evaluate(() => window.__calls)).includes('App.minimizeApp'));
+  check('…and stays on Today', (await hash(page)) === '#/today');
+
+  // an open sheet closes first
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.waitForTimeout(500);
+  const opened = await page.evaluate(() => {
+    const d = document.createElement('dialog'); d.id = 'probe'; document.body.append(d); d.showModal(); return d.open;
+  });
+  await back(page);
+  check('Back closes an open dialog first', opened && !(await page.evaluate(() => document.getElementById('probe').open)));
+  check('…without leaving the page', (await hash(page)) === '#/settings');
+  check('No page errors (Back)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- onboarding: Back steps back, never dismisses ---------- */
+{
+  const { ctx, page } = await open({ onboarded: false });
+  await page.goto(BASE);
+  await page.waitForSelector('dialog.onboard[open]');
+  await page.waitForTimeout(500);
+  const title1 = await page.textContent('#ob-title');
+  await page.click('[data-next]');
+  await page.waitForTimeout(400);
+  await back(page);
+  check('Onboarding: Back steps back', (await page.textContent('#ob-title')) === title1);
+  check('Onboarding: still open', await page.evaluate(() => !!document.querySelector('dialog.onboard[open]')));
+  await page.evaluate(() => { window.__calls.length = 0; });
+  await back(page);
+  check('Onboarding first step: Back minimizes, dialog stays', (await page.evaluate(() => window.__calls)).includes('App.minimizeApp') && await page.evaluate(() => !!document.querySelector('dialog.onboard[open]')));
+  await ctx.close();
+}
+
+/* ---------- app only: smaller page characters and lighter headings (Notion 14 Nov) ---------- */
+{
+  const { ctx, page } = await open();
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto(BASE + '#/tracker');
+  await page.waitForTimeout(800);
+  const m = await page.evaluate(() => ({
+    mate: document.querySelector('[data-cal-mate]').getBoundingClientRect().width,
+    oneRow: getComputedStyle(document.querySelector('.page-head')).flexWrap === 'nowrap',
+    h1: getComputedStyle(document.querySelector('main h1')).fontWeight,
+  }));
+  check('App: tracker mate is small and sits beside the title', m.mate <= 60 && m.oneRow, `${m.mate}px`);
+  check('App: page headings are lighter', Number(m.h1) <= 500, `weight ${m.h1}`);
+  await page.goto(BASE + '#/guide');
+  await page.waitForTimeout(800);
+  const g = await page.evaluate(() => {
+    const m = document.querySelector('.guide-intro .mate').getBoundingClientRect(), c = document.querySelector('.guide-intro').getBoundingClientRect();
+    const t = document.querySelector('.guide-intro p, .guide-intro strong').getBoundingClientRect();
+    return { w: m.width, right: c.right - m.right, top: m.top - c.top, textLeft: t.left - c.left };
+  });
+  check('App: guide intro mate is small, top-right, text uses the full width', g.w <= 66 && g.right < 30 && g.top < 30 && g.textLeft < 30, JSON.stringify(g));
+  await page.goto(BASE + '#/tracker/insights');
+  await page.waitForTimeout(800);
+  const ins = await page.evaluate(() => { const m = document.querySelector('.ins-mate').getBoundingClientRect(), c = document.querySelector('.ins-hero').getBoundingClientRect(); return m.left - c.left; });
+  check('App: Tracker keeps its mate on the left', ins < 30, `${ins}px`);
+  await page.goto(BASE + '#/play');
+  await page.waitForTimeout(800);
+  const ph = await page.evaluate(() => getComputedStyle(document.querySelector('main h1')).fontWeight);
+  check('App: Play keeps its look', Number(ph) === 600, `weight ${ph}`);
+  await ctx.close();
+}
+
+/* ---------- safe areas (status bar + gesture bar) ---------- */
+{
+  const { ctx, page } = await open({ insets: { top: '32px', bottom: '24px', left: '0px', right: '0px' } });
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(800);
+  const m = await page.evaluate(() => {
+    const top = document.getElementById('topbar'), tab = document.getElementById('tabbar');
+    const tr = tab.getBoundingClientRect();
+    return { padTop: parseFloat(getComputedStyle(top).paddingTop), tabGap: innerHeight - tr.bottom };
+  });
+  check('Top bar clears the status bar', m.padTop >= 32, `padding-top ${m.padTop}px`);
+  check('Tab bar clears the gesture bar', m.tabGap >= 24, `gap ${m.tabGap}px`);
+  await ctx.close();
+
+  const plain = await open();
+  await plain.page.goto(BASE + '#/today');
+  await plain.page.waitForTimeout(800);
+  const gap = await plain.page.evaluate(() => innerHeight - document.getElementById('tabbar').getBoundingClientRect().bottom);
+  check('No insets: tab bar keeps its usual 10px gap', Math.abs(gap - 10) < 1.5, `gap ${gap}px`);
+  await plain.ctx.close();
+}
+
+await browser.close();
+const failed = results.filter((r) => !r).length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

@@ -1,14 +1,19 @@
 apply plugin: 'com.android.application'
 
+// Release builds come out UNSIGNED, like Bouncy Calculator. They are signed afterwards on the owner's PC with the
+// upload key in C:\Working Projects\PuffkinApp\keys (the key never enters this repo or GitHub). See AGENTS.md §15.
+
 android {
-    namespace = "net.simplymadestudio.puffkin"
+    namespace = "com.simplymadestudio.puffkin"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "net.simplymadestudio.puffkin"
+        // Permanent once uploaded to Google Play.
+        applicationId "com.simplymadestudio.puffkin"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0.0"
+        // Raise versionCode by 1 for every upload to Play; versionName is what people see (keep it equal to js/config.js).
+        versionCode 2
+        versionName "1.5.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,22 +21,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Release signing comes from environment variables (set as GitHub Actions
-    // secrets) so no key or password ever lives in the repository.
-    signingConfigs {
-        release {
-            def ks = System.getenv("PUFFKIN_KEYSTORE_PATH")
-            if (ks) {
-                storeFile file(ks)
-                storePassword System.getenv("PUFFKIN_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("PUFFKIN_KEY_ALIAS")
-                keyPassword System.getenv("PUFFKIN_KEY_PASSWORD")
-            }
-        }
-    }
     buildTypes {
         release {
-            if (System.getenv("PUFFKIN_KEYSTORE_PATH")) signingConfig signingConfigs.release
             debuggable false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

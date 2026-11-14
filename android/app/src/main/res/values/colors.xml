@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Puffkin's soft background (same as the launcher icon, Capacitor and the web manifest). The launch screen, the window and the web view behind the page all use it,
+         so opening the app never flashes white or black, whatever the phone's dark-mode setting is. -->
+    <color name="ground">#EEF6EC</color>
+    <color name="colorPrimary">#B5530F</color>
+    <color name="colorPrimaryDark">#8C3F0B</color>
+    <color name="colorAccent">#E07A5F</color>
+</resources>

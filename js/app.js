@@ -24,6 +24,7 @@ import { IS_APP } from './platform.js';
 import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
 import { bindHero } from './hero.js';
 import { randomNickname } from './nicknames.js';
+import { initNative } from './native.js';
 
 const main = $('#main');
 const NAV = [
@@ -116,6 +117,7 @@ function route() {
   const keepY = window.scrollY;
   const lastSection = lastRoute.section;
   lastRoute = { hash, section };
+  document.documentElement.dataset.section = section; // lets CSS treat sections differently (e.g. the app keeps Play as is)
   markNav(isExtra ? 'settings' : section);
   main.innerHTML = '';
   try { VIEWS[v](sub); } catch (err) { console.warn('Puffkin view error', err); main.innerHTML = '<section class="page"><h1>Oops — that page tripped over</h1><p>Your entries are safe. <a href="#/today">Back to Today</a></p></section>'; }
@@ -481,7 +483,7 @@ function calendarHTML() {
     const period = isPeriodDay(e);
     const maybe = !period && est && di >= est.from && di <= est.to && di >= iso;
     const cls = ['day', d.getMonth() !== m ? 'out' : '', period ? 'period' : '', e && e.flow === 'spotting' ? 'spot' : '', maybe ? 'maybe' : '', di === exp ? 'expected' : '', di === iso ? 'today' : '', di === selected ? 'selected' : ''].join(' ');
-    const drops = period ? { light: 1, medium: 2, heavy: 3 }[e.flow] : 0;
+    const flow = e && (period || e.flow === 'spotting') ? e.flow : ''; // the cell fills up to match the flow
     const extra = e && (e.symptoms.length || e.mood || e.note);
     const label = [
       d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
@@ -491,9 +493,9 @@ function calendarHTML() {
       di === exp ? 'your expected start date' : '',
       extra ? 'has notes or symptoms' : '',
     ].filter(Boolean).join(', ');
-    cells += `<button class="${cls}" data-day="${di}" aria-label="${label}">
-      <span aria-hidden="true">${d.getDate()}</span>
-      <span class="marks" aria-hidden="true">${MINI_DROP.repeat(drops)}${maybe ? '<span class="tilde">~</span>' : ''}${e && e.flow === 'spotting' ? '<span class="tilde" style="color:var(--period)">•</span>' : ''}${di === exp && !period ? '<span class="tilde">★</span>' : ''}</span>
+    cells += `<button class="${cls}" data-day="${di}"${flow ? ` data-flow="${flow}"` : ''} aria-label="${label}">
+      ${flow ? `<span class="fill" aria-hidden="true"></span><span class="fill-num" aria-hidden="true"><span>${d.getDate()}</span><span class="marks"></span></span>` : ''}<span class="num" aria-hidden="true">${d.getDate()}</span>
+      <span class="marks" aria-hidden="true">${maybe ? '<span class="tilde">~</span>' : ''}${di === exp && !period ? '<span class="tilde">★</span>' : ''}</span>
       ${extra ? '<span class="note-dot" aria-hidden="true"></span>' : ''}
     </button>`;
   }
@@ -508,8 +510,7 @@ function calendarHTML() {
       ${cells}
     </div>
     <ul class="legend" style="margin-top:12px">
-      <li><span class="bead p"></span>Period day (drops = flow)</li>
-      <li><span class="bead" style="box-shadow:inset 0 0 0 2px var(--period)"></span>Spotting</li>
+      <li class="fill-key"><span class="fk" data-flow="spotting"></span><span class="fk" data-flow="light"></span><span class="fk" data-flow="medium"></span><span class="fk" data-flow="heavy"></span>Filled by flow: spotting → heavy</li>
       <li><span class="bead w"></span>Possible start ~</li>
       <li><span class="star-key" aria-hidden="true">★</span>Your expected date</li>
       <li><span class="bead t"></span>Today</li>
@@ -1130,6 +1131,7 @@ store.onExternalChange(() => {
 });
 
 /* ================= boot ================= */
+initNative(); // Android app: Back button order, html.native (does nothing on the website)
 applyTheme();
 renderNav();
 window.addEventListener('hashchange', route);

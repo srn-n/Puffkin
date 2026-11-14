@@ -2,15 +2,62 @@
 // little time-of-day activities (sipping tea, watering, reading, snoozing).
 // Tap it for a chat and quick actions. Hidden in the "Simple" vibe.
 import { store } from './store.js';
-import { $, esc, mate, expr, currentTheme, vibe, lively } from './ui.js';
+import { $, esc, mate, expr, currentTheme, vibe, lively, motionOn } from './ui.js';
 import { react, burst, setProp } from './characters.js';
 import { timeOfDay, BUDDY, buddyLine } from './lines.js';
 
 let loop = null;
 
+// Closing the chat: the panel is sucked down into the buddy like a macOS window minimising into the
+// Dock (narrows first, then slides in), instead of just disappearing. Reduced motion: instant.
+function genie(node, target) {
+  const p = node.getBoundingClientRect();
+  const dx = (target.left + target.width / 2) - (p.left + p.width / 2), dy = (target.top + target.height / 2) - (p.top + p.height / 2);
+  return node.animate([
+    { transform: 'none', opacity: 1, offset: 0 },
+    { transform: `translate(${dx * 0.12}px, ${dy * 0.2}px) scale(.62, .9)`, opacity: 1, offset: 0.4 },
+    { transform: `translate(${dx * 0.75}px, ${dy * 0.8}px) scale(.16, .32)`, opacity: 0.85, offset: 0.82 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.04, .06)`, opacity: 0, offset: 1 },
+  ], { duration: 440, easing: 'cubic-bezier(.55, 0, .7, .4)' });
+}
+const catchIt = (btn) => btn?.isConnected && btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12, .9)' }, { transform: 'scale(.96, 1.05)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' });
+
+function closePanel(el, after) {
+  const panel = el.querySelector('.buddy-panel');
+  const btn = el.querySelector('.buddy-btn');
+  const done = () => { panel.hidden = true; panel.classList.remove('closing'); el._closing = null; btn.setAttribute('aria-expanded', 'false'); after?.(); };
+  if (panel.hidden) { after?.(); return; }
+  if (el._closing) return;
+  if (!motionOn() || !panel.animate) { done(); return; }
+  panel.classList.add('closing');
+  btn.setAttribute('aria-expanded', 'false');
+  el._closing = genie(panel, btn.getBoundingClientRect());
+  el._closing.onfinish = () => { done(); catchIt(btn); };
+  el._closing.oncancel = done;
+}
+
+// When the buddy is re-drawn (after Log / Play / Feedback / Hide) while its chat is open, a copy of the
+// open panel minimises into where the buddy is, so the chat never just vanishes.
+function minimiseGhost(el) {
+  const open = el?.querySelector('.buddy-panel:not([hidden])');
+  if (!open || el._closing || !motionOn() || !open.animate) return;
+  const r = open.getBoundingClientRect();
+  const target = el.querySelector('.buddy-btn').getBoundingClientRect();
+  const ghost = open.cloneNode(true);
+  ghost.removeAttribute('aria-live');
+  ghost.querySelectorAll('[aria-live]').forEach((n) => n.removeAttribute('aria-live'));
+  ghost.classList.add('buddy-ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, margin: '0', zIndex: '41', pointerEvents: 'none' });
+  document.body.appendChild(ghost);
+  const a = genie(ghost, target);
+  a.onfinish = a.oncancel = () => { ghost.remove(); catchIt(document.querySelector('#buddy .buddy-btn')); };
+}
+
 export function renderBuddy() {
   const s = store.get().settings;
   let el = $('#buddy');
+  minimiseGhost(el);
   const hide = !s.onboarded || !s.buddy || vibe() === 'simple' || /^#\/play\/./.test(location.hash) || location.hash.startsWith('#/feedback');
   if (hide) { el?.remove(); clearInterval(loop); return; }
   const t = currentTheme();
@@ -36,11 +83,13 @@ export function renderBuddy() {
   const btn = el.querySelector('.buddy-btn');
   const panel = el.querySelector('.buddy-panel');
   btn.addEventListener('click', () => {
+    if (el._closing) return;
     const open = panel.hidden;
-    panel.hidden = !open;
-    btn.setAttribute('aria-expanded', String(open));
+    if (!open) { closePanel(el); return; }
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
     const svg = btn.querySelector('.mate');
-    if (open) {
+    {
       el.querySelector('.buddy-say').textContent = buddyLine(t, vibe());
       expr(svg, tod === 'night' ? 'wink' : 'happy');
       react(svg, t.signature);
@@ -78,6 +127,7 @@ export function buddyCheckIn() {
   const el = document.getElementById('buddy');
   if (!el || document.querySelector('dialog[open]')) { pending = true; return false; }
   if (document.hidden) { pending = true; return false; }
+  if (el._closing) { pending = true; return false; }
   pending = false;
   const t = currentTheme();
   const panel = el.querySelector('.buddy-panel');
@@ -105,7 +155,7 @@ export function buddyCheckIn() {
     react(svg, r.dataset.reply === '2' ? 'nod' : 'hop');
     clearTimeout(el._close); el._close = setTimeout(close, 6000);
   };
-  const close = () => { panel.hidden = true; quick.hidden = true; btn.setAttribute('aria-expanded', 'false'); el.classList.remove('checkin'); expr(svg, BUDDY[timeOfDay()].e); };
+  const close = () => closePanel(el, () => { quick.hidden = true; el.classList.remove('checkin'); expr(svg, BUDDY[timeOfDay()].e); });
   clearTimeout(el._close); el._close = setTimeout(close, 20000);
   return true;
 }

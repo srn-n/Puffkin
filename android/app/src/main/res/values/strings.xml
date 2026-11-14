@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Puffkin</string>
     <string name="title_activity_main">Puffkin</string>
-    <string name="package_name">net.simplymadestudio.puffkin</string>
-    <string name="custom_url_scheme">net.simplymadestudio.puffkin</string>
+    <string name="package_name">com.simplymadestudio.puffkin</string>
+    <string name="custom_url_scheme">com.simplymadestudio.puffkin</string>
 </resources>

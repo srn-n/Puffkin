@@ -1,5 +1,5 @@
 {
-  "appId": "net.simplymadestudio.puffkin",
+  "appId": "com.simplymadestudio.puffkin",
   "appName": "Puffkin",
   "webDir": "dist",
   "server": {
@@ -10,5 +10,13 @@
     "captureInput": true,
     "webContentsDebuggingEnabled": false,
     "backgroundColor": "#EEF6EC"
+  },
+  "loggingBehavior": "none",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "LIGHT",
+      "hidden": false
+    }
   }
 }

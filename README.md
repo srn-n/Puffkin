@@ -1,6 +1,6 @@
 # Puffkin 🐼 — by Simply Made Studio
 
-A cute, kind period companion — **website + Android app (v1.0.0)**. Period tracking, seven daily animal "mates", calming activities, games with cute synthesised sounds, and a health guide based on cited sources. Entries stay on your device.
+A cute, kind period companion — **website + Android app (v1.3.0, Google Play release prepared)**. Period tracking, seven daily animal "mates", calming activities, games with cute synthesised sounds, and a health guide based on cited sources. Entries stay on your device.
 
 ## Run it
 
@@ -198,6 +198,26 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.5.0 — fuller calendar, smoother buddy, roomier app
+
+- **The calendar fills up with your flow.** A heavy day is a full cell, medium about two thirds, light a third and spotting a thin line, so a month reads at a glance. The date stays readable on top, and the fill rises when you save.
+- **The corner buddy tucks its chat away** with a smooth slide down into itself, like a window minimising on a Mac, instead of just disappearing.
+- **Roomier pages in the Android app.** On Guide, Partners, Products, Settings and About the character is small and sits in the top-right corner so the text gets the full width; on Tracker it's small beside the title. Headings are lighter. Play and the Today mate stay as they were, and the website is unchanged.
+- **Release flow like Bouncy Calculator:** unsigned builds on GitHub, signing only on the owner's PC, and a record for every version in `docs/releases/`.
+
+## v1.4 — ready for Google Play
+
+The Android app is now set up as a proper Play Store app, the same way as Islam Everyday and Bouncy Calculator.
+
+- **Name and ID:** "Puffkin: Cute Period Tracker", package `com.simplymadestudio.puffkin` (can't change after the first upload).
+- **No internet permission.** The app only asks for vibration. What you log can't leave the phone, and Play's Data safety form is simply "no data collected".
+- **Back button works like a real app:** it closes an open sheet first, goes from a game back to Play, from a guide page back to Guide, from Privacy back to Settings, from any tab back to Today, and on Today the app goes to the background.
+- **Edge-to-edge screens** (Android 15/16): the top bar, tab bar and sheets stay clear of the status bar and the gesture bar.
+- **Signed builds:** GitHub builds the app unsigned; it is signed only on your PC (`build-release.cmd`), so the upload key never leaves `PuffkinApp\keys` (changed in 1.5.0 to match Bouncy Calculator).
+- **Store kit:** `release/store/` has the listing text, App content answers, a 512 px icon, the 1024×500 feature graphic and 8 screenshots (`npm run store:art` remakes them).
+
+Step-by-step (upload key, signing, phone checks, Play Console, closed test): **[release/PLAY-RELEASE.md](release/PLAY-RELEASE.md)**.
+
 ## v1.3 — nicknames, girl/guy step, calendar today fix
 
 - **Onboarding asks "Are you a girl or a guy?"** before the name (👧 Girl / 👦 Guy, or Skip for neutral). It's only used to pick a matching nickname style and stays on the device.
@@ -253,24 +273,17 @@ npm run build:web       # builds dist/ — the app copy (no service worker, app-
 npm run start:app       # preview the app bundle at http://localhost:8766
 npm run android:sync    # copies dist/ into android/
 npm run android:debug   # builds android/app/build/outputs/apk/debug/app-debug.apk (needs Android Studio / SDK + JDK 21)
+build-release.cmd       # Windows: build + sign with ..\PuffkinApp\keys → ..\PuffkinApp\Puffkin-<version>.aab + .apk
 ```
 
-**First push from Windows:** run `git update-index --chmod=+x android/gradlew` once before committing (Windows doesn't keep the "executable" flag; the workflow also fixes it itself).
+**No Android Studio?** Push to GitHub: `.github/workflows/android.yml` builds the app on GitHub's servers. Open the repo → **Actions → Android app → latest run → Artifacts → puffkin-android**. Those files are unsigned; to install one on a phone, ask Claude to sign it on your PC (or run `build-release.cmd` once Android Studio is installed).
 
-**No Android Studio?** Push to GitHub: `.github/workflows/android.yml` builds the debug APK on GitHub's servers. Open the repo → **Actions → Android app → latest run → Artifacts → puffkin-debug-apk**, unzip, copy the `.apk` to your phone and install it (allow "install unknown apps" once).
-
-**Signed release for Google Play (optional):** create a keystore once on your computer
-
-```bash
-keytool -genkey -v -keystore puffkin.jks -keyalg RSA -keysize 2048 -validity 10000 -alias puffkin
-```
-
-then add four repository secrets (Settings → Secrets and variables → Actions): `PUFFKIN_KEYSTORE_BASE64` (the .jks file base64-encoded), `PUFFKIN_KEYSTORE_PASSWORD`, `PUFFKIN_KEY_ALIAS`, `PUFFKIN_KEY_PASSWORD`. The workflow then also produces a signed APK + AAB. **Never commit the .jks** (it's git-ignored). Keep a backup of it — Play needs the same key for every update.
+**Signed release for Google Play:** see [release/PLAY-RELEASE.md](release/PLAY-RELEASE.md). GitHub builds unsigned files (`puffkin-android` artifact); they're signed on your PC with the key in `C:\Working Projects\PuffkinApp\keys`, read in place. **Never commit or upload the key.** Every version gets a record in `docs/releases/`.
 
 App hardening:
 - `allowBackup="false"` + data-extraction rules: entries are excluded from Google cloud backup and device-to-device transfer.
 - `usesCleartextTraffic="false"`, WebView debugging off, release builds not debuggable, FileProvider not exported.
-- The app's Content-Security-Policy allows `connect-src 'self'` only, so the app cannot contact any server. (Android's WebView still needs the standard INTERNET permission to start; the privacy policy says this plainly.)
+- The app's Content-Security-Policy allows `connect-src 'self'` only, so the app cannot contact any server, and since v1.4 it has **no INTERNET permission at all** (only VIBRATE).
 - Export backup in the app shows the backup as copyable text (WebViews can't download files). Links open in the phone's browser.
 - Launcher icons + splash screens are generated from `assets/icon.svg` (`npm run android:icons`).
 
@@ -297,7 +310,7 @@ npm run test:all    # contrast + smoke + attack + journey + endpoint (website)
 ```
 
 ```bash
-npm run test:app    # endpoint + attack + journey against the app bundle (Android WebView emulation)
+npm run test:app    # endpoint + native (Back button, safe areas) + attack + journey against the app bundle
 ```
 
 `tests/endpoint.mjs` is the new end-user test: it clicks like a person and checks which sounds actually played (debug log `localStorage['puffkin.debug']='1'`), that every Settings → Sounds control works and persists, that nothing contacts another server, offline mode on the website, and the app-only behaviour. `.github/workflows/web-tests.yml` runs all of this on every push.

@@ -1,6 +1,6 @@
 {
   "name": "puffkin-web",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Puffkin — a cute, kind period companion (website + Android app).",
@@ -17,14 +17,17 @@
     "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease assembleRelease",
     "start:app": "npm run build:web && python serve.py --dir dist --port 8766",
     "test:endpoint": "node tests/endpoint.mjs http://127.0.0.1:8765/ web",
-    "test:app": "node tests/endpoint.mjs http://127.0.0.1:8766/ app && node tests/attack.mjs http://127.0.0.1:8766/ && node tests/journey.mjs http://127.0.0.1:8766/",
-    "android:icons": "node scripts/make-android-icons.mjs"
+    "test:app": "node tests/endpoint.mjs http://127.0.0.1:8766/ app && node tests/native.mjs http://127.0.0.1:8766/ && node tests/attack.mjs http://127.0.0.1:8766/ && node tests/journey.mjs http://127.0.0.1:8766/",
+    "android:icons": "node scripts/make-android-icons.mjs",
+    "test:native": "node tests/native.mjs http://127.0.0.1:8766/",
+    "store:art": "node scripts/make-store-art.mjs http://127.0.0.1:8766/"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.0"
   },
   "devDependencies": {

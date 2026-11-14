@@ -104,6 +104,14 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.click('#buddy .buddy-btn');
   check('Buddy panel opens', await page.isVisible('.buddy-panel'));
   await page.click('#buddy .buddy-btn');
+  {
+    // Notion 14 Nov: closing minimises the chat into the buddy (macOS-style), not an instant hide or a fade
+    await page.waitForTimeout(150);
+    const mid = await page.evaluate(() => { const p = document.querySelector('.buddy-panel'); return { shown: !p.hidden, closing: p.classList.contains('closing'), scaled: getComputedStyle(p).transform !== 'none' }; });
+    await page.waitForTimeout(550);
+    const end = await page.evaluate(() => document.querySelector('.buddy-panel').hidden);
+    check('Buddy chat minimises into the buddy, then hides', mid.shown && mid.closing && mid.scaled && end);
+  }
   await page.screenshot({ path: OUT + 'm-today-empty.png', fullPage: true });
 
   // bug fix: logging only a mood must not leave "Nothing logged yet" on Today
@@ -475,10 +483,23 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     await p3.goto(BASE + '#/tracker'); await p3.waitForSelector('.day.today');
     const ok = await p3.evaluate(() => {
       const c = document.querySelector('.day.today'); const C = c.getBoundingClientRect();
-      const drops = [...c.querySelectorAll('.marks svg')].map((s) => s.getBoundingClientRect());
-      return c.classList.contains('period') && drops.length === 3 && drops.every((r) => r.left >= C.left && r.right <= C.right) && getComputedStyle(c).alignItems === 'center';
+      const F = c.querySelector('.fill')?.getBoundingClientRect();
+      return c.classList.contains('period') && c.dataset.flow === 'heavy' && F && Math.abs(F.height - C.height) < 6 && getComputedStyle(c).alignItems === 'center';
     });
-    check('Calendar today cell shows the logged flow (3 drops, centred, not clipped)', ok);
+    check('Calendar today cell shows the logged flow (heavy = completely filled)', ok);
+    // Notion 14 Nov: each day fills up to match its flow (heavy full, medium two thirds, light a third, spotting a sliver)
+    await p3.addInitScript((t) => {
+      const st = JSON.parse(localStorage.getItem('puffkin.v1'));
+      const base = new Date(t + 'T12:00'); base.setDate(1);
+      ['spotting', 'light', 'medium', 'heavy'].forEach((fl, i) => { const x = new Date(base); x.setDate(1 + i); const k = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; if (k !== t) st.days[k] = { flow: fl, symptoms: [], mood: null, note: '' }; });
+      localStorage.setItem('puffkin.v1', JSON.stringify(st));
+    }, today);
+    await p3.reload(); await p3.waitForSelector('.day[data-flow]');
+    const ratios = await p3.evaluate(() => Object.fromEntries(['spotting', 'light', 'medium', 'heavy'].map((fl) => {
+      const c = document.querySelector(`.day:not(.out)[data-flow="${fl}"]`); if (!c) return [fl, null];
+      return [fl, Math.round(c.querySelector('.fill').getBoundingClientRect().height / c.getBoundingClientRect().height * 100)];
+    })));
+    check(`Calendar fills by flow (${JSON.stringify(ratios)})`, ratios.heavy >= 88 && ratios.medium > 55 && ratios.medium < 75 && ratios.light > 25 && ratios.light < 42 && ratios.spotting > 5 && ratios.spotting < 22 && !(await p3.$('.day .marks svg')));
     await ctx3.close();
   }
   // real navigation does animate: a new section springs in, a tab switch slides in
