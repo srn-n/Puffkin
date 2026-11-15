@@ -71,8 +71,29 @@ function renderNav() {
       <p class="studio small">Made by <a href="#/about">${esc(STUDIO.name)}</a><br><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p></div>`;
   $('#topbar').innerHTML = `
     <a class="brand" href="#/today"><span class="brand-mark">${mate({ label: '' })}</span><span>Puffkin<small>with ${esc(t.mate)}</small></span></a>
-    <span class="spacer"></span><span class="chip">${ICONS.lock.replace('<svg ', '<svg width="16" height="16" ')}On this device</span>`;
+    ${topbarMates(t)}
+    <span class="chip lock-chip" aria-label="Your entries stay on this device">${ICONS.lock.replace('<svg ', '<svg width="16" height="16" ')}<span>On this device</span></span>`;
   $('#tabbar').innerHTML = links;
+}
+
+/* Top bar, next to "Puffkin with …" (Notion, 15 Nov 2026):
+   - daily mates: the faces of the mates coming next, in order (tomorrow first), shifting every day;
+   - a pinned mate: just that mate, driving / swimming / floating across the bar from left to right
+     (in its own lane after the brand, never behind the text). The activity changes with the weekday. */
+const TRIPS = ['drive', 'swim', 'balloon'];
+function topbarMates(t) {
+  if (store.get().settings.themeMode === 'pinned') {
+    const trip = TRIPS[new Date().getDay() % TRIPS.length];
+    const word = { drive: 'driving', swim: 'swimming', balloon: 'floating by' }[trip];
+    return `<span class="mate-lane" data-trip="${trip}" role="img" aria-label="${esc(t.mate)} ${word}">
+      <span class="trav">${trip === 'balloon' ? '<span class="tr-balloon"></span>' : ''}<span class="tr-mate">${mate({ label: '', idle: true })}</span>${trip === 'drive' ? '<span class="tr-car"><i></i><i></i></span>' : ''}${trip === 'swim' ? '<span class="tr-water"></span>' : ''}</span>
+    </span>`;
+  }
+  const today = new Date();
+  const next = [1, 2, 3, 4, 5, 6].map((i) => { const d = new Date(today); d.setDate(d.getDate() + i); return [themeForDate(d), i === 1 ? 'Tomorrow' : DAY_NAMES[d.getDay()]]; });
+  return `<ol class="mate-queue" aria-label="Coming next: ${esc(next.map(([m, day]) => `${day} ${m.mate}`).join(', '))}">
+    ${next.map(([m, day], i) => `<li class="mq-face" style="--i:${i}" title="${esc(day)}: ${esc(m.mate)}">${mate({ themeId: m.id, label: '', dressed: false })}</li>`).join('')}
+  </ol>`;
 }
 
 let lastNav = null;

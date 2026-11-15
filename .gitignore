@@ -21,3 +21,6 @@ keys/
 
 # Local release builds (build-release.cmd)
 release/out/
+
+# Project context for coding agents: kept only in the owner's local folder, not in git (Notion, 15 Nov 2026)
+AGENTS.md

@@ -137,6 +137,19 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     check(`Bottom nav → ${id}`, await page.isVisible(`h1:has-text("${text}")`));
   }
   check('Bottom nav has 4 items (Today, Tracker, Play, More)', (await page.locator('.tabbar .navlink').count()) === 4);
+  // Notion 15 Nov (1.7.0): the round buddy sits in the bottom bar as an equal 5th slot, far right
+  {
+    const bar = await page.evaluate(() => {
+      const cx = [...document.querySelectorAll('.tabbar .navlink')].map((a) => { const r = a.getBoundingClientRect(); return r.left + r.width / 2; });
+      const b = document.querySelector('#buddy .buddy-btn').getBoundingClientRect(), t = document.querySelector('.tabbar').getBoundingClientRect();
+      cx.push(b.left + b.width / 2);
+      const gaps = cx.slice(1).map((x, i) => x - cx[i]);
+      return { even: Math.max(...gaps) - Math.min(...gaps) < 3, last: cx[4] > cx[3], inBar: b.top >= t.top && b.bottom <= t.bottom };
+    });
+    check('Buddy sits in the bottom bar, last on the right, evenly spaced', bar.even && bar.last && bar.inBar, JSON.stringify(bar));
+    const faces = await page.evaluate(() => [...document.querySelectorAll('.topbar .mq-face')].map((f) => f.title));
+    check('Top bar shows the next 6 mates, tomorrow first', faces.length === 6 && faces[0].startsWith('Tomorrow'), faces.join(' / '));
+  }
   // Notion 15 Nov: Guide, Products and Settings live under More
   for (const [href, text] of [['#/guide', 'Gentle, honest info'], ['#/products', 'Period products near you'], ['#/settings', 'Make it yours']]) {
     await page.click('.tabbar [data-nav="more"]');

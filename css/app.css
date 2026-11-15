@@ -1711,3 +1711,81 @@ html.native .more-tx strong { font-weight: 500; }
   html.native .guide-intro > .mate,
   html.native .theme-detail > .mate { display: none; }
 }
+
+/* =====================================================================
+   v1.7 — Notion tasks (15 Nov 2026)
+   ===================================================================== */
+
+/* ---------- phones/tablets: the round buddy lives in the bottom bar, last on the right ----------
+   The bar has 4 tabs, evenly spread. While the buddy is on (#buddy present) the bar gets a 5th, equal slot
+   and the buddy button sits exactly in it. Its chat still opens above it. Desktop keeps the floating buddy. */
+@media (max-width: 899px) {
+  .tabbar { grid-template-columns: repeat(4, 1fr); }
+  body:has(> #buddy) .tabbar { grid-template-columns: repeat(5, 1fr); }
+  .buddy {
+    --side: max(8px, var(--sar, 0px));
+    --col: calc((100vw - 2 * var(--side) - 2 * 2px - 2 * 5px - 4 * 2px) / 5);   /* one bar slot */
+    --bb: 50px;                                                                   /* buddy button */
+    right: calc(var(--side) + 2px + 5px + (var(--col) - var(--bb)) / 2);
+    bottom: calc(max(10px, var(--sab, 0px)) + 2px + 5px + (56px - var(--bb)) / 2);
+  }
+  .buddy-btn { width: var(--bb); height: var(--bb); padding: 3px 3px 0; box-shadow: 0 3px 0 var(--line); }
+  .buddy-btn:hover { transform: translateY(-2px) rotate(-4deg); }
+  .buddy-panel { margin-bottom: 14px; }
+  .buddy.checkin .buddy-btn { box-shadow: 0 0 0 3px var(--accent), 0 3px 0 var(--line); }
+  /* the buddy no longer floats over page content, so pages need no extra bottom space for it */
+  body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 34px); }
+}
+
+/* ---------- top bar: who's coming next (daily) / the pinned mate on a little trip ---------- */
+.topbar .lock-chip { flex: none; }
+.mate-queue {
+  list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; align-items: center; flex-direction: row;
+  min-width: 0; overflow: hidden;
+}
+.mq-face {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; position: relative;
+  background: var(--surface); border: 2px solid var(--line); margin-left: -7px;
+  box-shadow: 0 2px 0 rgb(var(--shadow-rgb) / .12);
+  opacity: calc(1 - var(--i) * .09); z-index: calc(10 - var(--i));
+}
+.mq-face:first-child { margin-left: 0; }
+.mq-face .mate { position: absolute; width: 44px; left: 50%; top: -1px; transform: translateX(-50%); }
+html:not([data-motion-resolved="minimal"]) .mq-face { animation: mq-in .45s var(--ease-bounce) backwards; animation-delay: calc(var(--i) * 60ms + .2s); }
+@keyframes mq-in { from { transform: translateY(8px) scale(.6); opacity: 0; } }
+
+.mate-lane {
+  flex: 1; min-width: 0; align-self: stretch; position: relative; overflow: hidden; container-type: inline-size;
+  margin: -6px 0; /* use the bar's full height */
+}
+.trav { position: absolute; left: 0; bottom: 4px; width: 44px; height: 46px; transform: translateX(-48px); }
+html:not([data-motion-resolved="minimal"]) .trav { animation: trip 11s linear infinite; }
+html[data-motion-resolved="minimal"] .trav { transform: translateX(6px); }
+@keyframes trip { from { transform: translateX(-48px); } to { transform: translateX(100cqw); } }
+.tr-mate { position: absolute; left: 6px; bottom: 10px; width: 32px; }
+.tr-mate .mate { width: 32px; display: block; }
+/* driving: a little car in the mate's colour, wheels turning, a gentle road bounce */
+.tr-car { position: absolute; left: 0; bottom: 0; width: 44px; height: 17px; border-radius: 9px 12px 5px 5px; background: var(--primary); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .15); }
+.tr-car i { position: absolute; bottom: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--ink); border: 2.5px solid var(--surface); }
+.tr-car i:first-child { left: 5px; } .tr-car i:last-child { right: 5px; }
+[data-trip="drive"] .tr-mate { bottom: 9px; }
+html:not([data-motion-resolved="minimal"]) [data-trip="drive"] .tr-mate { animation: road .45s ease-in-out infinite alternate; }
+@keyframes road { to { transform: translateY(-1.5px); } }
+/* swimming: bobbing in little waves, only the head and shoulders above water */
+.tr-water { position: absolute; left: -10px; right: -10px; bottom: 0; height: 15px; background:
+  radial-gradient(circle at 6px 0, transparent 6px, color-mix(in srgb, var(--primary) 30%, var(--surface)) 6.5px) 0 0 / 12px 15px repeat-x; }
+[data-trip="swim"] .tr-mate { bottom: -4px; }
+html:not([data-motion-resolved="minimal"]) [data-trip="swim"] .tr-mate { animation: bob 1.1s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(2px) rotate(-5deg); } to { transform: translateY(-2px) rotate(5deg); } }
+/* floating by: hanging from a balloon */
+.tr-balloon { position: absolute; left: 22px; top: -4px; width: 16px; height: 19px; border-radius: 50% 50% 46% 46%; background: var(--accent); }
+.tr-balloon::after { content: ""; position: absolute; left: 7px; top: 19px; width: 1.5px; height: 14px; background: var(--ink-soft); }
+[data-trip="balloon"] .tr-mate { bottom: 0; width: 28px; }
+html:not([data-motion-resolved="minimal"]) [data-trip="balloon"] .trav > * { animation: drift 2.4s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translateY(-4px) rotate(3deg); } }
+
+@media (max-width: 520px) {
+  .topbar .lock-chip > span { display: none; }   /* just the lock icon on phones, so the faces fit */
+  .topbar .lock-chip { padding: 6px; }
+}
+@media (max-width: 359px) { .mq-face:nth-child(n+6) { display: none; } }

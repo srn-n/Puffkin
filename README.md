@@ -198,6 +198,12 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.7.0 — buddy in the bar, who's coming next
+
+- **The round buddy now lives in the bottom bar**, last on the right, with every tab evenly spaced. Its chat still pops up above it.
+- **See who's visiting next.** In the top bar, next to "Puffkin with …", are the faces of the mates coming over the next six days, tomorrow first.
+- **Pinned a favourite mate?** Then it goes on little trips across the top bar instead: driving, swimming or floating on a balloon, depending on the day.
+
 ## 1.6.0 — More tab, fuller period bar, roomier app
 
 - **New More tab.** The bottom bar is now Today · Tracker · Play · More. The health guide, period products, settings, feedback and About live under More.

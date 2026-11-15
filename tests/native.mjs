@@ -137,6 +137,21 @@ const hash = (page) => page.evaluate(() => location.hash);
   await ctx.close();
 }
 
+/* ---------- top bar with a pinned mate: it goes on a trip in its own lane, never behind the brand text ---------- */
+{
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 720 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('puffkin.splash', '1'); } catch (e) {} localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, themeMode: 'pinned', theme: 'mochi', sound: { on: false } } })); });
+  const page = await ctx.newPage();
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(900);
+  const t = await page.evaluate(() => {
+    const lane = document.querySelector('.topbar .mate-lane'), brand = document.querySelector('.topbar .brand');
+    return { lane: !!lane, queue: !!document.querySelector('.topbar .mate-queue'), trip: lane?.dataset.trip, clear: lane ? lane.getBoundingClientRect().left >= brand.getBoundingClientRect().right : false, moving: lane ? lane.querySelector('.trav').getAnimations().length > 0 : false };
+  });
+  check('Pinned mate: travels across its own lane after the brand (no face queue)', t.lane && !t.queue && t.clear && t.moving && ['drive', 'swim', 'balloon'].includes(t.trip), JSON.stringify(t));
+  await ctx.close();
+}
+
 /* ---------- safe areas (status bar + gesture bar) ---------- */
 {
   const { ctx, page } = await open({ insets: { top: '32px', bottom: '24px', left: '0px', right: '0px' } });
