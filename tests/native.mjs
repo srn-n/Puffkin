@@ -42,16 +42,23 @@ const hash = (page) => page.evaluate(() => location.hash);
   check('App mode: html.native set', await page.evaluate(() => document.documentElement.classList.contains('native')));
   check('Back listener registered', await page.evaluate(() => typeof window.__back === 'function'));
 
+  // 1.8.0: Back returns to the page she came from; main tabs go to Today
+  const go = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(300); };
   const steps = [
-    ['#/play/cozy', '#/play'], ['#/play', '#/today'], ['#/guide/partners', '#/guide'],
-    ['#/guide', '#/more'], ['#/products', '#/more'], ['#/privacy', '#/more'], ['#/about', '#/more'],
-    ['#/settings', '#/more'], ['#/more', '#/today'], ['#/tracker', '#/today'],
+    [['#/more', '#/guide/partners'], '#/more'],          // More → Partners → Back → More (Notion)
+    [['#/more', '#/settings', '#/about'], '#/settings'], // Settings → About → Back → Settings (Notion)
+    [[], '#/more'],                                      // …and once more → More
+    [['#/more', '#/guide', '#/guide/partners'], '#/guide'],
+    [['#/play', '#/play/cozy'], '#/play'],
+    [[], '#/today'],                                     // Play is a main tab → Today
+    [['#/tracker', '#/tracker/insights'], '#/tracker'],
+    [['#/more'], '#/today'],
   ];
-  for (const [from, to] of steps) {
-    await page.evaluate((h) => { location.hash = h; }, from);
-    await page.waitForTimeout(350);
+  for (const [path, to] of steps) {
+    for (const h of path) await go(h);
+    const from = await hash(page);
     await back(page);
-    check(`Back from ${from} goes to ${to}`, (await hash(page)) === to, await hash(page));
+    check(`Back from ${from} (after ${path.join(' → ') || 'previous'}) goes to ${to}`, (await hash(page)) === to, await hash(page));
   }
   const len = await page.evaluate(() => history.length);
   await page.evaluate((h) => { location.hash = h; }, '#/play/cozy');
@@ -76,6 +83,16 @@ const hash = (page) => page.evaluate(() => location.hash);
   check('Back closes an open dialog first', opened && !(await page.evaluate(() => document.getElementById('probe').open)));
   check('…without leaving the page', (await hash(page)) === '#/settings');
   check('No page errors (Back)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- Back with no history (opened straight on a page) ---------- */
+for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/more'], ['#/about', '#/more'], ['#/guide/cramps', '#/guide']]) {
+  const { ctx, page } = await open();
+  await page.goto(BASE + start);
+  await page.waitForTimeout(500);
+  await back(page);
+  check(`Fresh ${start} → Back → ${to}`, (await hash(page)) === to, await hash(page));
   await ctx.close();
 }
 
@@ -172,6 +189,16 @@ const hash = (page) => page.evaluate(() => location.hash);
   const gap = await plain.page.evaluate(() => innerHeight - document.getElementById('tabbar').getBoundingClientRect().bottom);
   check('No insets: tab bar keeps its usual 10px gap', Math.abs(gap - 10) < 1.5, `gap ${gap}px`);
   await plain.ctx.close();
+}
+
+/* ---------- How Puffkin works: the app version explains reminders ---------- */
+{
+  const { ctx, page } = await open();
+  await page.goto(BASE + '#/howto');
+  await page.waitForTimeout(700);
+  const h = await page.evaluate(() => ({ remind: !!document.querySelector('#howto-remind'), data: document.querySelector('#howto-data')?.textContent || '' }));
+  check('App guide: has the reminders topic and app wording for backups', h.remind && h.data.includes('Uninstalling the app'), JSON.stringify({ remind: h.remind }));
+  await ctx.close();
 }
 
 await browser.close();

@@ -61,13 +61,13 @@ running). They show the real app. Retake them after visible changes.
 
 | Section | Answer |
 |---|---|
-| **Privacy policy** | URL above. It covers the app: no data leaves the phone, VIBRATE is the only permission. |
+| **Privacy policy** | URL above. It covers the app: no data leaves the phone. Permissions: VIBRATE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and WAKE_LOCK (the last three only for the optional on-phone period reminder). |
 | **Ads** | No, the app does not contain ads |
 | **App access** | All functionality is available without special access (no login) |
 | **Content rating** | Questionnaire, category *Reference, News or Educational* (or *Health/Utility*). No violence, sexual content, language, gambling, controlled substances, user interaction, chat or location sharing. Menstrual health education is not sexual content. Expect *Everyone / PEGI 3*; if the questionnaire asks about health topics, answer honestly (general health education). |
 | **Target audience** | **13+** (13–15, 16–17, 18+). Choosing under-13 brings in the Families policy. When asked whether the app could unintentionally appeal to children, the cute mates mean you should answer honestly; if Play asks, note it is a health tracker for teens and adults. |
 | **News app** | No |
-| **Data safety** | **No data collected. No data shared.** The app has no INTERNET permission (App bundle explorer → Permissions shows only VIBRATE). Encryption in transit: not applicable. Account deletion: not applicable (no accounts). The feedback page opens the person's own email app; Play counts nothing the app itself doesn't transmit. |
+| **Data safety** | **No data collected. No data shared.** The app has no INTERNET permission (App bundle explorer → Permissions shows VIBRATE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and WAKE_LOCK (the last three only for the optional on-phone period reminder); no INTERNET). Local notifications are made on the phone and send nothing, so Data safety stays "no data collected". Encryption in transit: not applicable. Account deletion: not applicable (no accounts). The feedback page opens the person's own email app; Play counts nothing the app itself doesn't transmit. |
 | **Health apps declaration** | Tick **Period tracking** only. Not a medical device, no clinical claims. |
 | **Government app** | No |
 | **Financial features** | None |

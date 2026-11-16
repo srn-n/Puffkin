@@ -131,6 +131,38 @@ export function playLines(el, lines, { gap = 2600, onLine } = {}) {
   return () => clearTimeout(timer);
 }
 
+/* ---------- macOS-style genie: a card shrinks into the buddy (close) or grows out of it (open) ---------- */
+const GENIE_STEPS = (dx, dy) => [
+  { transform: 'none', opacity: 1, offset: 0 },
+  { transform: `translate(${dx * 0.06}px, ${dy * 0.04}px) scale(1.03, .97)`, opacity: 1, offset: 0.12 },
+  { transform: `translate(${dx * 0.3}px, ${dy * 0.35}px) scale(.66, .78)`, opacity: 1, offset: 0.45 },
+  { transform: `translate(${dx * 0.78}px, ${dy * 0.82}px) scale(.22, .3)`, opacity: 0.8, offset: 0.8 },
+  { transform: `translate(${dx}px, ${dy}px) scale(.06, .08)`, opacity: 0, offset: 1 },
+];
+const towards = (node, target) => {
+  const p = node.getBoundingClientRect();
+  return [(target.left + target.width / 2) - (p.left + p.width / 2), (target.top + target.height / 2) - (p.top + p.height / 2)];
+};
+/** Close: the card glides down into `target` (a DOMRect) and vanishes. */
+export function genie(node, target) {
+  const [dx, dy] = towards(node, target);
+  return node.animate(GENIE_STEPS(dx, dy), { duration: 560, easing: 'cubic-bezier(.45, 0, .3, 1)' });
+}
+/** Open: the same path backwards, so the card comes out of the spot it later goes back into. */
+export function genieOpen(node, target) {
+  const [dx, dy] = towards(node, target);
+  return node.animate(GENIE_STEPS(dx, dy).reverse().map((k) => ({ ...k, offset: 1 - k.offset })), { duration: 520, easing: 'cubic-bezier(.2, .9, .3, 1.05)' });
+}
+/** The buddy "catches" something with a little squish. */
+export const catchIt = (btn) => btn?.isConnected && btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12, .9)' }, { transform: 'scale(.96, 1.05)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' });
+/** The visible buddy button, if any (it lives in the bottom bar on phones, floats on desktop). */
+export function buddyButton() {
+  const b = document.querySelector('#buddy .buddy-btn');
+  if (!b) return null;
+  const r = b.getBoundingClientRect();
+  return r.width > 0 && r.bottom > 0 && r.top < innerHeight ? b : null;
+}
+
 /* ---------- "mate moment": a card where the mate reacts in a few lines ---------- */
 let momentTimer = null;
 export function moment({ lines, e = 'happy', exprs = [], kind, fx, gentle = false }) {
@@ -150,23 +182,68 @@ export function moment({ lines, e = 'happy', exprs = [], kind, fx, gentle = fals
     </div>`;
   document.body.appendChild(el);
   const svg = el.querySelector('.mate');
+  const line = el.querySelector('.moment-line');
   const dots = [...el.querySelectorAll('.moment-dots i')];
-  let idx = 0;
-  const close = () => { stop(); clearTimeout(momentTimer); el.classList.add('out'); setTimeout(() => el.remove(), 350); };
-  const stop = playLines(el.querySelector('.moment-line'), lines, {
-    gap: 2700,
-    onLine: (i) => {
-      idx = i;
-      dots.forEach((d, n) => d.classList.toggle('on', n <= i));
-      expr(svg, exprs[i] || e);
-      if (i === 0 || !gentle) play(gentle ? 'gentle' : 'voice', { species: currentTheme().species });
-      if (i === 0 || !gentle) react(svg, gentle ? 'nod' : (i === 0 ? (kind || currentTheme().signature) : 'bounce'));
-      if (fx && !gentle) burst(svg, fx, 2);
-      clearTimeout(momentTimer);
-      if (i === lines.length - 1) momentTimer = setTimeout(close, 4200);
-    },
+  const motion = motionOn() && el.animate;
+  // 1.8.0: the card grows out of the buddy in the bottom bar and shrinks back into it when it closes
+  const bud = buddyButton();
+  if (motion && bud) { el.classList.add('from-buddy'); genieOpen(el, bud.getBoundingClientRect()); }
+  let idx = -1, closed = false;
+  const show = (i, dir = 1) => {
+    if (i < 0 || i >= lines.length) return;
+    const first = idx === -1;
+    idx = i;
+    line.textContent = lines[i];
+    if (motion && !first) line.animate([{ transform: `translateX(${dir * 46}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2, .9, .3, 1.1)' });
+    else { line.classList.remove('pop'); void line.offsetWidth; line.classList.add('pop'); }
+    dots.forEach((d, n) => d.classList.toggle('on', n <= i));
+    expr(svg, exprs[i] || e);
+    if (first || !gentle) play(gentle ? 'gentle' : 'voice', { species: currentTheme().species });
+    if (first || !gentle) react(svg, gentle ? 'nod' : (first ? (kind || currentTheme().signature) : 'bounce'));
+    if (fx && !gentle && dir > 0) burst(svg, fx, 2);
+    clearTimeout(momentTimer);
+    momentTimer = setTimeout(i === lines.length - 1 ? close : () => show(idx + 1), i === lines.length - 1 ? 4200 : 2700);
+  };
+  const close = (how) => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(momentTimer);
+    const b = buddyButton();
+    if (how === 'swipe' || !motion || !b) { if (how !== 'swipe') { el.classList.add('out'); } setTimeout(() => el.remove(), 350); return; }
+    el.style.pointerEvents = 'none';
+    const a = genie(el, b.getBoundingClientRect());
+    a.onfinish = a.oncancel = () => { el.remove(); catchIt(b); };
+  };
+  // swipe left = next line, swipe right = the line before; swiping past the last line puts it away
+  let x0 = null, y0 = 0, dx = 0, moved = false;
+  el.addEventListener('pointerdown', (ev) => { if (ev.target.closest('.moment-close')) return; x0 = ev.clientX; y0 = ev.clientY; dx = 0; moved = false; el.setPointerCapture?.(ev.pointerId); });
+  el.addEventListener('pointermove', (ev) => {
+    if (x0 === null) return;
+    dx = ev.clientX - x0;
+    if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(ev.clientY - y0)) { moved = true; clearTimeout(momentTimer); }
+    if (moved && motion) el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
   });
-  el.querySelector('.moment-close').addEventListener('click', close);
-  el.addEventListener('click', (ev) => { if (!ev.target.closest('.moment-close') && idx < lines.length - 1) { /* tap to skip ahead */ stop(); const rest = lines.slice(idx + 1); if (rest.length) playLines(el.querySelector('.moment-line'), rest, { gap: 2700, onLine: (j) => { const k = idx + 1 + j; dots.forEach((d, n) => d.classList.toggle('on', n <= k)); expr(svg, exprs[k] || e); if (k === lines.length - 1) { clearTimeout(momentTimer); momentTimer = setTimeout(close, 4200); } } }); idx = lines.length - 1; } });
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null;
+    if (!moved) return;
+    const far = Math.abs(dx) > 70;
+    const back = () => { if (motion) el.animate([{ transform: el.style.transform || 'none' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2, .9, .3, 1.2)' }); el.style.transform = ''; };
+    if (far && dx < 0 && idx < lines.length - 1) { back(); show(idx + 1, 1); return; }
+    if (far && dx > 0 && idx > 0) { back(); show(idx - 1, -1); return; }
+    if (far) { // past the end (or before the start): fly off that side
+      const to = `translateX(${dx < 0 ? -1 : 1}${Math.round(innerWidth)}px) rotate(${dx < 0 ? -12 : 12}deg)`;
+      if (motion) el.animate([{ transform: el.style.transform }, { transform: to, opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' });
+      close('swipe');
+      return;
+    }
+    back();
+    momentTimer = setTimeout(idx === lines.length - 1 ? close : () => show(idx + 1), 2700);
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.querySelector('.moment-close').addEventListener('click', (ev) => { ev.stopPropagation(); close(); });
+  el.addEventListener('click', (ev) => { if (moved || ev.target.closest('.moment-close')) return; if (idx < lines.length - 1) show(idx + 1, 1); }); // tap = next line
+  show(0);
   announce(lines.join(' '));
 }

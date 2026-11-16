@@ -41,12 +41,13 @@ jobs:
       - name: Build AAB and APK (unsigned)
         working-directory: android
         run: bash ./gradlew --no-daemon bundleRelease assembleRelease
-      - name: Check permissions (VIBRATE only, no INTERNET) and version
+      - name: Check permissions (no INTERNET, no exact alarms) and version
         run: |
           BT="$ANDROID_HOME/build-tools/36.0.0"
           APK=android/app/build/outputs/apk/release/app-release-unsigned.apk
           "$BT/aapt2" dump permissions "$APK" | tee perms.txt
           if grep -q 'android.permission.INTERNET' perms.txt; then echo "INTERNET permission crept back in"; exit 1; fi
+          if grep -q 'SCHEDULE_EXACT_ALARM\|USE_EXACT_ALARM' perms.txt; then echo "Exact-alarm permission crept in (Play would ask for a declaration)"; exit 1; fi
           "$BT/aapt2" dump badging "$APK" | head -1
       - name: Collect files
         run: |

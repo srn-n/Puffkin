@@ -1,6 +1,6 @@
 {
   "name": "puffkin-web",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "type": "module",
   "description": "Puffkin — a cute, kind period companion (website + Android app).",
@@ -10,7 +10,7 @@
     "test:smoke": "node tests/smoke.mjs http://127.0.0.1:8765/",
     "test:attack": "node tests/attack.mjs http://127.0.0.1:8765/",
     "test:journey": "node tests/journey.mjs http://127.0.0.1:8765/",
-    "test:all": "node tests/contrast-check.mjs && node tests/smoke.mjs http://127.0.0.1:8765/ && node tests/attack.mjs http://127.0.0.1:8765/ && node tests/journey.mjs http://127.0.0.1:8765/ && node tests/endpoint.mjs http://127.0.0.1:8765/ web",
+    "test:all": "node tests/contrast-check.mjs && node tests/smoke.mjs http://127.0.0.1:8765/ && node tests/attack.mjs http://127.0.0.1:8765/ && node tests/journey.mjs http://127.0.0.1:8765/ && node tests/endpoint.mjs http://127.0.0.1:8765/ web && node tests/reminders.mjs",
     "build:web": "node scripts/build-web.mjs",
     "android:sync": "npm run build:web && npx cap sync android",
     "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
@@ -20,7 +20,8 @@
     "test:app": "node tests/endpoint.mjs http://127.0.0.1:8766/ app && node tests/native.mjs http://127.0.0.1:8766/ && node tests/attack.mjs http://127.0.0.1:8766/ && node tests/journey.mjs http://127.0.0.1:8766/",
     "android:icons": "node scripts/make-android-icons.mjs",
     "test:native": "node tests/native.mjs http://127.0.0.1:8766/",
-    "store:art": "node scripts/make-store-art.mjs http://127.0.0.1:8766/"
+    "store:art": "node scripts/make-store-art.mjs http://127.0.0.1:8766/",
+    "test:reminders": "node tests/reminders.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -28,7 +29,8 @@
   "dependencies": {
     "@capacitor/android": "^8.6.0",
     "@capacitor/app": "^8.1.2",
-    "@capacitor/core": "^8.6.0"
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/local-notifications": "^8.3.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0"

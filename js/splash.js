@@ -36,9 +36,15 @@ export function runSplash(theme) {
       if (done) return;
       done = true;
       el.classList.add('out');
-      setTimeout(() => { el.remove(); resolve(); }, reduced ? 200 : 480);
+      // 1.8.0: the app arrives *while* the splash melts away (one smooth hand-off instead of fade, then a static page)
+      if (!reduced) {
+        document.documentElement.classList.add('arriving');
+        window.dispatchEvent(new Event('puffkin:arrive'));
+        setTimeout(() => document.documentElement.classList.remove('arriving'), 1100);
+      }
+      setTimeout(() => { el.remove(); resolve(); }, reduced ? 200 : 680);
     };
-    const timer = setTimeout(finish, total - (reduced ? 200 : 450));
+    const timer = setTimeout(finish, total - (reduced ? 200 : 650));
     const skip = () => { clearTimeout(timer); finish(); };
     el.addEventListener('click', skip);
     document.addEventListener('keydown', function k(e) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { document.removeEventListener('keydown', k); skip(); } });

@@ -1716,17 +1716,18 @@ html.native .more-tx strong { font-weight: 500; }
    v1.7 — Notion tasks (15 Nov 2026)
    ===================================================================== */
 
-/* ---------- phones/tablets: the round buddy lives in the bottom bar, last on the right ----------
-   The bar has 4 tabs, evenly spread. While the buddy is on (#buddy present) the bar gets a 5th, equal slot
-   and the buddy button sits exactly in it. Its chat still opens above it. Desktop keeps the floating buddy. */
+/* ---------- phones/tablets: the round buddy lives in the middle of the bottom bar (1.8.0; was last on the right) ----------
+   The bar has 4 tabs, evenly spread. While the buddy is on (#buddy present) the bar gets a 5th, equal slot in the
+   middle (Today · Tracker · buddy · Play · More) and the buddy button sits exactly in it. Its chat grows out of it.
+   Desktop keeps the floating buddy. */
 @media (max-width: 899px) {
   .tabbar { grid-template-columns: repeat(4, 1fr); }
   body:has(> #buddy) .tabbar { grid-template-columns: repeat(5, 1fr); }
+  body:has(> #buddy) .tabbar .navlink:nth-child(3) { grid-column: 4; }
+  body:has(> #buddy) .tabbar .navlink:nth-child(4) { grid-column: 5; }
   .buddy {
-    --side: max(8px, var(--sar, 0px));
-    --col: calc((100vw - 2 * var(--side) - 2 * 2px - 2 * 5px - 4 * 2px) / 5);   /* one bar slot */
     --bb: 50px;                                                                   /* buddy button */
-    right: calc(var(--side) + 2px + 5px + (var(--col) - var(--bb)) / 2);
+    left: 50%; right: auto; transform: translateX(-50%); align-items: center;     /* the bar is centred, so its middle slot is too */
     bottom: calc(max(10px, var(--sab, 0px)) + 2px + 5px + (56px - var(--bb)) / 2);
   }
   .buddy-btn { width: var(--bb); height: var(--bb); padding: 3px 3px 0; box-shadow: 0 3px 0 var(--line); }
@@ -1736,6 +1737,14 @@ html.native .more-tx strong { font-weight: 500; }
   /* the buddy no longer floats over page content, so pages need no extra bottom space for it */
   body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 34px); }
 }
+/* the chat grows out of the buddy (JS genieOpen), so no CSS pop on top of it */
+.buddy-panel { animation: none; }
+
+/* ---------- the mate's message card after logging: comes out of / goes back into the buddy, swipeable ---------- */
+.moment { left: 0; right: 0; margin-inline: auto; transform: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.moment.from-buddy { animation: none; }
+.moment.out { animation: moment-out .35s ease forwards; }
+@keyframes moment-out { to { transform: translateY(16px); opacity: 0; } }
 
 /* ---------- top bar: who's coming next (daily) / the pinned mate on a little trip ---------- */
 .topbar .lock-chip { flex: none; }
@@ -1789,3 +1798,61 @@ html:not([data-motion-resolved="minimal"]) [data-trip="balloon"] .trav > * { ani
   .topbar .lock-chip { padding: 6px; }
 }
 @media (max-width: 359px) { .mq-face:nth-child(n+6) { display: none; } }
+
+/* ---------- opening: the splash melts away while the app arrives underneath (1.8.0) ---------- */
+#splash.out { animation: sp-melt .68s cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes sp-melt {
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: scale(1.045); visibility: hidden; }
+}
+#splash.out .sp-stage { animation: sp-stage-up .68s cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes sp-stage-up { to { transform: translateY(-14px); } }
+html.arriving .topbar { animation: arrive-down .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+html.arriving .tabbar { animation: arrive-up .75s cubic-bezier(.2, .8, .2, 1) .06s backwards; }
+html.arriving #buddy { animation: arrive-pop .7s var(--ease-bounce) .2s backwards; }
+html.arriving .page.enter { animation-duration: .7s; }
+@keyframes arrive-down { from { transform: translateY(-100%); opacity: 0; } }
+@keyframes arrive-up { from { transform: translateY(130%); opacity: 0; } }
+@keyframes arrive-pop { from { opacity: 0; } }
+
+/* ---------- 1.8.0: "When did this period start?" in the log sheet ---------- */
+.start-pick .sp-days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.sp-day {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 2px 6px;
+  border-radius: 14px; border: 2px solid var(--line); background: var(--surface); cursor: pointer; min-width: 0;
+  transition: background-color .2s ease, border-color .2s ease, transform .2s var(--ease-bounce);
+}
+.sp-day input { position: absolute; opacity: 0; pointer-events: none; }
+.sp-day .sp-wd { font-size: .72rem; font-weight: 700; color: var(--ink-soft); }
+.sp-day .sp-dn { font-family: var(--display); font-weight: 600; font-size: 1.15rem; line-height: 1.1; }
+.sp-day .sp-mark { font-size: .66rem; color: var(--ink-soft); min-height: 1em; }
+.sp-day.is-day { border-style: dashed; border-color: var(--primary); }
+.sp-day:has(input:checked) { background: var(--period); border-color: var(--period); color: var(--on-period); transform: translateY(-2px); }
+.sp-day:has(input:checked) :is(.sp-wd, .sp-mark) { color: var(--on-period); }
+.sp-day:has(input:disabled) { opacity: .42; cursor: not-allowed; border-style: dotted; }
+.sp-day:has(input:focus-visible) { outline: 3px solid var(--primary); outline-offset: 2px; }
+.start-pick [data-start-say] { margin-top: 8px; }
+
+/* a period day whose flow wasn't logged: half-filled with soft stripes (calendar and Day bar) */
+.day[data-flow="unlogged"], .j-seg[data-flow="unlogged"] { --fill: 50%; }
+.day[data-flow="unlogged"] > .fill, .j-seg[data-flow="unlogged"] > .fill {
+  background: repeating-linear-gradient(135deg, var(--period) 0 4px, color-mix(in srgb, var(--period) 45%, var(--surface)) 4px 8px);
+}
+.legend .fk[data-flow="unlogged"] { --fill: 50%; }
+
+/* ---------- 1.8.0: How Puffkin works (#/howto) ---------- */
+.howto { max-width: 820px; }
+.howto-index { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; }
+.howto-index a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: .88rem; text-decoration: none; }
+.howto-index a:hover, .howto-index a:focus-visible { border-color: var(--accent); }
+.howto-list { display: grid; gap: 10px; margin-top: 14px; }
+.howto-topic { padding: 0; scroll-margin-top: 90px; }
+.howto-topic summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; border-radius: inherit; }
+.howto-topic summary::-webkit-details-marker { display: none; }
+.howto-topic summary::after { content: '+'; margin-left: auto; font-size: 1.4rem; font-weight: 800; color: var(--ink-soft); transition: transform .2s; }
+.howto-topic[open] summary::after { transform: rotate(45deg); }
+.howto-topic summary > span:nth-child(2) { display: grid; gap: 2px; }
+.howto-topic summary small { color: var(--ink-soft); font-size: .86rem; }
+.ht-emoji { font-size: 1.5rem; width: 1.8em; text-align: center; flex: none; }
+.howto-topic ol { margin: 0; padding: 0 18px 16px 44px; }
+.howto-topic li { margin-bottom: 8px; line-height: 1.5; }

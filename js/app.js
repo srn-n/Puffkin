@@ -1,7 +1,7 @@
 // Puffkin — app shell, router and main views.
 import { THEMES, WEEK, DAY_NAMES, themeById, themeForDate, activeThemeId, applyThemeTokens } from './themes.js';
 import {
-  store, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS,
+  store, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS, periodDay,
 } from './store.js';
 import { ICONS, FLOW_ICON, badge } from './icons.js';
 import { $, $$, esc, mate, expr, cheer, toast, openSheet, confirmDialog, currentTheme, motionOn, announce, moment, vibe, lively, confetti } from './ui.js';
@@ -17,6 +17,7 @@ import { partnersHTML, bindAcademy, academyProgress } from './partners.js';
 import { insightsHTML, expectCardHTML, planState, analyse, PHASES } from './insights.js';
 import { productsView } from './products.js';
 import { aboutView, termsView, privacyView } from './legal.js';
+import { howtoView } from './howto.js';
 import { STUDIO } from './config.js';
 import { runSplash } from './splash.js';
 import { play as sfx, buzz, SOUND_DEFAULTS } from './sound.js';
@@ -25,6 +26,7 @@ import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
 import { bindHero } from './hero.js';
 import { randomNickname } from './nicknames.js';
 import { initNative } from './native.js';
+import { syncReminder } from './reminders.js';
 
 const main = $('#main');
 const NAV = [
@@ -34,8 +36,8 @@ const NAV = [
   ['more', 'More', ICONS.more], // Guide, Products, Settings, About… live under More (Notion, 15 Nov 2026)
 ];
 // sections and pages shown under the More tab
-const UNDER_MORE = ['guide', 'products', 'settings', 'more', 'feedback', 'about', 'terms', 'privacy'];
-const FLOW_LABEL = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy' };
+const UNDER_MORE = ['guide', 'products', 'settings', 'more', 'howto', 'feedback', 'about', 'terms', 'privacy'];
+const FLOW_LABEL = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy', unlogged: 'Period day (flow not logged)' };
 const SYMPTOMS = [['cramps', 'Cramps', '😖'], ['backache', 'Back ache', '💢'], ['headache', 'Headache', '🤕'], ['bloating', 'Bloating', '🎈'], ['tender', 'Tender breasts', '💗'], ['tired', 'Tired', '🥱'], ['skin', 'Skin changes', '🫧'], ['nausea', 'Nausea', '🤢'], ['cravings', 'Cravings', '🍫']];
 const SYM_LABEL = Object.fromEntries(SYMPTOMS);
 
@@ -120,9 +122,9 @@ const TITLES = { today: 'Today', tracker: 'Tracker', play: 'Play', more: 'More',
 let lastRoute = { hash: null, section: null };
 function route() {
   const [, view = 'today', sub] = (location.hash || '#/today').split('/');
-  const EXTRA = { feedback: 'Feedback', about: 'About', terms: 'Terms of Use', privacy: 'Privacy Policy' };
+  const EXTRA = { howto: 'How Puffkin works', feedback: 'Feedback', about: 'About', terms: 'Terms of Use', privacy: 'Privacy Policy' };
   const UNDER = { products: ['guide', 'Products'] }; // pages that live inside another section's tabs
-  const VIEWS = { today, tracker, play, more, guide, settings, products: () => productsView(main, guideTabs('products')), feedback: () => feedbackView(main), about: () => aboutView(main), terms: () => termsView(main), privacy: () => privacyView(main) };
+  const VIEWS = { today, tracker, play, more, guide, settings, products: () => productsView(main, guideTabs('products')), feedback: () => feedbackView(main), about: () => aboutView(main), howto: () => howtoView(main), terms: () => termsView(main), privacy: () => privacyView(main) };
   // only our own routes — never inherited object keys like "__proto__" or "constructor"
   const v = Object.prototype.hasOwnProperty.call(VIEWS, view) ? view : 'today';
   const isExtra = Object.prototype.hasOwnProperty.call(EXTRA, v);
@@ -244,7 +246,7 @@ function todayLogHTML(iso) {
   if (!e) return `<div class="today-log empty"><h2>📝 Today’s log</h2><p class="muted">Nothing logged today yet. Tap a mood above, or <strong>Log today</strong> for flow, symptoms or a note — all optional.</p></div>`;
   const mood = e.mood && MOODS.find((m) => m.id === e.mood);
   const chips = [
-    e.flow ? `<span class="chip">${FLOW_ICON[e.flow].replace('<svg ', '<svg width="22" height="18" style="color:var(--period)" ')}${FLOW_LABEL[e.flow]}${PERIOD_FLOWS.includes(e.flow) ? ' flow' : ''}</span>` : '<span class="chip">No bleeding</span>',
+    e.flow ? `<span class="chip">${FLOW_ICON[e.flow].replace('<svg ', '<svg width="22" height="18" style="color:var(--period)" ')}${FLOW_LABEL[e.flow]}${PERIOD_FLOWS.includes(e.flow) && e.flow !== 'unlogged' ? ' flow' : ''}</span>` : '<span class="chip">No bleeding</span>',
     mood ? `<span class="chip"><span class="emo" aria-hidden="true">${mood.emoji}</span>${mood.label}</span>` : '',
     ...e.symptoms.map((k) => { const s = SYMPTOMS.find((x) => x[0] === k); return s ? `<span class="chip"><span class="emo" aria-hidden="true">${s[2]}</span>${s[1]}</span>` : ''; }),
   ].join('');
@@ -354,6 +356,29 @@ function today() {
 }
 
 /* ================= DAY SHEET ================= */
+/* "When did this period start?" (1.8.0): the 7 dates around the day (3 before, 3 after). She taps the start; Puffkin
+   then knows this day is Day N. Later dates can't be a start, so they're shown but not tappable. Pre-picked: the start
+   of the period this day belongs to (or would join), otherwise the day itself (Day 1). */
+function startPicker(iso, e) {
+  const day = parse(iso);
+  const pd = periodDay(iso) || periodDay(fmt(addDays(day, -1))) || periodDay(fmt(addDays(day, -2)));
+  const guess = pd ? pd.period.start : iso;
+  const dates = [-3, -2, -1, 0, 1, 2, 3].map((n) => fmt(addDays(day, n)));
+  if (guess < dates[0]) dates.unshift(guess);          // the known start, if it's further back
+  const chip = (d) => {
+    const later = d > iso, n = later ? 0 : diffDays(parse(d), day) + 1;
+    return `<label class="sp-day ${d === iso ? 'is-day' : ''}" title="${later ? 'After this day, so it can’t be the start' : `Start here → this day is Day ${n}`}">
+      <input type="radio" name="pstart" value="${d}" ${d === guess ? 'checked' : ''} ${later ? 'disabled' : ''}>
+      <span class="sp-wd">${niceDate(d, { weekday: 'short' })}</span><span class="sp-dn">${parse(d).getDate()}</span>
+      <span class="sp-mark">${d === iso ? (iso === todayIso() ? 'today' : 'this day') : later ? '' : niceDate(d, { month: 'short' })}</span></label>`;
+  };
+  return `<fieldset class="field start-pick" data-start-pick ${PERIOD_FLOWS.includes(e.flow) ? '' : 'hidden'}>
+    <legend>When did this period start?</legend>
+    <div class="sp-days">${dates.map(chip).join('')}</div>
+    <p class="hint" data-start-say aria-live="polite"></p>
+  </fieldset>`;
+}
+
 function openDay(iso) {
   const t = currentTheme();
   const e = store.getDay(iso) || { flow: null, symptoms: [], mood: null, note: '' };
@@ -366,9 +391,10 @@ function openDay(iso) {
         ${iso === todayIso() ? '<span class="chip">Today</span>' : ''}</div></div>
       ${future ? '<p class="notice small">This day hasn’t happened yet, so it can’t be logged.</p>' : ''}
       <fieldset class="field"><legend>Bleeding</legend>
-        <div class="flows">${flowOpt('none', 'None')}${flowOpt('spotting', 'Spotting')}${flowOpt('light', 'Light')}${flowOpt('medium', 'Medium')}${flowOpt('heavy', 'Heavy')}</div>
+        <div class="flows">${flowOpt('none', 'None')}${flowOpt('spotting', 'Spotting')}${flowOpt('light', 'Light')}${flowOpt('medium', 'Medium')}${flowOpt('heavy', 'Heavy')}${e.flow === 'unlogged' ? flowOpt('unlogged', 'Not sure') : ''}</div>
         <p class="hint" style="margin-top:8px">Light, medium and heavy count as period days. Spotting is saved, but doesn’t start a period.</p>
       </fieldset>
+      ${future ? '' : startPicker(iso, e)}
       <fieldset class="field"><legend>Anything else? <span class="muted small">(optional)</span></legend>
         <div class="chips">${SYMPTOMS.map(([v, l, em]) => `<label class="tog"><input type="checkbox" name="sym" value="${v}" ${e.symptoms.includes(v) ? 'checked' : ''} ${future ? 'disabled' : ''}><span class="emo" aria-hidden="true">${em}</span>${l}</label>`).join('')}</div>
       </fieldset>
@@ -387,7 +413,18 @@ function openDay(iso) {
       </div>
     </form>`);
   const sheetMate = $('.mate-mini .mate', dlg);
+  const picker = $('[data-start-pick]', dlg);
+  const syncPicker = () => {
+    if (!picker) return;
+    const flow = $('input[name=flow]:checked', dlg)?.value;
+    picker.hidden = !PERIOD_FLOWS.includes(flow);
+    const st = $('input[name=pstart]:checked', dlg)?.value;
+    const who = iso === todayIso() ? 'Today' : 'This day';
+    if (st) $('[data-start-say]', dlg).textContent = st === iso ? `${who} is Day 1 of this period.` : `${who} is Day ${diffDays(parse(st), parse(iso)) + 1}. Any day before it that isn’t logged is filled in as a period day.`;
+  };
+  syncPicker();
   dlg.addEventListener('change', (ev) => {
+    if (ev.target.name === 'flow' || ev.target.name === 'pstart') syncPicker();
     if (ev.target.name === 'flow') {
       const heavy = ev.target.value === 'heavy';
       expr(sheetMate, heavy ? 'care' : ev.target.value === 'none' ? 'idle' : 'happy');
@@ -406,6 +443,7 @@ function openDay(iso) {
     dlg.close();
     if (await confirmDialog({ title: 'Delete this day?', body: `This removes everything logged for ${niceDate(iso)}.`, ok: 'Delete', danger: true })) {
       store.deleteDay(iso);
+      syncReminder();
       toast('Deleted. That day is clear now.', { e: 'idle', kind: 'nod' });
       route();
     }
@@ -417,6 +455,10 @@ function openDay(iso) {
     const symptoms = f.getAll('sym');
     const entry = { flow, symptoms, mood: f.get('mood') || null, note: (f.get('note') || '').trim() };
     store.saveDay(iso, entry);
+    // 1.8.0: she said which day her period started → Day 1 is that date, earlier unlogged days get filled in
+    const start = f.get('pstart');
+    if (PERIOD_FLOWS.includes(flow) && start) store.setPeriodStart(iso, start);
+    syncReminder();
     dlg.close();
     afterSave(iso, entry, t);
   });
@@ -511,7 +553,7 @@ function calendarHTML() {
     const label = [
       d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }),
       di === iso ? 'today' : '',
-      period ? `period day, ${e.flow} flow` : e && e.flow === 'spotting' ? 'spotting' : '',
+      period ? (e.flow === 'unlogged' ? 'period day, flow not logged' : `period day, ${e.flow} flow`) : e && e.flow === 'spotting' ? 'spotting' : '',
       maybe ? 'possible period start (estimate)' : '',
       di === exp ? 'your expected start date' : '',
       extra ? 'has notes or symptoms' : '',
@@ -534,6 +576,7 @@ function calendarHTML() {
     </div>
     <ul class="legend" style="margin-top:12px">
       <li class="fill-key"><span class="fk" data-flow="spotting"></span><span class="fk" data-flow="light"></span><span class="fk" data-flow="medium"></span><span class="fk" data-flow="heavy"></span>Filled by flow: spotting → heavy</li>
+      ${Object.values(store.get().days).some((x) => x.flow === 'unlogged') ? '<li class="fill-key"><span class="fk" data-flow="unlogged"></span>Period day, flow not logged</li>' : ''}
       <li><span class="bead w"></span>Possible start ~</li>
       <li><span class="star-key" aria-hidden="true">★</span>Your expected date</li>
       <li><span class="bead t"></span>Today</li>
@@ -836,13 +879,14 @@ function more() {
   main.innerHTML = `
   <section class="page more-page">
     <div class="page-head"><div><p class="eyebrow">${ICONS.more.replace('<svg ', '<svg width="18" height="18" ')}More</p><h1>Everything else</h1>
-      <p>The health guide, period products, and your settings.</p></div></div>
+      <p>The health guide, period products, how the app works, and your settings.</p></div></div>
     <ul class="more-list card" style="--i:1">
-      ${row('#/guide', ICONS.guide, 'Health guide', 'Periods, pain, PMS and when to see someone')}
+      ${row('#/guide', '<span class="more-emoji">🌸</span>', 'For you', 'The health guide: periods, pain, PMS and when to see someone')}
       ${row('#/guide/partners', '<span class="more-emoji">👋</span>', 'For guys & partners', 'Understand periods and how to help · Partner Academy')}
       ${row('#/products', ICONS.bag, 'Period products', 'Pads, tampons, cups and period underwear near you')}
     </ul>
     <ul class="more-list card" style="--i:2">
+      ${row('#/howto', '<span class="more-emoji">🧭</span>', 'How Puffkin works', 'Every feature explained: logging, the calendar, mates, games and your data')}
       ${row('#/settings', ICONS.settings, 'Settings', `Mates, vibe, sounds and your data · ${esc(t.mate)} today`)}
       ${row('#/feedback', '<span class="more-emoji">💌</span>', 'Send feedback', 'Ideas, bugs, kind words')}
       ${row('#/about', '<span class="more-emoji">🌱</span>', `About ${esc(STUDIO.name)}`, 'Who made Puffkin')}
@@ -892,9 +936,10 @@ function settings() {
           <div class="seg">${seg('motion', 'system', 'Follow my device')}${seg('motion', 'playful', 'Playful')}${seg('motion', 'minimal', 'Minimal')}</div>
           <p class="hint" style="margin-top:8px">Minimal turns off bounces, hover pops, floating hearts, confetti and page transitions. “Follow my device” uses your system’s reduce-motion setting${mq.matches ? ' (currently on)' : ''}. The Simple vibe always uses minimal motion.</p>
         </fieldset>
-        ${sw2('buddy', 'Corner buddy', 'Your mate hangs out in the bottom-right corner doing little activities. Hidden in the Simple vibe.')}
+        ${sw2('buddy', 'Corner buddy', 'Your mate hangs out with you: in the middle of the bottom bar on phones, in the corner on bigger screens. Hidden in the Simple vibe.')}
         ${sw2('solid', 'Solid surfaces', 'Turns off the see-through blur on navigation bars for easier reading.')}
-        ${sw2('nudge', 'Gentle “log today?” nudge', 'Your mate asks on the Today screen if nothing is logged yet. No notifications.')}
+        ${sw2('nudge', 'Gentle “log today?” nudge', 'Your mate asks on the Today screen if nothing is logged yet.')}
+        ${IS_APP ? sw2('reminders', 'Period day reminders', 'During your period, if a day isn’t logged by midday, your mate sends one gentle reminder. Made on this phone, nothing is sent anywhere.') : ''}
         <div class="field" style="margin-top:14px"><label for="name">What should your mates call you? <span class="muted small">(optional)</span></label>
           <div class="ob-name-row"><input type="text" id="name" name="name" maxlength="30" value="${esc(s.name)}" placeholder="Leave blank to skip" autocomplete="off">
           <button type="button" class="btn ghost" data-nickname aria-label="Give me a random cute nickname" title="Random cute nickname">🎲</button></div></div>
@@ -902,7 +947,7 @@ function settings() {
         <fieldset class="field"><legend>Week starts on</legend><div class="seg">${seg('weekStart', 1, 'Monday')}${seg('weekStart', 0, 'Sunday')}${seg('weekStart', 6, 'Saturday')}</div></fieldset>
         <div class="btn-row"><button class="btn ghost small" data-replay-intro>👋 Replay welcome</button><a class="btn ghost small" href="#/feedback">💬 Send feedback</a><a class="btn ghost small" href="#/about">💛 About</a></div>
         <p class="small muted" style="margin-top:10px">Puffkin by <a href="#/about">${esc(STUDIO.name)}</a> · <a href="#/terms">Terms of Use</a> · <a href="#/privacy">Privacy Policy</a></p>
-        <div class="notice" style="margin-top:12px">${ICONS.moon}<p class="small"><strong>Reminders</strong> aren’t part of the website yet. They’re planned for the app version, where notifications can work reliably.</p></div>
+        ${IS_APP ? '' : `<div class="notice" style="margin-top:12px">${ICONS.moon}<p class="small"><strong>Reminders</strong> are only in the Android app, where notifications work reliably. On the website, Today asks whether you want to log when a period day is still empty.</p></div>`}
       </div>
       <div class="card stitched">
         <h2>Your data & privacy</h2>
@@ -1106,6 +1151,7 @@ document.addEventListener('change', async (ev) => {
   if (el.name === 'gender') { store.setSetting('gender', el.value); toast('Nickname style saved. Tap 🎲 for a new nickname.'); }
   if (el.name === 'solid') { store.setSetting('solid', el.checked); applyTheme(); toast(el.checked ? 'Solid surfaces on.' : 'See-through surfaces back on.'); }
   if (el.name === 'nudge') { store.setSetting('nudge', el.checked); toast('Saved.'); }
+  if (el.name === 'reminders') { store.setSetting('reminders', el.checked); syncReminder(); toast(el.checked ? 'Reminders on.' : 'Reminders off.'); }
   if (el.name && el.name.startsWith('snd-')) {
     const so = { ...SOUND_DEFAULTS, ...(store.get().settings.sound || {}) };
     const key = el.name.slice(4);
@@ -1181,6 +1227,13 @@ applyTheme();
 renderNav();
 window.addEventListener('hashchange', route);
 route();
+// when the splash hands over, play the page's entrance again so it arrives as the splash melts away
+window.addEventListener('puffkin:arrive', () => {
+  const pg = main.querySelector('.page');
+  if (!pg) return;
+  pg.classList.remove('enter', 'enter-tab'); void pg.offsetWidth; pg.classList.add('enter');
+});
+syncReminder(); // keep the period-day reminder in step with what's logged (app only)
 runSplash(currentTheme()).then(() => {
   if (!store.get().settings.onboarded) startOnboarding(() => { applyTheme(); renderNav(); route(); });
 });

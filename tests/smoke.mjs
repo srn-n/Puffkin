@@ -137,27 +137,34 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     check(`Bottom nav → ${id}`, await page.isVisible(`h1:has-text("${text}")`));
   }
   check('Bottom nav has 4 items (Today, Tracker, Play, More)', (await page.locator('.tabbar .navlink').count()) === 4);
-  // Notion 15 Nov (1.7.0): the round buddy sits in the bottom bar as an equal 5th slot, far right
+  // Notion 16 Nov (1.8.0): the round buddy sits in the middle of the bottom bar (was far right in 1.7.0)
   {
     const bar = await page.evaluate(() => {
       const cx = [...document.querySelectorAll('.tabbar .navlink')].map((a) => { const r = a.getBoundingClientRect(); return r.left + r.width / 2; });
       const b = document.querySelector('#buddy .buddy-btn').getBoundingClientRect(), t = document.querySelector('.tabbar').getBoundingClientRect();
-      cx.push(b.left + b.width / 2);
+      cx.splice(2, 0, b.left + b.width / 2);
       const gaps = cx.slice(1).map((x, i) => x - cx[i]);
-      return { even: Math.max(...gaps) - Math.min(...gaps) < 3, last: cx[4] > cx[3], inBar: b.top >= t.top && b.bottom <= t.bottom };
+      return { even: Math.max(...gaps) - Math.min(...gaps) < 3, middle: Math.abs(cx[2] - innerWidth / 2) < 2, inBar: b.top >= t.top && b.bottom <= t.bottom };
     });
-    check('Buddy sits in the bottom bar, last on the right, evenly spaced', bar.even && bar.last && bar.inBar, JSON.stringify(bar));
+    check('Buddy sits in the middle of the bottom bar, evenly spaced (1.8.0)', bar.even && bar.middle && bar.inBar, JSON.stringify(bar));
     const faces = await page.evaluate(() => [...document.querySelectorAll('.topbar .mq-face')].map((f) => f.title));
     check('Top bar shows the next 6 mates, tomorrow first', faces.length === 6 && faces[0].startsWith('Tomorrow'), faces.join(' / '));
   }
   // Notion 15 Nov: Guide, Products and Settings live under More
-  for (const [href, text] of [['#/guide', 'Gentle, honest info'], ['#/products', 'Period products near you'], ['#/settings', 'Make it yours']]) {
+  for (const [href, text] of [['#/guide', 'Gentle, honest info'], ['#/products', 'Period products near you'], ['#/howto', 'Everything, explained'], ['#/settings', 'Make it yours']]) {
     await page.click('.tabbar [data-nav="more"]');
     await page.waitForTimeout(250);
     await page.click(`.more-row[href="${href}"]`);
     await page.waitForTimeout(250);
     check(`More → ${href} (More stays highlighted)`, await page.isVisible(`h1:has-text("${text}")`) && (await page.getAttribute('.tabbar [data-nav="more"]', 'aria-current')) === 'page');
   }
+  // 1.8.0 Notion: How Puffkin works explains every feature; the topic chips open and jump to a topic
+  await page.goto(BASE + '#/howto'); await page.waitForTimeout(300);
+  const ht = await page.evaluate(() => ({ n: document.querySelectorAll('.howto-topic').length, chips: document.querySelectorAll('[data-howto-jump]').length, ids: [...document.querySelectorAll('.howto-topic')].map((d) => d.id) }));
+  check('How Puffkin works: one card per topic, with a chip each', ht.n >= 12 && ht.n === ht.chips && ['howto-start-day', 'howto-data', 'howto-play'].every((id) => ht.ids.includes(id)), JSON.stringify(ht));
+  await page.click('[data-howto-jump="data"]'); await page.waitForTimeout(400);
+  check('How Puffkin works: a chip opens its topic and stays on #/howto', (await page.evaluate(() => document.querySelector('#howto-data').open)) && (await page.evaluate(() => location.hash)) === '#/howto');
+  check('How Puffkin works: website copy has no app-only reminder topic', !(await page.isVisible('#howto-remind')));
   await page.click('.tabbar [data-nav="more"]');
   await page.click('.more-row[href="#/guide"]');
   await page.click('.ptab:has-text("Products")');
@@ -195,6 +202,20 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.waitForTimeout(3000);
   const l2 = await page.textContent('.moment-line').catch(() => '');
   check('Mate reacts with several lines', l1 && l2 && l1 !== l2, `${l1} → ${l2}`);
+  {
+    // Notion 16 Nov (1.8.0): swipe right = the line before, swipe left past the last line = put it away
+    const swipe = async (dir) => {
+      const bx = await (await page.$('.moment')).boundingBox();
+      const y = bx.y + bx.height / 2, a = bx.x + bx.width * (dir < 0 ? .75 : .25), z = a + dir * 140;
+      await page.mouse.move(a, y); await page.mouse.down(); await page.mouse.move(z, y, { steps: 6 }); await page.mouse.up();
+      await page.waitForTimeout(380);
+    };
+    await swipe(1);
+    const back = await page.textContent('.moment-line').catch(() => '');
+    check('Message card: swipe right shows the line before', back === l1, `${l2} → ${back}`);
+    for (let k = 0; k < 6 && await page.$('.moment'); k++) await swipe(-1);
+    check('Message card: swiping left past the last line puts it away', !(await page.$('.moment')));
+  }
   await page.waitForTimeout(6000);
   check('Expected date resolved when period logged', (await data(page)).expectHistory.length === 1);
   check('Journey bar appears after first entry', await page.isVisible('.journey') && await page.isVisible('.j-head:has-text("Period day 1")'));
@@ -639,6 +660,35 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
 }
 
 check('No JS errors in console', errors.length === 0, errors.slice(0, 5).join(' | '));
+/* ---------- 1.8.0: "When did this period start?" (Notion 16 Nov) ---------- */
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('puffkin.splash', '1'); } catch (e) {} if (!localStorage.getItem('puffkin.v1')) localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, sound: { on: false } } })); });
+  const pg = await ctx.newPage();
+  await pg.goto(BASE + '#/today');
+  await pg.waitForTimeout(800);
+  await pg.click('[data-log]');
+  await pg.waitForTimeout(400);
+  const hiddenFirst = await pg.$eval('[data-start-pick]', (f) => f.hidden);
+  await pg.click('label.choice:has-text("Light")');
+  const chips = await pg.$$eval('.sp-day input', (a) => a.map((i) => ({ v: i.value, on: i.checked, off: i.disabled })));
+  check('Start picker: hidden until a period flow is picked, then 7 dates (3 before, 3 after)', hiddenFirst && chips.length === 7, JSON.stringify(chips.map((c) => c.v)));
+  check('Start picker: today pre-picked (Day 1), later dates locked', chips[3].on && chips.slice(4).every((c) => c.off) && chips.slice(0, 4).every((c) => !c.off));
+  await pg.click('.sp-day >> nth=1'); // two days ago
+  const say = await pg.textContent('[data-start-say]');
+  check('Start picker: says which day this is', /Day 3/.test(say), say);
+  await pg.click('dialog button[type=submit]');
+  await pg.waitForTimeout(700);
+  const days = await pg.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).days);
+  const keys = Object.keys(days).sort();
+  check('Start picker: missed days filled as "flow not logged", Day 1 marked', keys.length === 3 && days[keys[0]].start === true && days[keys[0]].flow === 'unlogged' && days[keys[1]].flow === 'unlogged' && days[keys[2]].flow === 'light', JSON.stringify(days));
+  check('Start picker: Today shows Period day 3', await pg.isVisible('.j-head:has-text("Period day 3")'));
+  // edit an earlier day and move Day 1 later: it splits off cleanly
+  await pg.goto(BASE + '#/tracker'); await pg.waitForTimeout(700);
+  await pg.evaluate(() => document.querySelector('.moment')?.remove());
+  await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r[0]).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed`);

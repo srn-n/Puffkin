@@ -2,7 +2,7 @@
 // little time-of-day activities (sipping tea, watering, reading, snoozing).
 // Tap it for a chat and quick actions. Hidden in the "Simple" vibe.
 import { store } from './store.js';
-import { $, esc, mate, expr, currentTheme, vibe, lively, motionOn } from './ui.js';
+import { $, esc, mate, expr, currentTheme, vibe, lively, motionOn, genie, genieOpen, catchIt } from './ui.js';
 import { react, burst, setProp } from './characters.js';
 import { timeOfDay, BUDDY, buddyLine } from './lines.js';
 
@@ -10,19 +10,6 @@ let loop = null;
 
 // Closing the chat: the panel is sucked down into the buddy like a macOS window minimising into the
 // Dock (narrows first, then slides in), instead of just disappearing. Reduced motion: instant.
-function genie(node, target) {
-  const p = node.getBoundingClientRect();
-  const dx = (target.left + target.width / 2) - (p.left + p.width / 2), dy = (target.top + target.height / 2) - (p.top + p.height / 2);
-  return node.animate([
-    { transform: 'none', opacity: 1, offset: 0 },
-    { transform: `translate(${dx * 0.06}px, ${dy * 0.04}px) scale(1.03, .97)`, opacity: 1, offset: 0.12 },
-    { transform: `translate(${dx * 0.3}px, ${dy * 0.35}px) scale(.66, .78)`, opacity: 1, offset: 0.45 },
-    { transform: `translate(${dx * 0.78}px, ${dy * 0.82}px) scale(.22, .3)`, opacity: 0.8, offset: 0.8 },
-    { transform: `translate(${dx}px, ${dy}px) scale(.06, .08)`, opacity: 0, offset: 1 },
-  ], { duration: 560, easing: 'cubic-bezier(.45, 0, .3, 1)' }); // 1.6.0: moves from the first frame, glides in, settles softly
-}
-const catchIt = (btn) => btn?.isConnected && btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12, .9)' }, { transform: 'scale(.96, 1.05)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' });
-
 function closePanel(el, after) {
   const panel = el.querySelector('.buddy-panel');
   const btn = el.querySelector('.buddy-btn');
@@ -89,6 +76,7 @@ export function renderBuddy() {
     if (!open) { closePanel(el); return; }
     panel.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
+    if (motionOn() && panel.animate) genieOpen(panel, btn.getBoundingClientRect()); // 1.8.0: grows out of the buddy, like a macOS window
     const svg = btn.querySelector('.mate');
     {
       el.querySelector('.buddy-say').textContent = buddyLine(t, vibe());

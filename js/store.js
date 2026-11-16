@@ -3,15 +3,16 @@
 // Nothing is sent to any server. Clearing site data deletes it.
 
 const KEY = 'puffkin.v1';
-const FLOWS = ['spotting', 'light', 'medium', 'heavy'];
-export const PERIOD_FLOWS = ['light', 'medium', 'heavy'];
+// 'unlogged' (1.8.0) = a period day whose flow wasn't logged: filled in when she says which day of her period it is
+const FLOWS = ['spotting', 'light', 'medium', 'heavy', 'unlogged'];
+export const PERIOD_FLOWS = ['light', 'medium', 'heavy', 'unlogged'];
 
 const DEFAULT = () => ({
   version: 1,
-  days: {}, // 'YYYY-MM-DD' -> { flow, symptoms:[], mood, note }
+  days: {}, // 'YYYY-MM-DD' -> { flow, symptoms:[], mood, note, start? } (start: true = Day 1 of a period, set by her)
   settings: {
     theme: 'mochi', themeMode: 'daily', vibe: 'engaging', onboarded: false, buddy: true,
-    motion: 'system', solid: false, name: '', gender: '', weekStart: 1, nudge: true,
+    motion: 'system', solid: false, name: '', gender: '', weekStart: 1, nudge: true, reminders: true,
     outfit: { hat: 'none', glasses: 'none', neck: 'none', glam: 'none' },
     country: '',
     sound: { on: true, volume: 60, ui: true, mates: true, games: true, celebrate: true, vibrate: true },
@@ -48,6 +49,7 @@ function cleanEntry(v) {
     mood: oneOf(v.mood, MOOD_IDS, null),
     note: str(v.note, 500),
   };
+  if (v.start === true && PERIOD_FLOWS.includes(e.flow)) e.start = true;
   return e.flow || e.symptoms.length || e.mood || e.note ? e : null;
 }
 function sanitize(raw) {
@@ -64,7 +66,7 @@ function sanitize(raw) {
     theme: oneOf(s.theme, THEME_IDS, 'mochi'), themeMode: oneOf(s.themeMode, ['daily', 'pinned'], 'daily'),
     vibe: oneOf(s.vibe, ['engaging', 'funny', 'hybrid', 'simple'], 'engaging'), onboarded: s.onboarded === true,
     buddy: s.buddy !== false, motion: oneOf(s.motion, ['system', 'playful', 'minimal'], 'system'), solid: s.solid === true,
-    name: str(s.name, 30), gender: oneOf(s.gender, ['', 'female', 'male'], ''), weekStart: oneOf(s.weekStart, [0, 1, 6], 1), nudge: s.nudge !== false,
+    name: str(s.name, 30), gender: oneOf(s.gender, ['', 'female', 'male'], ''), weekStart: oneOf(s.weekStart, [0, 1, 6], 1), nudge: s.nudge !== false, reminders: s.reminders !== false,
     outfit: Object.fromEntries(['hat', 'glasses', 'neck', 'glam'].map((p) => [p, word(o[p]) ? o[p] : 'none'])),
     country: typeof s.country === 'string' && /^[a-z]{2,6}$/.test(s.country) ? s.country : '',
     sound: (() => { const so = isObj(s.sound) ? s.sound : {}; return { on: so.on !== false, volume: Math.round(num(typeof so.volume === 'number' ? so.volume : 60, 0, 100)), ui: so.ui !== false, mates: so.mates !== false, games: so.games !== false, celebrate: so.celebrate !== false, vibrate: so.vibrate !== false }; })(),
@@ -151,11 +153,29 @@ export const store = {
       mood: entry.mood || null,
       note: (entry.note || '').slice(0, 500),
     };
+    const old = state.days[iso];
+    if (old && old.start && PERIOD_FLOWS.includes(clean.flow)) clean.start = true; // keep her "Day 1" mark
     if (!clean.flow && !clean.symptoms.length && !clean.mood && !clean.note) delete state.days[iso];
     else state.days[iso] = clean;
     save();
   },
   deleteDay(iso) { delete state.days[iso]; save(); },
+  /**
+   * She says her period started on `startIso` and `iso` is a day of it (1.8.0). Marks startIso as Day 1,
+   * fills the days in between that aren't period days yet as "flow not logged", and clears any other Day 1
+   * mark inside the range, so Day 1, Day 2… counting and the estimates follow what she said.
+   */
+  setPeriodStart(iso, startIso) {
+    if (!validIso(iso) || !validIso(startIso) || startIso > iso) return;
+    for (let d = parse(startIso); fmt(d) <= iso; d = addDays(d, 1)) {
+      const k = fmt(d), e = state.days[k];
+      if (k === iso && !(e && PERIOD_FLOWS.includes(e.flow))) continue; // today's own flow comes from her log
+      if (!e) state.days[k] = { flow: 'unlogged', symptoms: [], mood: null, note: '' };
+      else if (!PERIOD_FLOWS.includes(e.flow)) e.flow = 'unlogged';
+      if (k === startIso) state.days[k].start = true; else delete state.days[k].start;
+    }
+    save();
+  },
   logRange(startIso, endIso, flow = 'medium') {
     let d = parse(startIso);
     const end = parse(endIso);
@@ -265,6 +285,11 @@ export const diffDays = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMon
 export const niceDate = (iso, opts = { weekday: 'short', month: 'short', day: 'numeric' }) => parse(iso).toLocaleDateString(undefined, opts);
 
 /* ---------------- cycle maths ---------------- */
+/** Which period (if any) a day belongs to, and its day number in it. */
+export function periodDay(iso, periods = getPeriods()) {
+  for (const p of periods) if (iso >= p.start && iso <= p.end) return { period: p, n: diffDays(parse(p.start), parse(iso)) + 1 };
+  return null;
+}
 export function isPeriodDay(entry) { return !!entry && PERIOD_FLOWS.includes(entry.flow); }
 
 /** Group logged period days into periods. A single missing day doesn't split a period. */
@@ -280,7 +305,7 @@ function computePeriods(days) {
   const periods = [];
   for (const iso of dates) {
     const last = periods[periods.length - 1];
-    if (last && diffDays(parse(last.end), parse(iso)) <= 2) { last.end = iso; last.days.push(iso); }
+    if (last && !days[iso].start && diffDays(parse(last.end), parse(iso)) <= 2) { last.end = iso; last.days.push(iso); }
     else periods.push({ start: iso, end: iso, days: [iso] });
   }
   periods.forEach((p, i) => {

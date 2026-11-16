@@ -2,7 +2,7 @@
 
 App: **Puffkin: Cute Period Tracker** · package `com.simplymadestudio.puffkin` (permanent once uploaded) · version 1.5.0 (versionCode 2).
 
-The app is the website bundled with Capacitor 8. It has **no INTERNET permission**: the only permission is `VIBRATE`.
+The app is the website bundled with Capacitor 8. It has **no INTERNET permission**. Since 1.8.0 the permissions are `VIBRATE`, plus `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` and `WAKE_LOCK` for the optional on-phone period reminder (from `@capacitor/local-notifications`). `SCHEDULE_EXACT_ALARM` is removed in the manifest, so no exact-alarm declaration is needed.
 Everything a person logs stays in the app's own storage on their phone.
 
 ## 1. The upload key
@@ -32,7 +32,7 @@ fails if the INTERNET permission ever creeps back in. No GitHub secrets are need
 
 ## 3. Check before uploading
 
-- Permissions: `aapt2 dump permissions PuffkinApp\Puffkin-1.5.0.apk` → only `android.permission.VIBRATE`
+- Permissions: `aapt2 dump permissions PuffkinApp\Puffkin-<ver>.apk` → VIBRATE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, WAKE_LOCK (no INTERNET, no SCHEDULE_EXACT_ALARM)
   (plus androidx's internal `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, which is normal). No `INTERNET`.
 - Signature: `apksigner verify --print-certs PuffkinApp\Puffkin-1.5.0.apk` shows your upload key.
 - **On a real phone** (install the APK, or Android Studio → Run):

@@ -198,6 +198,15 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.8.0 — start-day picker, period reminders, how-it-works guide
+
+- **“When did this period start?”** When you log bleeding, pick Day 1 from a row of dates (three before, three after, never in the future). Missed days in between are filled as **“Period day (flow not logged)”**, striped on the calendar, so the day count stays right.
+- **Period day reminders (Android app only).** During a period, if a day isn't logged by midday, your mate sends one gentle notification. Made on the phone, nothing sent anywhere, off in Settings. Inexact scheduling, so no exact-alarm permission.
+- **How Puffkin works.** A new page under More explains every feature in plain steps, with topic chips that jump to each one.
+- **Back goes back.** In the app, Back returns to the page you came from. The health guide row in More is now **For you**.
+- **Buddy in the middle of the bottom bar**, and its message cards grow out of it: tap or swipe left for the next line, swipe right to go back, swipe past the end to close.
+- **Softer opening.** The loading screen melts away and the bars slide in.
+
 ## 1.7.0 — buddy in the bar, who's coming next
 
 - **The round buddy now lives in the bottom bar**, last on the right, with every tab evenly spaced. Its chat still pops up above it.

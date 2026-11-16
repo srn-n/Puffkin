@@ -48,6 +48,7 @@ export const FLOW_ICON = {
   light: `<svg viewBox="0 0 34 30" aria-hidden="true">${D(17, 15)}</svg>`,
   medium: `<svg viewBox="0 0 34 30" aria-hidden="true">${D(11, 15)}${D(23, 15)}</svg>`,
   heavy: `<svg viewBox="0 0 34 30" aria-hidden="true">${D(8, 17, .85)}${D(17, 12, .85)}${D(26, 17, .85)}</svg>`,
+  unlogged: '<svg viewBox="0 0 34 30" aria-hidden="true"><path d="M17 5c4 6 8 10 8 14a8 8 0 0 1-16 0c0-4 4-8 8-14z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3 2.6"/></svg>',
 };
 export const MINI_DROP = '<svg viewBox="0 0 8 9" aria-hidden="true"><path d="M4 .5c2.2 2.5 3.4 4.2 3.4 5.5a3.4 3.4 0 0 1-6.8 0C.6 4.7 1.8 3 4 .5z" fill="currentColor"/></svg>';
 

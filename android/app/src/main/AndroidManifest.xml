@@ -47,4 +47,9 @@
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <!-- VIBRATE lets each mate buzz when you touch it (Settings → Sounds & vibration can turn it off). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 1.8.0, period-day reminders (Settings → Period day reminders can turn them off), all on the phone:
+         POST_NOTIFICATIONS shows the reminder (Android asks once), RECEIVE_BOOT_COMPLETED puts a scheduled
+         reminder back after a restart, WAKE_LOCK lets it fire while the phone sleeps. These come from the
+         LocalNotifications plugin. Exact alarms aren't needed (reminders are inexact), so that one is removed. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>
