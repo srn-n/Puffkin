@@ -18,6 +18,17 @@ fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 const check = (name, ok, extra = '') => { results.push([ok, name]); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? ' — ' + extra : ''}`); };
 
+// 1.9.0: index.html asks for every module at once (modulepreload), so the loading screen isn't held up by a
+// level-by-level import waterfall. Keep the list in step with js/.
+{
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const listed = new Set([...html.matchAll(/<link rel="modulepreload" href="js\/([a-z-]+\.js)">/g)].map((m) => m[1]));
+  const mods = fs.readdirSync(path.join(root, 'js')).filter((f) => f.endsWith('.js') && f !== 'preload.js');
+  const missing = mods.filter((m) => !listed.has(m)), extra = [...listed].filter((m) => !mods.includes(m));
+  check('Opening: every JS module is modulepreloaded (none missing, none stale)', !missing.length && !extra.length, JSON.stringify({ missing, extra }));
+}
+
 const browser = await pw[ENGINE].launch();
 console.log(`Engine: ${ENGINE} ${browser.version()}`);
 const errors = [];
@@ -164,6 +175,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   check('How Puffkin works: one card per topic, with a chip each', ht.n >= 12 && ht.n === ht.chips && ['howto-start-day', 'howto-data', 'howto-play'].every((id) => ht.ids.includes(id)), JSON.stringify(ht));
   await page.click('[data-howto-jump="data"]'); await page.waitForTimeout(400);
   check('How Puffkin works: a chip opens its topic and stays on #/howto', (await page.evaluate(() => document.querySelector('#howto-data').open)) && (await page.evaluate(() => location.hash)) === '#/howto');
+  check('Opening: the website does not use the app-only launch mint', !(await page.evaluate(() => document.documentElement.classList.contains('boot-ground'))));
   check('How Puffkin works: website copy has no app-only reminder topic', !(await page.isVisible('#howto-remind')));
   await page.click('.tabbar [data-nav="more"]');
   await page.click('.more-row[href="#/guide"]');

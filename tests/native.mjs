@@ -197,6 +197,7 @@ for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/mor
   await page.goto(BASE + '#/howto');
   await page.waitForTimeout(700);
   const h = await page.evaluate(() => ({ remind: !!document.querySelector('#howto-remind'), data: document.querySelector('#howto-data')?.textContent || '' }));
+  check('Opening: the app starts on the launch-screen mint (html.boot-ground)', await page.evaluate(() => document.documentElement.classList.contains('boot-ground')));
   check('App guide: has the reminders topic and app wording for backups', h.remind && h.data.includes('Uninstalling the app'), JSON.stringify({ remind: h.remind }));
   await ctx.close();
 }

@@ -321,7 +321,19 @@ await scenario('Loading screen: shows ~5s with studio credit, then leaves', asyn
   if (!/Simply Made Studio/.test(credit)) notes.push('no studio credit');
   if ((await page.locator('#splash .sp-mate').count()) !== 7) notes.push('family parade missing');
   await page.screenshot({ path: 'tests/screens/splash-mid.png' });
+  // 1.9.0: every piece starts on the same frame (hero pop, logo drop, progress bar), and the page under it holds still
+  await page.waitForSelector('#splash.lively');
+  const sync = await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => a.ready.catch(() => {})));
+    const t = (sel) => document.getAnimations().filter((a) => a.effect?.target?.matches?.(sel)).map((a) => a.startTime ?? -1);
+    const all = [...t('#splash .sp-hero'), ...t('#splash .sp-logo span'), ...t('#splash .sp-bar i')].filter((x) => x >= 0);
+    const held = document.getAnimations().filter((a) => a.effect?.target?.closest?.('#main')).every((a) => getComputedStyle(a.effect.target).animationPlayState.includes('paused'));
+    return { spread: all.length ? Math.max(...all) - Math.min(...all) : 999, n: all.length, held, splashing: document.documentElement.classList.contains('splashing') };
+  });
+  if (!(sync.n >= 9 && sync.spread < 34)) notes.push(`splash pieces not started together: ${JSON.stringify(sync)}`);
+  if (!sync.splashing || !sync.held) notes.push(`page under the splash still animating: ${JSON.stringify(sync)}`);
   await page.waitForSelector('#splash', { state: 'detached', timeout: 8000 });
+  if (await page.evaluate(() => document.documentElement.classList.contains('splashing'))) notes.push('page animations still paused after the splash');
   const took = Date.now() - t0;
   notes.push(`gone after ${took}ms`);
   if (took < 4300 || took > 6500) notes.push('duration not ~5s');

@@ -4,6 +4,10 @@
   var r = document.documentElement;
   // The loading screen plays once per visit (per browser tab session).
   try { if (sessionStorage.getItem('puffkin.splash')) r.classList.add('no-splash'); } catch (e) { /* storage blocked */ }
+  // Android app (build-web.mjs adds this meta): Android's own launch screen is mint (#EEF6EC, colors.xml "ground"),
+  // so the loading screen starts on that exact colour and blends into today's colours when it begins to play.
+  var meta = document.querySelector('meta[name="puffkin-platform"]');
+  if (meta && meta.getAttribute('content') === 'app') r.classList.add('boot-ground');
   try {
     var DAYS = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango', 'mallow']; // Sun..Sat, same as themes.js
     var s = (JSON.parse(localStorage.getItem('puffkin.v1') || '{}') || {}).settings || {};

@@ -198,6 +198,13 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 24 Nov 2026 — smoother opening (version back to 1.0.0)
+
+- **Version is 1.0.0 (versionCode 1) until the first Google Play upload.** Puffkin hasn't been uploaded yet, so the internal 1.3–1.8 numbers were dropped.
+
+- **The opening animation starts sooner and runs smoothly from the first frame.** Every module is fetched at once (modulepreload), and the animation waits for the logo font and the first painted frames, so the mate, letters and progress bar all start together. The hidden page underneath holds still until the hand-off.
+- **No colour flash in the app.** The loading screen starts on the same mint as Android's launch screen and blends into today's colours as the mate pops in. The first launch starts on mint, not white.
+
 ## 1.8.0 — start-day picker, period reminders, how-it-works guide
 
 - **“When did this period start?”** When you log bleeding, pick Day 1 from a row of dates (three before, three after, never in the future). Missed days in between are filled as **“Period day (flow not logged)”**, striped on the calendar, so the day count stays right.

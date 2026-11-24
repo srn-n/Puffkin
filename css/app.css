@@ -1225,7 +1225,7 @@ html[data-motion-resolved="minimal"] #splash.calm * { transition: none !importan
 
 /* splash: themed to the day's mate */
 html.paint-pending #splash .sp-stage { opacity: 0; }
-html.paint-pending #splash { background: #fff; }
+html.paint-pending #splash { background: #EEF6EC; } /* 1.9.0: first launch starts on the launch-screen mint, never white */
 #splash .sp-stage { transition: opacity .25s ease; }
 .sp-toys { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .sp-toys span { position: absolute; left: var(--x); bottom: -40px; font-size: calc(26px * var(--s)); opacity: 0; animation: sp-toy 3.6s ease-in var(--d) infinite; }
@@ -1856,3 +1856,17 @@ html.arriving .page.enter { animation-duration: .7s; }
 .ht-emoji { font-size: 1.5rem; width: 1.8em; text-align: center; flex: none; }
 .howto-topic ol { margin: 0; padding: 0 18px 16px 44px; }
 .howto-topic li { margin-bottom: 8px; line-height: 1.5; }
+
+/* ---------- 1.9.0: opening animation in sync from the first frame ---------- */
+/* App only: a mint layer the same colour as Android's launch screen sits on top until the animation starts,
+   then melts away while the mate pops in, so launch screen → loading screen has no colour jump. */
+#splash::before { content: ''; position: absolute; inset: 0; background: #EEF6EC; opacity: 0; pointer-events: none; }  /* first child, so it sits under the stage */
+html.boot-ground #splash::before { opacity: 1; }
+html.boot-ground #splash.go::before { animation: sp-ground-off .55s ease-out forwards; }
+html.boot-ground #splash.calm::before { animation-duration: .2s; }
+@keyframes sp-ground-off { to { opacity: 0; } }
+/* The pieces that pop in are painted (invisibly) while the splash gets ready, so their first frame is not a stutter. */
+#splash.prep .sp-hero, #splash.prep .sp-mate, #splash.prep .sp-logo span { opacity: .001; }
+#splash .sp-hero, #splash .sp-mate { will-change: transform, opacity; }
+/* The page under the splash can't be seen, so its idle animations wait until the hand-off (no visible change). */
+html.splashing #main *, html.splashing #main *::before, html.splashing #main *::after { animation-play-state: paused !important; }
