@@ -53,9 +53,14 @@ Made by Simply Made Studio.
 | App icon | `icon-512.png` | 512×512 PNG, 32-bit |
 | Feature graphic | `feature-graphic-1024x500.png` | 1024×500 PNG/JPEG |
 | Phone screenshots | `screenshots/01…08.png` | 1080×2160, 2–8 required |
+| 7-inch tablet screenshots | `screenshots-tablet-7/*.png` (6) | 1200×1920; up to 8 |
+| 10-inch tablet screenshots | `screenshots-tablet-10/*.png` (6) | 1600×2560; Play's "10-inch tablet" slot also covers 11-inch tablets; up to 8 |
 
 Screenshots are made from the app bundle with sample data (`node scripts/make-store-art.mjs` with `npm run start:app`
 running). They show the real app. Retake them after visible changes.
+Phone set (24 Nov 2026): Today on Day 3 (with a striped "flow not logged" day), the log sheet with "When did this period
+start?", the calendar, Today between periods, Play, Dress Up, the health guide and For guys & partners. Tablet sets:
+Today, log sheet, calendar, Play, health guide, partners. All portrait, sample user "Ava", buddy in the bottom bar.
 
 ## App content answers
 

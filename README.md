@@ -243,7 +243,7 @@ The Android app is now set up as a proper Play Store app, the same way as Islam 
 - **Back button works like a real app:** it closes an open sheet first, goes from a game back to Play, from a guide page back to Guide, from Privacy back to Settings, from any tab back to Today, and on Today the app goes to the background.
 - **Edge-to-edge screens** (Android 15/16): the top bar, tab bar and sheets stay clear of the status bar and the gesture bar.
 - **Signed builds:** GitHub builds the app unsigned; it is signed only on your PC (`build-release.cmd`), so the upload key never leaves `PuffkinApp\keys` (changed in 1.5.0 to match Bouncy Calculator).
-- **Store kit:** `release/store/` has the listing text, App content answers, a 512 px icon, the 1024×500 feature graphic and 8 screenshots (`npm run store:art` remakes them).
+- **Store kit:** `release/store/` has the listing text, App content answers, a 512 px icon, the 1024×500 feature graphic, 8 phone screenshots and 6 each for 7- and 10-inch tablets (`npm run store:art` remakes them).
 
 Step-by-step (upload key, signing, phone checks, Play Console, closed test): **[release/PLAY-RELEASE.md](release/PLAY-RELEASE.md)**.
 

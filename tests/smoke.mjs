@@ -169,6 +169,16 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     await page.waitForTimeout(250);
     check(`More → ${href} (More stays highlighted)`, await page.isVisible(`h1:has-text("${text}")`) && (await page.getAttribute('.tabbar [data-nav="more"]', 'aria-current')) === 'page');
   }
+  // Tracker's quick button matches Today: "Edit today's log" once today has an entry
+  {
+    const t = new Date(); const ti = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    await page.evaluate((ti) => { const s = JSON.parse(localStorage.getItem('puffkin.v1')); s.days = s.days || {}; s.days[ti] = { flow: 'light', symptoms: [], mood: null, note: '' }; localStorage.setItem('puffkin.v1', JSON.stringify(s)); }, ti);
+    await page.goto(BASE + '#/tracker'); await page.reload(); await page.waitForTimeout(400);
+    const lbl = (await page.textContent('.cal-quick [data-log]')).trim();
+    check('Tracker: quick button says "Edit today" when today is logged', lbl.includes('Edit today'), lbl);
+    await page.evaluate((ti) => { const s = JSON.parse(localStorage.getItem('puffkin.v1')); delete s.days[ti]; localStorage.setItem('puffkin.v1', JSON.stringify(s)); }, ti);
+    await page.reload(); await page.waitForTimeout(300);
+  }
   // 1.8.0 Notion: How Puffkin works explains every feature; the topic chips open and jump to a topic
   await page.goto(BASE + '#/howto'); await page.waitForTimeout(300);
   const ht = await page.evaluate(() => ({ n: document.querySelectorAll('.howto-topic').length, chips: document.querySelectorAll('[data-howto-jump]').length, ids: [...document.querySelectorAll('.howto-topic')].map((d) => d.id) }));

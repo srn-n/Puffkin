@@ -614,7 +614,7 @@ function tracker(sub) {
       <div class="card">
         ${calendarHTML()}
         <div class="cal-quick">
-          <button class="btn" data-log="${todayIso()}">${ICONS.plus}Log today</button>
+          <button class="btn" data-log="${todayIso()}">${ICONS.plus}${store.getDay(todayIso()) ? 'Edit today' : 'Log today'}</button>
           <button class="btn ghost" data-range>${ICONS.edit}Log past dates</button>
           ${st.kind === 'period' || st.kind === 'period-maybe' ? `<button class="btn ghost" data-ended style="grid-column:1/-1">My period has ended</button>` : ''}
           <button class="btn ghost small" data-month="0" style="grid-column:1/-1">Jump to this month</button>

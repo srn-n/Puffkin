@@ -1,9 +1,13 @@
 // Makes the Google Play graphics in release/store/: icon-512.png, feature-graphic-1024x500.png and
-// phone screenshots (1080×2160) of the real app bundle with sample entries.
+// screenshots of the real app bundle with sample entries:
+//   screenshots/          phone, 1080×2160 (360×720 at 3×), 8 shots
+//   screenshots-tablet-7/ 7-inch tablet, 1200×1920 (600×960 at 2×), 6 shots
+//   screenshots-tablet-10/ 10-inch tablet (Play's slot for 10–11-inch), 1600×2560 (800×1280 at 2×), 6 shots
+// All portrait, inside Play's limits (each side 320–3840 px, long side at most 2× the short side).
 // Run: npm run start:app   (in another terminal, serves dist/ on :8766)
 //      node scripts/make-store-art.mjs [baseUrl]
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mateSVG } from '../js/characters.js';
@@ -12,8 +16,6 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(root, 'release/store');
-const SHOTS = join(OUT, 'screenshots');
-mkdirSync(SHOTS, { recursive: true });
 const BASE = process.argv[2] || 'http://127.0.0.1:8766/';
 const BG = '#EEF6EC';
 const uri = (s) => `data:image/svg+xml;base64,${Buffer.from(s).toString('base64')}`;
@@ -56,54 +58,79 @@ const browser = await chromium.launch();
   await page.close();
 }
 
-/* ---------- phone screenshots: 360×720 CSS px at 3× = 1080×2160 ---------- */
+/* ---------- screenshots: phone, 7-inch and 10-inch tablet ---------- */
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 function sampleDays(periodToday) {
-  // four past periods 27–29 days apart; with periodToday the newest one is in progress (day 2)
+  // four periods 27–29 days apart. With periodToday the newest one is in progress on Day 3: it started two days
+  // ago on a day that wasn't logged (striped "flow not logged" day), so the Day bar and calendar show that feature.
   const t = new Date(); t.setHours(12, 0, 0, 0);
-  const starts = periodToday ? [-85, -57, -29, -1] : [-104, -76, -48, -20];
+  const starts = periodToday ? [-86, -58, -30, -2] : [-104, -76, -48, -20];
   const days = {};
   const flows = ['medium', 'heavy', 'medium', 'light', 'light'];
   starts.forEach((o, i) => {
-    const n = periodToday && i === 3 ? 2 : 5;
+    const n = periodToday && i === 3 ? 3 : 5;
     for (let j = 0; j < n; j++) days[iso(add(t, o + j))] = { flow: flows[j], symptoms: j < 2 ? ['cramps'] : [], mood: j === 0 ? 'tired' : null, note: '' };
   });
-  days[iso(add(t, starts[3]))].note = 'Hot water bottle + early night.';
+  if (periodToday) {
+    days[iso(add(t, -2))] = { flow: 'unlogged', start: true, symptoms: [], mood: null, note: '' };
+    days[iso(add(t, -1))] = { flow: 'heavy', symptoms: ['cramps'], mood: 'tired', note: 'Hot water bottle + early night.' };
+    days[iso(t)] = { flow: 'medium', symptoms: ['cramps'], mood: null, note: '' };
+  }
   days[iso(add(t, starts[2] - 2))] = { flow: null, symptoms: ['bloating'], mood: 'tense', note: '' };
   if (!periodToday) days[iso(add(t, -3))] = { flow: null, symptoms: [], mood: 'happy', note: '' };
   return days;
 }
-const SHOTS_LIST = [
+// [file, hash, theme, period in progress, action]
+const PHONE = [
   ['01-today', '#/today', 'mochi', true],
-  ['02-tracker', '#/tracker', 'pudding', true],
-  ['03-today-cycle', '#/today', 'bingsu', false],
-  ['04-play', '#/play', 'macaron', false],
-  ['05-dressup', '#/play/dressup', 'dango', false],
-  ['06-guide', '#/guide/cramps', 'mallow', false],
-  ['07-partners', '#/guide/partners', 'yuzu', false],
-  ['08-snack', '#/play/snack', 'pudding', false],
+  ['02-log-start', '#/today', 'pudding', true, 'log'],
+  ['03-tracker', '#/tracker', 'bingsu', true, 'calendar'],
+  ['04-today-cycle', '#/today', 'macaron', false],
+  ['05-play', '#/play', 'dango', false],
+  ['06-dressup', '#/play/dressup', 'mallow', false],
+  ['07-guide', '#/guide/cramps', 'yuzu', false],
+  ['08-partners', '#/guide/partners', 'pudding', false],
 ];
-for (const [file, hash, theme, periodToday] of SHOTS_LIST) {
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 720 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
-  const state = {
-    version: 1, days: sampleDays(periodToday), demo: false,
-    settings: { onboarded: true, vibe: 'engaging', theme, themeMode: 'pinned', name: 'Ava', gender: 'girl', buddy: false, sound: { on: false } },
-    play: { stickers: [], days: [] },
-  };
-  await ctx.addInitScript((s) => {
-    try { sessionStorage.setItem('puffkin.splash', '1'); localStorage.setItem('puffkin.v1', s); } catch (e) {}
-  }, JSON.stringify(state));
-  const page = await ctx.newPage();
-  const morning = new Date(); morning.setHours(10, 0, 0, 0);
-  await page.clock.setFixedTime(morning); // daytime greeting and sky, whenever the script runs
-  await page.goto(BASE + hash);
-  await page.waitForTimeout(1600); // let the entrance animation settle
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: join(SHOTS, `${file}.png`) });
-  await ctx.close();
-  console.log('saved', file);
+const TABLET = [PHONE[0], PHONE[1], PHONE[2], PHONE[4], PHONE[6], PHONE[7]];
+const DEVICES = [
+  ['screenshots', { width: 360, height: 720 }, 3, PHONE],
+  ['screenshots-tablet-7', { width: 600, height: 960 }, 2, TABLET],
+  ['screenshots-tablet-10', { width: 800, height: 1280 }, 2, TABLET],
+];
+for (const [dir, viewport, scale, list] of DEVICES) {
+  const folder = join(OUT, dir);
+  rmSync(folder, { recursive: true, force: true }); // no stale shots from an older list
+  mkdirSync(folder, { recursive: true });
+  for (const [file, hash, theme, periodToday, action] of list) {
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, isMobile: true, hasTouch: true });
+    const state = {
+      version: 1, days: sampleDays(periodToday), demo: false,
+      settings: { onboarded: true, vibe: 'engaging', theme, themeMode: 'pinned', name: 'Ava', gender: 'female', buddy: true, nudge: false, reminders: false, sound: { on: false } },
+      play: { stickers: [], days: [] },
+    };
+    await ctx.addInitScript((s) => {
+      try { sessionStorage.setItem('puffkin.splash', '1'); localStorage.setItem('puffkin.v1', s); } catch (e) {}
+    }, JSON.stringify(state));
+    const page = await ctx.newPage();
+    const morning = new Date(); morning.setHours(10, 0, 0, 0);
+    await page.clock.setFixedTime(morning); // daytime greeting and sky, whenever the script runs
+    await page.goto(BASE + hash);
+    await page.waitForTimeout(1600); // let the entrance animation settle
+    if (action === 'log') { // the log sheet with the "When did this period start?" dates
+      await page.click(`[data-log="${iso(morning)}"]`);
+      await page.waitForTimeout(900);
+    } else if (action === 'calendar') { // the month grid, with the striped "flow not logged" day
+      await page.evaluate(() => { const h = document.querySelector('.cal-head'); window.scrollTo(0, h ? h.getBoundingClientRect().top + scrollY - 96 : 0); });
+    } else {
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    await page.evaluate(() => document.querySelectorAll('.moment').forEach((m) => m.remove())); // no chat card over the shot
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(folder, `${file}.png`) });
+    await ctx.close();
+    console.log('saved', dir, file);
+  }
 }
 await browser.close();
 console.log('Store art in release/store/');
