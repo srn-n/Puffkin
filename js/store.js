@@ -22,6 +22,10 @@ const DEFAULT = () => ({
   expected: null,        // { date: 'YYYY-MM-DD', setOn: 'YYYY-MM-DD' } — the user's own guess
   expectHistory: [],     // [{ expected, actual, diff }] — how guesses compared with reality
   demo: false,
+  // 1.0.0 notifications (app only): when things happened, so the on-phone schedule can be rebuilt any time.
+  // seen = last time the app was opened (ms); log = the last day she saved and when (ms);
+  // ended = Day 1 of the period she said has ended; edu = first date of the monthly partner-education notes.
+  notify: { seen: 0, log: null, ended: null, edu: null },
 });
 
 /* ---------------- validation: never trust stored or imported data ---------------- */
@@ -96,6 +100,13 @@ function sanitize(raw) {
   out.expected = isObj(raw.expected) && validIso(raw.expected.date) ? { date: raw.expected.date, setOn: validIso(raw.expected.setOn) ? raw.expected.setOn : raw.expected.date } : null;
   out.expectHistory = Array.isArray(raw.expectHistory) ? raw.expectHistory.filter((h) => isObj(h) && validIso(h.expected) && validIso(h.actual) && Number.isFinite(h.diff)).slice(-24).map((h) => ({ expected: h.expected, actual: h.actual, diff: Math.round(num(h.diff, -400, 400)) })) : [];
   out.demo = raw.demo === true;
+  const nt = isObj(raw.notify) ? raw.notify : {};
+  out.notify = {
+    seen: Math.round(num(nt.seen, 0, 1e14)),
+    log: isObj(nt.log) && validIso(nt.log.iso) ? { iso: nt.log.iso, at: Math.round(num(nt.log.at, 0, 1e14)) } : null,
+    ended: validIso(nt.ended) ? nt.ended : null,
+    edu: validIso(nt.edu) ? nt.edu : null,
+  };
   return out;
 }
 
@@ -145,6 +156,12 @@ export const store = {
     try { localStorage.setItem('__pm', '1'); localStorage.removeItem('__pm'); return true; } catch { return false; }
   },
   setSetting(k, v) { state.settings[k] = v; save(); },
+  /** The app was opened or came back to the front (notifications plan from this). */
+  markSeen(at = Date.now()) { state.notify.seen = at; save(); },
+  /** She says the period that started on startIso has ended: stop asking about it. */
+  markEnded(startIso) { if (validIso(startIso)) { state.notify.ended = startIso; save(); } },
+  /** First date the monthly partner-education note is anchored to (set once). */
+  setEduAnchor(iso) { if (validIso(iso)) { state.notify.edu = iso; save(); } },
   getDay: (iso) => state.days[iso] || null,
   saveDay(iso, entry) {
     const clean = {
@@ -156,7 +173,7 @@ export const store = {
     const old = state.days[iso];
     if (old && old.start && PERIOD_FLOWS.includes(clean.flow)) clean.start = true; // keep her "Day 1" mark
     if (!clean.flow && !clean.symptoms.length && !clean.mood && !clean.note) delete state.days[iso];
-    else state.days[iso] = clean;
+    else { state.days[iso] = clean; state.notify.log = { iso, at: Date.now() }; }
     save();
   },
   deleteDay(iso) { delete state.days[iso]; save(); },
@@ -259,7 +276,9 @@ export const store = {
   },
   clearData({ keepSettings = true } = {}) {
     const s = state.settings;
+    const seen = state.notify?.seen || 0;
     state = DEFAULT();
+    state.notify.seen = seen;
     if (keepSettings) state.settings = s;
     save();
   },
@@ -373,7 +392,7 @@ export function status(iso = todayIso()) {
 
   if (cycleDay < 1) return { ...base, kind: 'future' };
   if (sinceEnd <= 0) return { ...base, kind: 'period', periodDay: cycleDay, loggedToday: true };
-  if (sinceEnd === 1 && last.length < 10) return { ...base, kind: 'period-maybe', periodDay: cycleDay };
+  if (sinceEnd === 1 && last.length < 10 && state.notify?.ended !== last.start) return { ...base, kind: 'period-maybe', periodDay: cycleDay };
   if (est && iso > est.to) return { ...base, kind: 'late', daysPast: diffDays(parse(est.center), today) };
   if (est && iso >= est.from) return { ...base, kind: 'window' };
   return { ...base, kind: 'cycle' };

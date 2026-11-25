@@ -1,9 +1,10 @@
 // Makes the Google Play graphics in release/store/: icon-512.png, feature-graphic-1024x500.png and
 // screenshots of the real app bundle with sample entries:
-//   screenshots/          phone, 1080×2160 (360×720 at 3×), 8 shots
-//   screenshots-tablet-7/ 7-inch tablet, 1200×1920 (600×960 at 2×), 6 shots
-//   screenshots-tablet-10/ 10-inch tablet (Play's slot for 10–11-inch), 1600×2560 (800×1280 at 2×), 6 shots
-// All portrait, inside Play's limits (each side 320–3840 px, long side at most 2× the short side).
+//   screenshots/          phone, 1080×1920 (360×640 at 3×), 8 shots
+//   screenshots-tablet-7/ 7-inch tablet, 1224×2176 (612×1088 at 2×), 6 shots
+//   screenshots-tablet-10/ 10-inch tablet (Play's slot for 10–11-inch), 1620×2880 (810×1440 at 2×), 6 shots
+// Play (Nov 2026) accepts only 16:9 or 9:16 in all three slots, so every set is exactly 9:16 portrait.
+// Sides: phone and 7-inch 320–3840 px; 10-inch 1080–7680 px.
 // Run: npm run start:app   (in another terminal, serves dist/ on :8766)
 //      node scripts/make-store-art.mjs [baseUrl]
 import { createRequire } from 'node:module';
@@ -94,9 +95,9 @@ const PHONE = [
 ];
 const TABLET = [PHONE[0], PHONE[1], PHONE[2], PHONE[4], PHONE[6], PHONE[7]];
 const DEVICES = [
-  ['screenshots', { width: 360, height: 720 }, 3, PHONE],
-  ['screenshots-tablet-7', { width: 600, height: 960 }, 2, TABLET],
-  ['screenshots-tablet-10', { width: 800, height: 1280 }, 2, TABLET],
+  ['screenshots', { width: 360, height: 640 }, 3, PHONE],
+  ['screenshots-tablet-7', { width: 612, height: 1088 }, 2, TABLET],
+  ['screenshots-tablet-10', { width: 810, height: 1440 }, 2, TABLET],
 ];
 for (const [dir, viewport, scale, list] of DEVICES) {
   const folder = join(OUT, dir);

@@ -198,6 +198,12 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 26 Nov 2026 — gentle notifications (still 1.0.0)
+
+- **Notifications from your mate (Android app):** log nudges during a period (16 h after a log, up to Day 7, asking from Day 5 whether it has ended, with buttons), one self-care tip 12 h after logging a period day, a heads-up on the 5 days before the estimated next period, a kind monthly "are you okay?" after a month away (6 at most), and monthly Partner Academy notes for guys. Each shows the mate of the day, nothing arrives 9 pm–9 am, and the text is hidden on a locked screen. All made on the phone. Details: `docs/changes/2026-11-26-notifications.md`.
+- **Estimates** of the next period appear after two logged periods.
+- **About** is now only about Puffkin and the studio (no personal name, no other apps).
+
 ## 24 Nov 2026 — smoother opening (version back to 1.0.0)
 
 - **Version is 1.0.0 (versionCode 1) until the first Google Play upload.** Puffkin hasn't been uploaded yet, so the internal 1.3–1.8 numbers were dropped.

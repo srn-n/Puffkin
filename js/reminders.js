@@ -1,63 +1,232 @@
-// Period-day reminders (1.8.0), Android app only.
+// Gentle notifications (Android app only). Owner's spec, 25 Nov 2026.
 //
-// While a period is going (her last logged period day is today or yesterday), Puffkin keeps ONE local
-// notification scheduled for midday of the next day she hasn't logged: "Day 3? Log today in a tap."
-// Logging that day moves it on to the following day; logging a day without bleeding (or turning the
-// setting off) cancels it. After day 10 of a period it stops. Kind wording, no streaks, no guilt.
+// Everything is made on the phone with Capacitor's LocalNotifications plugin: no internet, no server.
+// The whole plan is worked out from what's logged (plan()), then scheduled ahead of time, so it still
+// arrives when the app stays closed. Every sync cancels the old plan and schedules the new one, so
+// logging a day, ending a period or opening the app always moves the plan on.
 //
-// Everything happens on the phone through Capacitor's LocalNotifications plugin. No internet, no server.
-// Android asks once for the notification permission, the first time a reminder is needed.
-// On the website there are no notifications; the Today screen's gentle "log today?" nudge covers it.
+// 1. Period days. 16 hours after she logs a period day, a nudge to log the next day, then one a day
+//    after that, up to Day 7 (quiet hours 9 pm–9 am: a nudge that would land then waits until 9 am) (logged up to Day 3 → Days 4, 5, 6, 7 = 4 nudges). Days 5, 6 and 7 ask
+//    whether her period has ended, with "It's ended" / "Still going" buttons. No nudges past Day 7:
+//    if she logs Day 8 or 9 it still counts, it just isn't asked about. Saying "ended" stops them.
+// 2. Self-care. 12 hours after she logs a period day, one kind tip that fits what she logged
+//    (cramps, headache, tired, low mood, heavy flow…).
+// 3. Next period. Once Puffkin can estimate it (after two logged periods), one note a day on each of
+//    the 5 days before the estimated date. If her period has started (logged), the estimate moves on
+//    and these stop. Nothing after the estimated date: no nagging when she's late.
+// 4. Missing you. 30 days after the app was last opened, a kind "are you okay?" from the mate, then
+//    once a month, 6 times at most. Opening the app restarts this clock, so it only reaches people
+//    who have been away; after 6 months without opening, nothing more is sent.
+// 5. Guys (gender: male). Once a month: an invite to the Partner Academy while it isn't finished, and
+//    a care tip from it once it is. Not sent after 6 months without opening the app.
+//
+// Every notification shows the mate who is "on" that day (or the pinned mate) as its picture.
+// Settings → "Gentle notifications" turns them all off. Kind words only: no streaks, no guilt.
 import { IS_APP } from './platform.js';
-import { store, getPeriods, todayIso, parse, addDays, fmt, diffDays } from './store.js';
+import { store, getPeriods, estimate, parse, addDays, fmt, diffDays, PERIOD_FLOWS } from './store.js';
 import { themeById, activeThemeId } from './themes.js';
+import { academyProgress, LEVELS } from './partners.js';
 
-const ID = 4101;          // the one reminder we ever schedule
-const MAX_DAY = 10;       // no reminders past day 10 of a period
+const H = 3600e3, DAY = 24 * H;
+export const IDS = { period: 4110, care: 4120, expect: 4130, miss: 4140, edu: 4150 }; // each kind owns 10 ids
+const ALL_IDS = Object.values(IDS).flatMap((b) => Array.from({ length: 10 }, (_, i) => b + i));
+const LAST_ASKED_DAY = 7;           // period-day nudges stop after Day 7
+const ASK_ENDED_FROM = 5;           // Days 5–7 ask "has it ended?"
+const EMOJI = { mochi: '🐼', pudding: '🐱', bingsu: '🐶', macaron: '🦌', dango: '🧸', mallow: '🐰', yuzu: '🦊' };
+
+const at = (iso, hour) => { const d = parse(iso); d.setHours(hour, 0, 0, 0); return d; };
+/** Quiet hours: nothing between 9 pm and 9 am. A time inside them moves to 9 am (the next morning if after 9 pm). */
+export function quiet(d) {
+  const x = new Date(d);
+  if (x.getHours() >= 21) { x.setDate(x.getDate() + 1); x.setHours(9, 0, 0, 0); }
+  else if (x.getHours() < 9) x.setHours(9, 0, 0, 0);
+  return x;
+}
+
+/* ---------------- wording ---------------- */
+const CARE = {
+  cramps: 'A warm heat pack on your tummy or lower back, and a gentle stretch, can ease cramps.',
+  backache: 'For an achy back: warmth, a slow stretch and a comfy position. Go easy today.',
+  headache: 'Headachey? A big glass of water, a dim quiet spot and a little rest can help.',
+  bloating: 'Feeling bloated? Warm drinks, small meals and a short walk can help things settle.',
+  tender: 'Tender today? A soft, supportive top and a little warmth can make it comfier.',
+  tired: 'Tired is real. An early night or a 20-minute rest is a good idea today.',
+  nausea: 'Queasy? Small sips of water and plain snacks, and rest if you can.',
+  cravings: 'Cravings are normal. A treat is fine, and a proper meal will keep you going too.',
+  skin: 'Skin acting up? Gentle cleansing and no picking. It usually settles after a few days.',
+  low: 'Feeling low is okay. Be as kind to yourself as you would be to a friend today. 💛',
+  tense: 'On edge? Try three slow breaths: in for 4, out for 6. You’re doing fine.',
+  angry: 'Grumpy days happen. A walk, music or a few minutes on your own can take the edge off.',
+  sore: 'Sore today? Rest, warmth and something comfy. You don’t have to push through.',
+  heavy: 'Heavy day: change pads or tampons regularly, drink water, and see a doctor if you soak through every hour or two.',
+  general: 'Drink some water, eat something warm and take it easy if you can. You’re doing great.',
+};
+export function careTip(entry = {}) {
+  if (entry.flow === 'heavy') return CARE.heavy;
+  for (const s of entry.symptoms || []) if (CARE[s]) return CARE[s];
+  if (entry.mood && CARE[entry.mood]) return CARE[entry.mood];
+  return CARE.general;
+}
+const MISS = [
+  ['misses you', 'Just checking in: are you okay? No need to log anything. I’m here whenever you want me. 💛'],
+  ['is thinking of you', 'Hope you’re doing alright. If you need a calm minute, I saved you a cosy spot.'],
+  ['says hi', 'It’s been a while! I’m not going anywhere. Come say hi whenever you like.'],
+  ['sent you a hug', 'Big soft hug from me. Whatever you’re up to, I hope you’re being kind to yourself.'],
+  ['is still here', 'Still keeping your corner warm. Pop in any time, even just to say hello.'],
+  ['hopes you’re okay', 'Just wanted to say: I hope you’re okay. I’ll be right here if you ever need me. 🌸'],
+];
+const EDU_CARE = [
+  'Cramps can spread to the back and thighs. A heat pack and a cup of tea say “I’ve got you”.',
+  'Snapped at over something small? Stay calm, give a little space and check in kindly later.',
+  'Asking “What would help right now?” beats guessing every time.',
+  'Pain that stops her from school or work every month deserves a doctor. Gently encourage it.',
+  'Very heavy bleeding with dizziness or weakness needs urgent medical help.',
+  'Mood changes before a period come from hormones. Patience is a superpower.',
+];
+
+/* ---------------- the plan ---------------- */
+/**
+ * Every notification that should be waiting right now, worked out from what's logged.
+ * Pure (no plugin calls), exported for tests. Returns [{ id, kind, at: Date, title, body, mate, ask?, route }].
+ */
+export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.days)) {
+  const out = [];
+  const nowMs = now.getTime();
+  const settings = s.settings || {};
+  const nt = s.notify || {};
+  const male = settings.gender === 'male';
+  const your = male ? 'her' : 'your';
+  const add = (n) => { if (n.at.getTime() > nowMs) out.push(n); };
+  const mateAt = (d) => themeById(activeThemeId(settings, d));
+  const make = (id, kind, when, title, body, extra = {}) => {
+    const t = mateAt(when);
+    add({ id, kind, at: when, title: `${EMOJI[t.id] || ''} ${t.mate} ${title}`.trim(), body, mate: t.id, color: t.tokens.primary, route: '#/today', ...extra });
+  };
+
+  const last = periods[periods.length - 1];
+  const log = nt.log && s.days[nt.log.iso] ? nt.log : null;
+
+  // 1 + 2: a period that is still going (not marked ended, last logged day is Day 1–7)
+  if (last && nt.ended !== last.start) {
+    const lastDayN = diffDays(parse(last.start), parse(last.end)) + 1;
+    // when she logged the last period day (16 h / 12 h are counted from it); otherwise that evening
+    const base = log && log.iso === last.end ? log.at : at(last.end, 20).getTime();
+    const first = quiet(new Date(base + 16 * H));
+    for (let n = lastDayN + 1, i = 0; n <= LAST_ASKED_DAY; n++, i++) {
+      const when = new Date(first.getTime() + i * DAY);
+      const ask = n >= ASK_ENDED_FROM;
+      make(IDS.period + i, 'period', when,
+        ask ? `asks: has ${your} period ended?` : `asks: is today Day ${n}?`,
+        ask ? `Day ${n} today. Tap “It’s ended” if it’s over, or log today if it’s still here. 🌸`
+          : `If ${your} period’s still here, log Day ${n} in a tap. No rush. 🌸`,
+        { ask, start: last.start, day: n });
+    }
+    // self-care tip, 12 h after logging a period day (only for the latest log, once)
+    if (log && log.iso === last.end && PERIOD_FLOWS.includes(s.days[log.iso]?.flow)) {
+      make(IDS.care, 'care', quiet(new Date(log.at + 12 * H)), male ? 'has a tip to help her' : 'has a little care tip', careTip(s.days[log.iso]));
+    }
+  }
+
+  // 3: the 5 days before the estimated next period (needs two logged periods)
+  const est = estimate(periods);
+  if (est) {
+    for (let k = 5, i = 0; k >= 1; k--, i++) {
+      const day = fmt(addDays(parse(est.center), -k));
+      if (last && day <= last.end) continue;                 // a period is already logged by then
+      const soon = k === 1 ? 'tomorrow-ish' : `in about ${k} days`;
+      make(IDS.expect + i, 'expect', at(day, 10), male ? `says: her period might start ${soon}` : `says: your period might start ${soon}`,
+        `Just a heads-up, it’s an estimate (${est.confidence}). Pads and a heat pack ready? Log it when it starts. 🌸`, { route: '#/tracker' });
+    }
+  }
+
+  // 4: missing you, 30 days after the app was last opened, monthly, 6 at most
+  const seen = nt.seen || nowMs;
+  for (let k = 1; k <= 6; k++) {
+    const when = new Date(seen + k * 30 * DAY); when.setHours(11, 0, 0, 0);
+    const [t, b] = MISS[k - 1];
+    make(IDS.miss + k - 1, 'miss', when, t, b);
+  }
+
+  // 5: guys, monthly partner education (anchored to a fixed day so opening the app doesn't push it back)
+  if (male) {
+    const anchor = nt.edu || fmt(now);
+    const acad = academyProgress();
+    const unfinished = acad.points < acad.max;
+    for (let k = 1, i = 0; k <= 12 && i < 6; k++) {
+      const when = at(fmt(addDays(parse(anchor), 30 * k)), 18);
+      if (when.getTime() <= nowMs) continue;
+      if (when.getTime() > seen + 181 * DAY) break;         // no activity for 6 months: stop
+      const next = LEVELS.find((l) => (acad.a[l.id] || 0) < l.qs.length);
+      make(IDS.edu + i, 'edu', when,
+        unfinished ? 'has a Partner Academy question for you' : 'has a care tip for you',
+        unfinished ? `${next ? next.title.replace(' · ', ': ') : 'The Partner Academy'} is waiting. A few quick questions on how to really help. 💪`
+          : EDU_CARE[(k - 1) % EDU_CARE.length],
+        { route: '#/guide/partners' });
+      i++;
+    }
+  }
+  return out;
+}
+
+/* ---------------- plugin side ---------------- */
 const call = (method, opts = {}) => {
   try { return window.Capacitor.nativePromise('LocalNotifications', method, opts); }
   catch (e) { return Promise.reject(e); }
 };
+let asked = false, ready = null;
 
-/** What to schedule right now, or null. Exported for tests. */
-export function nextReminder(now = new Date(), periods = getPeriods(), days = store.get().days) {
-  const last = periods[periods.length - 1];
-  if (!last) return null;
-  const today = fmt(now);
-  const gap = diffDays(parse(last.end), parse(today));          // 0 = logged today, 1 = logged yesterday
-  if (gap < 0 || gap > 1) return null;                          // period over (or a future date)
-  const target = gap === 0 ? fmt(addDays(parse(today), 1)) : today;
-  if (days[target]) return null;                                // already logged that day
-  const n = diffDays(parse(last.start), parse(target)) + 1;
-  if (n > MAX_DAY) return null;
-  const at = parse(target); at.setHours(12, 0, 0, 0);           // midday: half the day without a log
-  if (at <= now) return null;
-  return { day: target, n, at };
+function setup() {
+  if (ready) return ready;
+  ready = (async () => {
+    // Private on the lock screen: "Contents hidden" unless the phone is unlocked (visibility 0 = private).
+    await call('createChannel', { id: 'puffkin', name: 'Gentle notifications', description: 'Kind reminders from your Puffkin mate. Made on this phone.', importance: 3, visibility: 0, vibration: true }).catch(() => {});
+    await call('registerActionTypes', { types: [{ id: 'PERIOD_END', actions: [{ id: 'ended', title: 'It’s ended' }, { id: 'going', title: 'Still going' }] }] }).catch(() => {});
+    try {
+      window.Capacitor.addListener('LocalNotifications', 'localNotificationActionPerformed', (ev) => {
+        const n = ev?.notification || {}, x = n.extra || {};
+        if (ev.actionId === 'ended' && x.start) { store.markEnded(x.start); syncReminder(); location.hash = '#/today'; return; }
+        location.hash = ev.actionId === 'going' ? '#/today' : (x.route || '#/today');
+      });
+    } catch { /* old shell */ }
+  })();
+  return ready;
 }
 
-let asked = false;
+/** Rebuild the whole schedule from what's logged. Safe to call often. */
 export async function syncReminder() {
   if (!IS_APP || !window.Capacitor) return;
   try {
-    await call('cancel', { notifications: [{ id: ID }] });
+    await setup();
+    await call('cancel', { notifications: ALL_IDS.map((id) => ({ id })) });
     if (!store.get().settings.reminders) return;
-    const r = nextReminder();
-    if (!r) return;
+    const s = store.get();
+    if (s.settings.gender === 'male' && !s.notify.edu) store.setEduAnchor(fmt(new Date()));
+    if (!s.settings.onboarded) return;                       // not before the welcome is done
+    const list = plan();
+    if (!list.length) return;
+    // Only ask for permission once there is something she'd want (a log, an estimate, or a guy's academy note),
+    // never for the "missing you" note alone.
+    const wanted = list.some((n) => n.kind !== 'miss');
     let perm = await call('checkPermissions');
-    if (perm?.display !== 'granted' && !asked) { asked = true; perm = await call('requestPermissions'); }
+    if (perm?.display !== 'granted' && !asked && wanted) { asked = true; perm = await call('requestPermissions'); }
     if (perm?.display !== 'granted') return;
-    const t = themeById(activeThemeId(store.get().settings, r.at));
     await call('schedule', {
-      notifications: [{
-        id: ID,
-        title: `${t.mate}: is today Day ${r.n}?`,
-        body: 'If your period’s still here, log it in a tap. No rush. 🌸',
-        schedule: { at: r.at.toISOString(), allowWhileIdle: true },
-        isExactNotification: false,   // inexact is fine for a gentle reminder, and needs no alarm permission
-        smallIcon: 'ic_stat_puffkin',
-        iconColor: '#B5530F',
+      notifications: list.map((n) => ({
+        id: n.id, title: n.title, body: n.body, channelId: 'puffkin',
+        schedule: { at: n.at.toISOString(), allowWhileIdle: true },
+        smallIcon: 'ic_stat_puffkin', largeIcon: `mate_${n.mate}`, iconColor: n.color,
+        actionTypeId: n.ask ? 'PERIOD_END' : undefined,
+        extra: { route: n.route, start: n.start || null, kind: n.kind },
         autoCancel: true,
-      }],
+      })),
     });
-  } catch { /* plugin missing (old app) or permission denied: just no reminder */ }
+  } catch { /* plugin missing (old app) or permission denied: just no notifications */ }
+}
+
+/** App opened or back in front: remember it (the "missing you" clock) and rebuild the plan. */
+export function initNotifications() {
+  if (!IS_APP) return;
+  const seen = () => { store.markSeen(); syncReminder(); };
+  seen();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(); });
 }

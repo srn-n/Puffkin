@@ -26,7 +26,7 @@ import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
 import { bindHero } from './hero.js';
 import { randomNickname } from './nicknames.js';
 import { initNative } from './native.js';
-import { syncReminder } from './reminders.js';
+import { syncReminder, initNotifications } from './reminders.js';
 
 const main = $('#main');
 const NAV = [
@@ -939,7 +939,7 @@ function settings() {
         ${sw2('buddy', 'Corner buddy', 'Your mate hangs out with you: in the middle of the bottom bar on phones, in the corner on bigger screens. Hidden in the Simple vibe.')}
         ${sw2('solid', 'Solid surfaces', 'Turns off the see-through blur on navigation bars for easier reading.')}
         ${sw2('nudge', 'Gentle “log today?” nudge', 'Your mate asks on the Today screen if nothing is logged yet.')}
-        ${IS_APP ? sw2('reminders', 'Period day reminders', 'During your period, if a day isn’t logged by midday, your mate sends one gentle reminder. Made on this phone, nothing is sent anywhere.') : ''}
+        ${IS_APP ? sw2('reminders', 'Gentle notifications', 'Your mate nudges you to log period days (and asks from Day 5 if it has ended), sends a self-care tip, gives a heads-up before your next period, and checks in if you’ve been away. Made on this phone, nothing is sent anywhere, hidden on a locked screen.') : ''}
         <div class="field" style="margin-top:14px"><label for="name">What should your mates call you? <span class="muted small">(optional)</span></label>
           <div class="ob-name-row"><input type="text" id="name" name="name" maxlength="30" value="${esc(s.name)}" placeholder="Leave blank to skip" autocomplete="off">
           <button type="button" class="btn ghost" data-nickname aria-label="Give me a random cute nickname" title="Random cute nickname">🎲</button></div></div>
@@ -1029,6 +1029,7 @@ document.addEventListener('click', async (ev) => {
   }
   if ('ended' in d) {
     const last = getPeriods().slice(-1)[0];
+    store.markEnded(last.start); syncReminder(); route(); // no more "has it ended?" notifications for this one
     toast(`Got it. Your period ends on the last day you logged (${niceDate(last.end, { month: 'short', day: 'numeric' })}). Nothing else to do.`, { e: 'happy', ms: 5200 });
     return;
   }
@@ -1148,10 +1149,10 @@ document.addEventListener('change', async (ev) => {
   }
   if (el.name === 'motion') { store.setSetting('motion', el.value); resolveMotion(); toast(el.value === 'minimal' ? 'Minimal motion on. Things will stay still.' : 'Motion setting saved.', { e: 'happy' }); }
   if (el.name === 'weekStart') { store.setSetting('weekStart', Number(el.value)); toast('Calendar week updated.'); }
-  if (el.name === 'gender') { store.setSetting('gender', el.value); toast('Nickname style saved. Tap 🎲 for a new nickname.'); }
+  if (el.name === 'gender') { store.setSetting('gender', el.value); syncReminder(); toast('Nickname style saved. Tap 🎲 for a new nickname.'); }
   if (el.name === 'solid') { store.setSetting('solid', el.checked); applyTheme(); toast(el.checked ? 'Solid surfaces on.' : 'See-through surfaces back on.'); }
   if (el.name === 'nudge') { store.setSetting('nudge', el.checked); toast('Saved.'); }
-  if (el.name === 'reminders') { store.setSetting('reminders', el.checked); syncReminder(); toast(el.checked ? 'Reminders on.' : 'Reminders off.'); }
+  if (el.name === 'reminders') { store.setSetting('reminders', el.checked); syncReminder(); toast(el.checked ? 'Notifications on.' : 'Notifications off.'); }
   if (el.name && el.name.startsWith('snd-')) {
     const so = { ...SOUND_DEFAULTS, ...(store.get().settings.sound || {}) };
     const key = el.name.slice(4);
@@ -1233,7 +1234,7 @@ window.addEventListener('puffkin:arrive', () => {
   if (!pg) return;
   pg.classList.remove('enter', 'enter-tab'); void pg.offsetWidth; pg.classList.add('enter');
 });
-syncReminder(); // keep the period-day reminder in step with what's logged (app only)
+initNotifications(); // gentle notifications: remember the app was opened and rebuild the on-phone plan (app only)
 runSplash(currentTheme()).then(() => {
   if (!store.get().settings.onboarded) startOnboarding(() => { applyTheme(); renderNav(); route(); });
 });

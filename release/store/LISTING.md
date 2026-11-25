@@ -5,33 +5,39 @@
 **App name** (30 max, this is 28)
 Puffkin: Cute Period Tracker
 
-**Short description** (80 max, this is 77)
-A kind period tracker with 7 cute mates, calm games and no accounts or ads.
+**Short description** (80 max, this is 79)
+Cute mates, a real period tracker, a guide for you & partners, plus mini games.
 
-**Full description** (4,000 max)
+**Full description** (4,000 max, this is 2678)
+Ordered by the owner's key features (25 Nov 2026): 1) the cute interactive mate, 2) a real tracker, 3) estimates of the
+next period after a few logs, 4) a guide for her *and* for partners, 5) simple games. Keep that order when editing.
 
-Puffkin is a gentle period companion. Log your days in a couple of taps, see a kind estimate of when your next period might come, and spend a few calm minutes with a cute mate when you need one.
+Puffkin is a cute, gentle period tracker you'll actually want to open. A little mate keeps you company, the tracker does the real work, the guide speaks to both you and the people around you, and there are calm mini games for when you need a break.
 
-**Seven daily mates**
-A different mate visits each day of the week, and the whole app changes colour with them: Mochi the panda, Pudding the cat, Bingsu the puppy, Macaron the deer, Dango the teddy bear, Mallow the bunny and Yuzu the fox. Tap your mate's ears, nose, cheeks, paws or tummy and they react, each with their own sounds and a little buzz. You can also pin a favourite.
+🐼 A cute mate who reacts to you
+Seven mates take turns visiting, one for each day of the week, and the whole app changes colour with them: Mochi the panda, Pudding the cat, Bingsu the puppy, Macaron the deer, Dango the teddy bear, Mallow the bunny and Yuzu the fox. Tap their ears, nose, cheeks, paws or tummy and they react, each with their own sounds and a little buzz. Your mate sits in the bottom bar to chat with you, and you can pin a favourite.
 
-**Tracking without the stress**
-• Log flow (spotting, light, medium, heavy), symptoms, mood and a short note
-• Edit any day, or add a past period in one go
-• A Day 1, Day 2, Day 3 journey bar during your period
-• Estimates appear after two periods and always show a range, labelled "first guess", "rough" or "steadier"
-• Late or early? Neutral words and a link to the guide, never alarm or guilt
+📅 A real period tracker
+• Log flow (spotting, light, medium, heavy), symptoms, mood and a private note in a couple of taps
+• Pick the day your period started; any days you missed are filled in for you, so "Day 3" is really Day 3
+• A Day 1, Day 2, Day 3 bar during your period and a calendar that fills in by flow
+• Add a whole past period at once, edit any day, mark when it has ended
+• Optional gentle reminder during your period if a day isn't logged yet (can be turned off)
 
-**Calm corner and games**
-Breathe with me, Cozy Corner, Petal Match and a Heart check-in, plus Snack Time, Dress Up, Sprout Garden and Treat Catch. Every activity earns a sticker. Sounds and vibration can be turned off in Settings.
+🔮 Knows when to expect your next period
+After a few logs, Puffkin starts estimating when your next period is likely to come. Estimates always show a range and how sure they are ("first guess", "rough", "steadier"), and get steadier the more you log. Insights show your average cycle and your symptom and mood patterns.
 
-**A plain-language guide**
-Short topics on periods, pain, PMS, products and when to see someone, each with its sources and dates, a myth-or-fact quiz and a "Get help now" section. There is also a section for guys and partners.
+🌸 A guide for you, and for partners too
+Short, plain-language topics on periods, pain, PMS, products and when to see someone, each with its sources, plus a myth-or-fact quiz and a "Need help now?" section.
+Periods aren't just one person's business, so there's a whole section for guys and partners: boyfriends, husbands, brothers, dads, sons and friends. The Partner Academy teaches, level by level, what's going on and how to actually help.
 
-**Private by design**
-Puffkin has no internet permission, no accounts, no ads and no tracking. What you log stays on your phone. You can export a backup or delete everything at any time in Settings.
+🎮 Cute, simple games
+A Calm corner (Breathe with me, Cozy Corner, Petal Match, Heart check-in) and a Game garden (Treat Catch, Garden Hop, Snack Stack, Bubble Pop, Mate Says, Snack Time, Sprout Garden and Dress Up). Earn stars and stickers, level up and unlock outfits. No streaks to lose.
 
-**Please note**
+🔒 Private by design
+No account, no ads, no tracking, and no internet permission. What you log stays on your phone. Export a backup or delete everything at any time.
+
+Please note
 Puffkin is not a medical device. Estimates are based only on what you log and can be wrong. They must not be used as contraception or to plan or avoid pregnancy. For anything about your own health, talk to a doctor, nurse or pharmacist.
 
 Made by Simply Made Studio.
@@ -52,9 +58,11 @@ Made by Simply Made Studio.
 |---|---|---|
 | App icon | `icon-512.png` | 512×512 PNG, 32-bit |
 | Feature graphic | `feature-graphic-1024x500.png` | 1024×500 PNG/JPEG |
-| Phone screenshots | `screenshots/01…08.png` | 1080×2160, 2–8 required |
-| 7-inch tablet screenshots | `screenshots-tablet-7/*.png` (6) | 1200×1920; up to 8 |
-| 10-inch tablet screenshots | `screenshots-tablet-10/*.png` (6) | 1600×2560; Play's "10-inch tablet" slot also covers 11-inch tablets; up to 8 |
+| Phone screenshots | `screenshots/01…08.png` | 1080×1920 (9:16), 2–8 required |
+| 7-inch tablet screenshots | `screenshots-tablet-7/*.png` (6) | 1224×2176 (9:16); up to 8 |
+| 10-inch tablet screenshots | `screenshots-tablet-10/*.png` (6) | 1620×2880 (9:16, sides ≥ 1,080 px); Play's "10-inch tablet" slot also covers 11-inch tablets; up to 8 |
+
+**Play only accepts 16:9 or 9:16 screenshots** (checked in the Console, 25 Nov 2026), so every set is exactly 9:16.
 
 Screenshots are made from the app bundle with sample data (`node scripts/make-store-art.mjs` with `npm run start:app`
 running). They show the real app. Retake them after visible changes.

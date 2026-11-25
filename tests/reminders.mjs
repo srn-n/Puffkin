@@ -1,21 +1,118 @@
-// Period-day reminder timing (js/reminders.js nextReminder), plain Node, no browser.
+// Gentle notification plan (js/reminders.js plan), plain Node, no browser.
 // Usage: node tests/reminders.mjs
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-globalThis.window = {}; globalThis.document = { documentElement: { dataset: {} } };
-const { nextReminder } = await import('../js/reminders.js');
-const P = (start, end) => [{ start, end, days: [], length: 0 }];
-const now = new Date(2026, 10, 17, 9, 0); // Tue 17 Nov 2026, 09:00
+const noop = () => {};
+const el = () => ({ classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, style: { setProperty: noop }, dataset: {}, setAttribute: noop, appendChild: noop, addEventListener: noop });
+globalThis.window = { addEventListener: noop, removeEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop }), location: { hash: '' } };
+globalThis.document = { documentElement: el(), body: el(), addEventListener: noop, createElement: el, querySelector: () => null, querySelectorAll: () => [], hidden: false };
+const { plan, careTip, IDS } = await import('../js/reminders.js');
+const { getPeriods, fmt, parse, addDays } = await import('../js/store.js');
+
+const H = 3600e3, DAY = 24 * H;
 let ok = 0, n = 0;
 const check = (name, cond, extra = '') => { n++; if (cond) ok++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? ' — ' + extra : ''}`); };
-const at = (r) => r && `${r.day} Day ${r.n} ${r.at.getHours()}:00`;
-let r = nextReminder(now, P('2026-11-16', '2026-11-17'), { '2026-11-16': {}, '2026-11-17': {} });
-check('Logged today (Day 2) → reminder tomorrow at midday for Day 3', at(r) === '2026-11-18 Day 3 12:00', at(r));
-r = nextReminder(now, P('2026-11-15', '2026-11-16'), { '2026-11-16': {} });
-check('Logged yesterday, not yet today (9am) → today at midday', at(r) === '2026-11-17 Day 3 12:00', at(r));
-check('Logged yesterday, already past midday → nothing', !nextReminder(new Date(2026, 10, 17, 15), P('2026-11-15', '2026-11-16'), {}));
-check('Period ended days ago → nothing', !nextReminder(now, P('2026-11-10', '2026-11-14'), {}));
-check('Past Day 10 → nothing', !nextReminder(now, P('2026-11-08', '2026-11-17'), {}));
-check('Next day already logged → nothing', !nextReminder(now, P('2026-11-16', '2026-11-17'), { '2026-11-18': {} }));
-check('No periods → nothing', !nextReminder(now, [], {}));
+const base = (over = {}) => ({
+  days: {}, play: { academy: {} },
+  settings: { onboarded: true, reminders: true, gender: 'female', themeMode: 'daily', theme: 'mochi' },
+  notify: { seen: 0, log: null, ended: null, edu: null }, ...over,
+});
+const days = (start, count, extra = {}) => {
+  const d = {};
+  for (let i = 0; i < count; i++) d[fmt(addDays(parse(start), i))] = { flow: i ? 'medium' : 'heavy', symptoms: [], mood: null, note: '', ...(i === count - 1 ? extra : {}) };
+  return d;
+};
+const kinds = (list, k) => list.filter((x) => x.kind === k);
+const hhmm = (d) => `${fmt(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+// --- 1. period days: logged Day 1 at 08:00 → 16 h later, then daily, Days 2..7 = 6 nudges
+{
+  const now = new Date(2026, 10, 20, 8, 0);
+  const s = base({ days: days('2026-11-20', 1), notify: { seen: now.getTime(), log: { iso: '2026-11-20', at: now.getTime() }, ended: null, edu: null } });
+  const p = kinds(plan(now, s, getPeriods(s.days)), 'period');
+  check('Logged Day 1 → 6 nudges (Days 2–7)', p.length === 6, p.map((x) => x.day).join(','));
+  check('First nudge 16 h after the log, moved out of quiet hours (8 am + 16 h = midnight → 9 am)', p[0] && hhmm(p[0].at) === '2026-11-21 09:00', p[0] && hhmm(p[0].at));
+  check('Then one a day', p[1] && p[1].at.getTime() - p[0].at.getTime() === DAY);
+  check('Days 2–4 ask to log, Days 5–7 ask "has it ended?" with buttons', p.slice(0, 3).every((x) => !x.ask) && p.slice(3).every((x) => x.ask && /ended/.test(x.title)), p.map((x) => x.ask ? 'A' : 'L').join(''));
+}
+{
+  const now = new Date(2026, 10, 22, 21, 0);
+  const s = base({ days: days('2026-11-20', 3), notify: { seen: now.getTime(), log: { iso: '2026-11-22', at: now.getTime() }, ended: null, edu: null } });
+  const p = kinds(plan(now, s, getPeriods(s.days)), 'period');
+  check('Logged at 9 pm → +16 h = 1 pm next day (not in quiet hours)', p[0] && hhmm(p[0].at) === '2026-11-23 13:00', p[0] && hhmm(p[0].at));
+  check('Logged up to Day 3 → exactly 4 nudges (Days 4–7)', p.length === 4 && p[0].day === 4 && p[3].day === 7, p.map((x) => x.day).join(','));
+}
+{
+  const now = new Date(2026, 10, 27, 9, 0);
+  const s = base({ days: days('2026-11-20', 8), notify: { seen: now.getTime(), log: { iso: '2026-11-27', at: now.getTime() }, ended: null, edu: null } });
+  check('Logged Day 8 (past 7) → still counts, but no more nudges', kinds(plan(now, s, getPeriods(s.days)), 'period').length === 0 && getPeriods(s.days).slice(-1)[0].length === 8);
+}
+{
+  const now = new Date(2026, 10, 24, 9, 0);
+  const s = base({ days: days('2026-11-20', 5), notify: { seen: now.getTime(), log: { iso: '2026-11-24', at: now.getTime() }, ended: '2026-11-20', edu: null } });
+  check('Marked "ended" → no period nudges and no care tip', !kinds(plan(now, s, getPeriods(s.days)), 'period').length && !kinds(plan(now, s, getPeriods(s.days)), 'care').length);
+}
+{
+  // away: logged Day 2 a long time ago → the old nudges are in the past, nothing new about that period
+  const now = new Date(2027, 0, 30, 9, 0);
+  const s = base({ days: days('2026-11-20', 2), notify: { seen: new Date(2026, 10, 21).getTime(), log: { iso: '2026-11-21', at: new Date(2026, 10, 21, 9).getTime() }, ended: null, edu: null } });
+  check('Away for months → no late period nudges fire', kinds(plan(now, s, getPeriods(s.days)), 'period').length === 0);
+}
+
+// --- 2. self-care tip 12 h after logging a period day, matching what was logged
+{
+  const now = new Date(2026, 10, 20, 8, 0);
+  const s = base({ days: days('2026-11-20', 1, { flow: 'medium', symptoms: ['cramps'] }), notify: { seen: now.getTime(), log: { iso: '2026-11-20', at: now.getTime() }, ended: null, edu: null } });
+  const c = kinds(plan(now, s, getPeriods(s.days)), 'care');
+  check('Care tip 12 h after the log', c.length === 1 && c[0].at.getTime() === now.getTime() + 12 * H, c[0] && hhmm(c[0].at));
+  check('Care tip fits what she logged (cramps → heat pack)', c[0] && /heat pack/.test(c[0].body));
+  check('Heavy flow tip mentions seeing a doctor', /doctor/.test(careTip({ flow: 'heavy' })));
+  check('Low mood tip is kind', /kind/.test(careTip({ flow: 'light', mood: 'low' })));
+  check('No care tip for a non-period log', !kinds(plan(now, base({ days: { '2026-11-20': { flow: null, symptoms: ['headache'], mood: null, note: '' } }, notify: { seen: now.getTime(), log: { iso: '2026-11-20', at: now.getTime() } } }), getPeriods({ '2026-11-20': { flow: null, symptoms: ['headache'] } })), 'care').length);
+}
+
+// --- 3. next-period heads-up: 5 days before the estimate, one a day
+{
+  const d = { ...days('2026-09-01', 5), ...days('2026-09-29', 5), ...days('2026-10-27', 5) }; // 28-day cycles → next ≈ 24 Nov
+  const now = new Date(2026, 10, 10, 9, 0);
+  const s = base({ days: d, notify: { seen: now.getTime(), log: null, ended: '2026-10-27', edu: null } });
+  const e = kinds(plan(now, s, getPeriods(d)), 'expect');
+  check('Estimate known → 5 heads-ups on the 5 days before it', e.length === 5 && fmt(e[0].at) === '2026-11-19' && fmt(e[4].at) === '2026-11-23', e.map((x) => fmt(x.at)).join(','));
+  const one = { ...days('2026-10-27', 5) };
+  check('Only one period logged → no estimate, no heads-up', kinds(plan(now, base({ days: one, notify: { seen: now.getTime() } }), getPeriods(one)), 'expect').length === 0);
+  const late = new Date(2026, 10, 26, 9, 0);
+  check('Past the estimated date → nothing more (no nagging)', kinds(plan(late, { ...s, notify: { ...s.notify, seen: late.getTime() } }, getPeriods(d)), 'expect').length === 0);
+}
+
+// --- 4. missing you: 30 days after the app was last opened, monthly, 6 at most
+{
+  const now = new Date(2026, 10, 25, 9, 0);
+  const s = base({ notify: { seen: now.getTime(), log: null, ended: null, edu: null } });
+  const m = kinds(plan(now, s, []), 'miss');
+  check('Missing-you: 6 notes, 30 days apart, starting 30 days after last open', m.length === 6 && Math.round((m[0].at - now) / DAY) === 30 && Math.round((m[5].at - now) / DAY) === 180, m.map((x) => fmt(x.at)).join(','));
+  check('Missing-you is kind, not guilt', m.every((x) => !/forgot|streak|lost|should/i.test(x.body)));
+}
+
+// --- 5. guys: monthly Partner Academy notes
+{
+  const now = new Date(2026, 10, 25, 9, 0);
+  const guy = base({ settings: { onboarded: true, reminders: true, gender: 'male', themeMode: 'daily' }, notify: { seen: now.getTime(), log: null, ended: null, edu: '2026-11-25' } });
+  const e = kinds(plan(now, guy, []), 'edu');
+  check('Guy, academy not finished → monthly invite (6 within 6 months)', e.length === 6 && /Academy|Level/.test(e[0].body) && e[0].route === '#/guide/partners', e.length);
+  const girl = base({ notify: { seen: now.getTime() } });
+  check('Not a guy → no academy notes', kinds(plan(now, girl, []), 'edu').length === 0);
+}
+
+// --- every notification: mate picture of the day, unique ids inside each kind's block
+{
+  const now = new Date(2026, 10, 20, 8, 0);
+  const s = base({ days: days('2026-11-20', 1, { symptoms: ['cramps'] }), notify: { seen: now.getTime(), log: { iso: '2026-11-20', at: now.getTime() }, ended: null, edu: null } });
+  const all = plan(now, s, getPeriods(s.days));
+  check('Every notification has a mate picture', all.every((x) => /^(mochi|pudding|bingsu|macaron|dango|mallow|yuzu)$/.test(x.mate)));
+  const wed = all.find((x) => x.at.getDay() === 6);
+  check('Picture and name are the mate "on" the day it arrives', all.every((x) => x.title.includes({ 1: 'Mochi', 2: 'Pudding', 3: 'Bingsu', 4: 'Macaron', 5: 'Dango', 6: 'Mallow', 0: 'Yuzu' }[x.at.getDay()])), wed && wed.title);
+  check('Nothing ever lands in quiet hours (9 pm–9 am)', all.every((x) => x.at.getHours() >= 9 && x.at.getHours() < 21), all.map((x) => x.at.getHours()).join(','));
+  check('Ids unique', new Set(all.map((x) => x.id)).size === all.length && all.every((x) => x.id >= IDS.period && x.id < IDS.edu + 10));
+}
+
 console.log(`\n${ok}/${n} passed`);
 process.exit(ok === n ? 0 : 1);

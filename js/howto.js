@@ -32,11 +32,13 @@ const TOPICS = [
     'Pick an earlier date if your period began before you started logging. The days in between are filled in as <strong>“Period day (flow not logged)”</strong>, shown with stripes on the calendar, so the day count stays right.',
     'You can open any of those striped days later and add the real flow.',
   ]],
-  ...(IS_APP ? [['remind', '🔔', 'Period day reminders', 'One gentle nudge if a period day is still empty.', [
-    'During your period, if a day isn’t logged by midday, your mate sends one notification: “is today Day 3?”.',
-    'Android asks once for permission to show notifications. Saying no is fine; the app works the same.',
-    'Reminders stop on their own after Day 10, or once a period has clearly ended.',
-    'They are made on this phone. Nothing is sent anywhere. Turn them off in Settings → <strong>Period day reminders</strong>.',
+  ...(IS_APP ? [['remind', '🔔', 'Gentle notifications', 'Little nudges from your mate, made on this phone.', [
+    '<strong>During your period:</strong> 16 hours after you log a day, your mate asks about the next one, up to Day 7. From Day 5 it asks whether your period has ended; tap <strong>It’s ended</strong> and it stops.',
+    '<strong>Self-care:</strong> 12 hours after you log a period day, one kind tip that fits what you logged (cramps, headache, a low mood…).',
+    '<strong>Before your next period:</strong> once Puffkin can estimate it (after two logged periods), a heads-up on each of the 5 days before.',
+    '<strong>Been away?</strong> If you haven’t opened Puffkin for a month, your mate checks you’re okay, once a month and 6 times at most.',
+    'Guys get a monthly note about the Partner Academy instead of nothing at all.',
+    'Nothing arrives between 9 pm and 9 am, and the text is hidden on a locked screen. Everything is made on this phone; nothing is sent anywhere. Turn them off in Settings → <strong>Gentle notifications</strong>.',
   ]]] : []),
   ['tracker', '📅', 'Tracker: calendar', 'Every day you’ve logged, at a glance.', [
     'Tap any day to log, change or delete it. Arrows move between months; <strong>Jump to this month</strong> brings you back.',

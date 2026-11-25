@@ -2,7 +2,6 @@
 
 export const STUDIO = {
   name: 'Simply Made Studio',
-  maker: 'Samiur Rahman',
   city: 'Sydney',
   site: 'https://www.simplymadestudio.net',
   email: 'samiiiur@yahoo.com',
