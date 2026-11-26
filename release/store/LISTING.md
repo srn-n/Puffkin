@@ -72,6 +72,8 @@ Today, log sheet, calendar, Play, health guide, partners. All portrait, sample u
 
 ## App content answers
 
+Submitted in the Play Console on 26 Nov 2026 (owner asked Claude to do them): privacy policy URL, ads **No**, sign-in details **nothing restricted**, target audience **13–15, 16–17, 18+**, data safety **no data collected or shared**, advertising ID **No**, government app **No**, financial features **none**, health as below. **Content rating** submitted 26 Nov (owner accepted IARC's terms; Claude answered): All Other App Types, all No → Everyone / PEGI 3 / USK all ages / ClassInd all ages / 3+. Still for the owner: **store settings** contact email, **testers**.
+
 | Section | Answer |
 |---|---|
 | **Privacy policy** | URL above. It covers the app: no data leaves the phone. Permissions: VIBRATE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and WAKE_LOCK (the last three only for the optional on-phone period reminder). |
@@ -81,7 +83,7 @@ Today, log sheet, calendar, Play, health guide, partners. All portrait, sample u
 | **Target audience** | **13+** (13–15, 16–17, 18+). Choosing under-13 brings in the Families policy. When asked whether the app could unintentionally appeal to children, the cute mates mean you should answer honestly; if Play asks, note it is a health tracker for teens and adults. |
 | **News app** | No |
 | **Data safety** | **No data collected. No data shared.** The app has no INTERNET permission (App bundle explorer → Permissions shows VIBRATE, POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and WAKE_LOCK (the last three only for the optional on-phone period reminder); no INTERNET). Local notifications are made on the phone and send nothing, so Data safety stays "no data collected". Encryption in transit: not applicable. Account deletion: not applicable (no accounts). The feedback page opens the person's own email app; Play counts nothing the app itself doesn't transmit. |
-| **Health apps declaration** | Tick **Period tracking** only. Not a medical device, no clinical claims. |
+| **Health apps declaration** | **Period tracking** + **Stress management, relaxation** (the Calm corner's breathing and relaxing activities). Not a medical device, no clinical claims. No regional requirements were asked (26 Nov 2026). |
 | **Government app** | No |
 | **Financial features** | None |
 

@@ -202,6 +202,17 @@ for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/mor
   await ctx.close();
 }
 
+/* ---------- the app's side rail is unchanged (Notion 26 Nov: only the website lists every page) ---------- */
+{
+  const { ctx, page } = await open();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(BASE + '#/today');
+  await page.waitForTimeout(700);
+  const ids = await page.$$eval('.rail [data-nav]', (as) => as.map((a) => a.dataset.nav));
+  check('App tablet rail keeps Today · Tracker · Play · More', ids.join() === 'today,tracker,play,more' && (await page.locator('.rail [data-rail]').count()) === 0, ids.join());
+  await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

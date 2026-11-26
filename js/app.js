@@ -35,6 +35,18 @@ const NAV = [
   ['play', 'Play', ICONS.play],
   ['more', 'More', ICONS.more], // Guide, Products, Settings, About… live under More (Notion, 15 Nov 2026)
 ];
+// Website side rail (wide screens, Notion 26 Nov 2026): no "More" — every page is listed so the site
+// reads like a website. The bottom tab bar (phones) and the Android app keep Today · Tracker · Play · More.
+const RAIL_WEB = [
+  [null, [['today', 'Today', ICONS.today, '#/today'], ['tracker', 'Tracker', ICONS.tracker, '#/tracker'], ['play', 'Play', ICONS.play, '#/play']]],
+  ['Guide', [['guide', 'For you', ICONS.guide, '#/guide'], ['partners', 'For guys & partners', ICONS.heart, '#/guide/partners'], ['products', 'Period products', ICONS.bag, '#/products']]],
+  ['Puffkin', [['howto', 'How Puffkin works', ICONS.sparkle, '#/howto'], ['settings', 'Settings', ICONS.settings, '#/settings'], ['feedback', 'Send feedback', ICONS.smile, '#/feedback'], ['about', 'About the studio', ICONS.flower, '#/about']]],
+];
+// which website rail item a page belongs to (pages not listed — More, Terms, Privacy — light none)
+function railId(view, sub) {
+  if (view === 'guide') return sub === 'partners' ? 'partners' : 'guide';
+  return ['today', 'tracker', 'play', 'products', 'howto', 'settings', 'feedback', 'about'].includes(view) ? view : null;
+}
 // sections and pages shown under the More tab
 const UNDER_MORE = ['guide', 'products', 'settings', 'more', 'howto', 'feedback', 'about', 'terms', 'privacy'];
 const FLOW_LABEL = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy', unlogged: 'Period day (flow not logged)' };
@@ -66,10 +78,16 @@ function applyTheme() {
 function renderNav() {
   const t = currentTheme();
   const links = NAV.map(([id, label, icon]) => `<a class="navlink" href="#/${id}" data-nav="${id}">${icon}<span>${label}</span></a>`).join('');
-  $('#rail').innerHTML = `
-    <a class="brand" href="#/today"><span class="brand-mark">${mate({ label: '' })}</span><span>Puffkin<small>with ${esc(t.mate)}</small></span></a>
+  const mateLine = store.get().settings.themeMode === 'pinned' ? `<strong>Your pinned mate: ${esc(t.mate)}</strong>` : `<strong>${esc(DAY_NAMES[new Date().getDay()])}’s mate: ${esc(t.mate)}</strong> — a new friend visits tomorrow!`;
+  const brand = `<a class="brand" href="#/today"><span class="brand-mark">${mate({ label: '' })}</span><span>Puffkin<small>with ${esc(t.mate)}</small></span></a>`;
+  $('#rail').innerHTML = IS_APP ? `
+    ${brand}
     <nav aria-label="Main">${links}</nav>
-    <div class="rail-foot">${store.get().settings.themeMode === 'pinned' ? `<strong>Your pinned mate: ${esc(t.mate)}</strong>` : `<strong>${esc(DAY_NAMES[new Date().getDay()])}’s mate: ${esc(t.mate)}</strong> — a new friend visits tomorrow!`}<br><span class="small">Entries stay in this browser only.</span> <a href="#/feedback">Send feedback</a>
+    <div class="rail-foot">${mateLine}<br><span class="small">Entries stay in this browser only.</span> <a href="#/feedback">Send feedback</a>
+      <p class="studio small">Made by <a href="#/about">${esc(STUDIO.name)}</a><br><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p></div>` : `
+    ${brand}
+    <nav class="rail-full" aria-label="Main">${RAIL_WEB.map(([head, items]) => `${head ? `<p class="rail-head">${head}</p>` : ''}${items.map(([id, label, icon, href]) => `<a class="navlink" href="${href}" data-rail="${id}">${icon}<span>${label}</span></a>`).join('')}`).join('')}</nav>
+    <div class="rail-foot">${mateLine}<br><span class="small">Entries stay in this browser only.</span>
       <p class="studio small">Made by <a href="#/about">${esc(STUDIO.name)}</a><br><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p></div>`;
   $('#topbar').innerHTML = `
     <a class="brand" href="#/today"><span class="brand-mark">${mate({ label: '' })}</span><span>Puffkin<small>with ${esc(t.mate)}</small></span></a>
@@ -99,16 +117,21 @@ function topbarMates(t) {
 }
 
 let lastNav = null;
-function markNav(id) {
+let lastRail = null;
+let currentRail = null;
+function markNav(id, rail = currentRail) {
   // the icon hop plays only when the section really changes — not when the nav is rebuilt
   const moved = id !== lastNav;
-  lastNav = id;
-  $$('[data-nav]').forEach((a) => {
-    if (a.dataset.nav === id) {
+  const railMoved = rail !== lastRail;
+  lastNav = id; lastRail = rail; currentRail = rail;
+  const mark = (sel, key, want, hop) => $$(sel).forEach((a) => {
+    if (a.dataset[key] === want) {
       a.setAttribute('aria-current', 'page');
-      if (moved) { a.classList.add('just'); setTimeout(() => a.classList.remove('just'), 600); }
+      if (hop) { a.classList.add('just'); setTimeout(() => a.classList.remove('just'), 600); }
     } else { a.removeAttribute('aria-current'); a.classList.remove('just'); }
   });
+  mark('[data-nav]', 'nav', id, moved);
+  mark('[data-rail]', 'rail', rail, railMoved); // website side rail lists every page
 }
 
 function demoBanner() {
@@ -143,7 +166,7 @@ function route() {
   const lastSection = lastRoute.section;
   lastRoute = { hash, section };
   document.documentElement.dataset.section = section; // lets CSS treat sections differently (e.g. the app keeps Play as is)
-  markNav(UNDER_MORE.includes(section) ? 'more' : section);
+  markNav(UNDER_MORE.includes(section) ? 'more' : section, railId(v, sub));
   main.innerHTML = '';
   try { VIEWS[v](sub); } catch (err) { console.warn('Puffkin view error', err); main.innerHTML = '<section class="page"><h1>Oops — that page tripped over</h1><p>Your entries are safe. <a href="#/today">Back to Today</a></p></section>'; }
   const page = main.querySelector(':scope > .page');

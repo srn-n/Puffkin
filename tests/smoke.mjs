@@ -477,6 +477,19 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.waitForTimeout(400);
   check('Desktop side rail visible', await page.isVisible('.rail'));
   check('Desktop bottom tabbar hidden', !(await page.isVisible('.tabbar')));
+  // Notion 26 Nov: the website rail lists every page instead of "More"
+  const railIds = await page.$$eval('.rail [data-rail]', (as) => as.map((a) => a.dataset.rail));
+  check('Website rail lists every page (no More)', railIds.join() === 'today,tracker,play,guide,partners,products,howto,settings,feedback,about' && !(await page.$('.rail [data-nav="more"]')), railIds.join());
+  const railFits = await page.evaluate(() => { const r = document.querySelector('.rail'); return r.scrollHeight <= r.clientHeight + 1; });
+  check('Website rail fits a 1366×900 screen without scrolling', railFits);
+  for (const [id, hash, h1] of [['partners', '#/guide/partners', null], ['products', '#/products', 'Period products near you'], ['settings', '#/settings', null], ['about', '#/about', null]]) {
+    await page.click(`.rail [data-rail="${id}"]`);
+    await page.waitForTimeout(500);
+    const ok = (await page.evaluate(() => location.hash)) === hash && (await page.getAttribute(`.rail [data-rail="${id}"]`, 'aria-current')) === 'page' && (await page.locator('.rail [aria-current="page"]').count()) === 1 && (!h1 || await page.isVisible(`h1:has-text("${h1}")`));
+    check(`Rail → ${id} (only that item lit)`, ok);
+  }
+  await page.click('.rail [data-rail="today"]');
+  await page.waitForTimeout(600);
   await page.hover('[data-log]');
   await page.waitForTimeout(450);
   const grown = await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
@@ -572,9 +585,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
     await ctx3.close();
   }
   // real navigation does animate: a new section springs in, a tab switch slides in
-  await page.click('.rail [data-nav="more"]');
-  await page.waitForTimeout(900);
-  await page.click('.more-row[href="#/guide"]');
+  await page.click('.rail [data-rail="guide"]');
   await page.waitForTimeout(60);
   check('Section change plays the springy entrance', (await page.$('main > .page.enter')) && (await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'pk-rise'))));
   await page.waitForTimeout(900);
@@ -582,7 +593,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.waitForTimeout(60);
   check('Tab switch slides content in (header stays)', (await page.$('main > .page.enter-tab')) && (await page.evaluate(() => document.getAnimations().some((a) => a.animationName === 'pk-slide') && !document.getAnimations().some((a) => a.animationName === 'pk-rise' && a.effect.target.closest('.page-head')))));
   await page.waitForTimeout(900);
-  await page.click('.rail [data-nav="today"]');
+  await page.click('.rail [data-rail="today"]');
   await page.waitForTimeout(900);
   // hover-loop bug: put the cursor 1px inside the bottom edge and make sure the button never leaves it
   await page.mouse.move(5, 5); await page.waitForTimeout(400);
