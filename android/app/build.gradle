@@ -11,7 +11,7 @@ android {
         applicationId "com.simplymadestudio.puffkin"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // versionName stays 1.0.0 until the app is first published (owner rule, AGENTS.md). versionCode must go up by 1
+        // versionName: every update gets the next one, 1.0.1, 1.0.2 … (owner rule 13, AGENTS.md; also js/config.js + package.json). versionCode must go up by 1
         // for every AAB uploaded to Play, even an unreleased one: Play never accepts the same code twice.
         // Code 1 = the 25 Nov upload (before notifications); code 2 = notifications (closed test 26 Nov);
         // code 3 = fix: no "Alarms & reminders" loop (27 Nov). versionName is what people see (= js/config.js, package.json).

@@ -48,7 +48,7 @@ Made by Simply Made Studio.
 |---|---|
 | App category | Health & Fitness (saved 26 Nov) |
 | Tags | Period tracker, Health, Women's health (pick the closest Play offers) |
-| Contact email | samiiur@yahoo.com (saved 26 Nov; Play shows it on the store page only; it is never shown in the app) |
+| Contact email | samiiiur@yahoo.com (owner confirmed 27 Nov; Play still shows the 2-i typo `samiiur@…` saved 26 Nov until it's re-saved with “Save and publish”; Play shows it on the store page only; it is never shown in the app) |
 | Website | https://puffkin.vercel.app |
 | Privacy policy | https://puffkin.vercel.app/#/privacy |
 
@@ -72,7 +72,7 @@ Today, log sheet, calendar, Play, health guide, partners. All portrait, sample u
 
 ## App content answers
 
-Submitted in the Play Console on 26 Nov 2026 (owner asked Claude to do them): privacy policy URL, ads **No**, sign-in details **nothing restricted**, target audience **13–15, 16–17, 18+**, data safety **no data collected or shared**, advertising ID **No**, government app **No**, financial features **none**, health as below. **Content rating** submitted 26 Nov (owner accepted IARC's terms; Claude answered): All Other App Types, all No → Everyone / PEGI 3 / USK all ages / ClassInd all ages / 3+. Store settings and testers saved 26 Nov: category Health & Fitness, contact email `samiiur@yahoo.com`; closed-testing testers = Google Group `testingteamsms@googlegroups.com`, feedback `samiiur@yahoo.com`. Release review: no errors, 1 warning (no deobfuscation file — harmless). **Send for review** is the owner's.
+Submitted in the Play Console on 26 Nov 2026 (owner asked Claude to do them): privacy policy URL, ads **No**, sign-in details **nothing restricted**, target audience **13–15, 16–17, 18+**, data safety **no data collected or shared**, advertising ID **No**, government app **No**, financial features **none**, health as below. **Content rating** submitted 26 Nov (owner accepted IARC's terms; Claude answered): All Other App Types, all No → Everyone / PEGI 3 / USK all ages / ClassInd all ages / 3+. Store settings and testers saved 26 Nov: category Health & Fitness, contact email should be `samiiiur@yahoo.com` (3 i's; Play still has the 2-i typo); closed-testing testers = Google Group `testingteamsms@googlegroups.com`, feedback field also has the typo. Release review: no errors, 1 warning (no deobfuscation file — harmless). **Send for review** is the owner's.
 
 | Section | Answer |
 |---|---|
