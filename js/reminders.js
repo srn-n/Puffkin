@@ -192,9 +192,19 @@ function setup() {
   return ready;
 }
 
-/** Rebuild the whole schedule from what's logged. Safe to call often. */
-export async function syncReminder() {
-  if (!IS_APP || !window.Capacitor) return;
+/** Rebuild the whole schedule from what's logged. Safe to call often: calls that arrive while one is
+ *  running are folded into a single follow-up run, so two passes never overlap. */
+let running = null, again = false;
+export function syncReminder() {
+  if (!IS_APP || !window.Capacitor) return Promise.resolve();
+  if (running) { again = true; return running; }
+  running = (async () => {
+    do { again = false; await syncOnce(); } while (again);
+  })().finally(() => { running = null; });
+  return running;
+}
+
+async function syncOnce() {
   try {
     await setup();
     await call('cancel', { notifications: ALL_IDS.map((id) => ({ id })) });
@@ -214,6 +224,11 @@ export async function syncReminder() {
       notifications: list.map((n) => ({
         id: n.id, title: n.title, body: n.body, channelId: 'puffkin',
         schedule: { at: n.at.toISOString(), allowWhileIdle: true },
+        // Never ask for an exact alarm. The plugin's default (exact) opens Android's "Alarms & reminders"
+        // screen whenever that permission is missing, and Puffkin removes it on purpose (manifest), so the
+        // screen opened again every time the app came back: a loop (1.0.0 code 2, testers 26 Nov 2026).
+        // Gentle reminders don't need to-the-minute timing; an inexact alarm may drift a few minutes.
+        isExactNotification: false,
         smallIcon: 'ic_stat_puffkin', largeIcon: `mate_${n.mate}`, iconColor: n.color,
         actionTypeId: n.ask ? 'PERIOD_END' : undefined,
         extra: { route: n.route, start: n.start || null, kind: n.kind },

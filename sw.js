@@ -2,13 +2,13 @@
 // It never sees or stores your entries (those live in localStorage).
 // Only the files listed below are ever cached, and only successful responses,
 // so odd URLs (e.g. random query strings) can't fill up the cache.
-const CACHE = 'puffkin-v23';
+const CACHE = 'puffkin-v24';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/store.js', './js/themes.js', './js/characters.js', './js/icons.js',
   './js/ui.js', './js/preload.js', './js/activities.js', './js/guide-content.js',
   './js/lines.js', './js/games.js', './js/buddy.js', './js/onboarding.js', './js/feedback.js', './js/config.js', './js/partners.js',
-  './js/insights.js', './js/products.js', './js/legal.js', './js/progress.js', './js/splash.js', './js/sound.js', './js/platform.js', './js/hero.js', './js/nicknames.js', './js/native.js', './js/reminders.js', './js/howto.js',
+  './js/insights.js', './js/products.js', './js/legal.js', './js/progress.js', './js/splash.js', './js/sound.js', './js/platform.js', './js/hero.js', './js/nicknames.js', './js/native.js', './js/reminders.js', './js/howto.js', './js/voice.js',
   './assets/icon-180.png', './assets/icon-192.png', './assets/icon-512.png',
   './assets/icon.svg', './assets/fonts/fredoka-latin.woff2', './assets/fonts/nunito-latin.woff2',
 ];

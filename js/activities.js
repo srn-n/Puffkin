@@ -89,6 +89,10 @@ function cozy(root) {
     if (!b) return;
     const c = CARE.find((x) => x.id === b.dataset.care);
     if (c.prop) setProp(svg, c.prop, t.char);
+    // each comfort has its own sound, then a happy noise from the mate
+    play({ blanket: 'swish', cup: 'sip', warm: 'gentle', music: 'tune', pat: 'purr' }[c.id] || 'tap');
+    if (c.id === 'pat') play('part', { part: 'pet', species: t.species });
+    else setTimeout(() => play('voice', { species: t.species }), c.id === 'music' ? 900 : 420);
     done.add(c.id);
     b.classList.add('done');
     b.setAttribute('aria-pressed', 'true');

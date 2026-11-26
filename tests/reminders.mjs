@@ -114,5 +114,42 @@ const hhmm = (d) => `${fmt(d)} ${String(d.getHours()).padStart(2, '0')}:${String
   check('Ids unique', new Set(all.map((x) => x.id)).size === all.length && all.every((x) => x.id >= IDS.period && x.id < IDS.edu + 10));
 }
 
+// --- Android side: never an exact alarm (that opened "Alarms & reminders" in a loop), and syncs never overlap
+{
+  const calls = [];
+  const realNow = Date.now();
+  const state = { settings: { onboarded: true, reminders: true, gender: 'female', themeMode: 'daily', theme: 'mochi' },
+    days: { [fmt(new Date(realNow))]: { flow: 'heavy', symptoms: [], mood: null, note: '' } },
+    notify: { seen: realNow, log: { iso: fmt(new Date(realNow)), at: realNow }, ended: null, edu: null } };
+  const native = {
+    isNativePlatform: () => true,
+    addListener: noop,
+    nativePromise: async (plugin, method, opts) => {
+      calls.push({ method, opts });
+      await new Promise((r) => setTimeout(r, 5));
+      if (method === 'checkPermissions' || method === 'requestPermissions') return { display: 'granted' };
+      return {};
+    },
+  };
+  const mod = await import('../js/reminders.js?app=' + Date.now()).catch(() => null);
+  // reminders.js reads IS_APP at import; load a fresh copy with the bridge present
+  globalThis.window.Capacitor = native;
+  globalThis.localStorage.getItem = () => JSON.stringify(state);
+  const plat = await import('../js/platform.js?app=1');
+  const store2 = await import('../js/store.js?app=1');
+  check('Test harness sees the app platform', plat.IS_APP === true);
+  const src = (await import('node:fs')).readFileSync(new URL('../js/reminders.js', import.meta.url), 'utf8')
+    .replaceAll("'./platform.js'", "'./platform.js?app=1'").replaceAll("'./store.js'", "'./store.js?app=1'");
+  const url = 'data:text/javascript;base64,' + Buffer.from(src.replace(/from '\.\/(\w+)\.js(\?app=1)?'/g, (m, f, q) => `from '${new URL('../js/' + f + '.js' + (q || ''), import.meta.url)}'`)).toString('base64');
+  const app = await import(url);
+  await Promise.all([app.syncReminder(), app.syncReminder(), app.syncReminder()]);
+  const sched = calls.filter((c) => c.method === 'schedule');
+  const list = sched.flatMap((c) => c.opts.notifications);
+  check('Android: notifications are scheduled', list.length > 0, String(list.length));
+  check('Android: no notification asks for an exact alarm (no "Alarms & reminders" screen)', list.every((x) => x.isExactNotification === false));
+  check('Android: three quick syncs → at most two passes, never overlapping', sched.length <= 2 && sched.length >= 1, String(sched.length));
+  void mod; void store2;
+}
+
 console.log(`\n${ok}/${n} passed`);
 process.exit(ok === n ? 0 : 1);

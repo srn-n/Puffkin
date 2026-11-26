@@ -51,6 +51,26 @@ function lifecycle(stop) {
   document.addEventListener('visibilitychange', onVis);
 }
 
+/** Phones: size a play area to the room left on screen, so the buttons under it stay visible
+ *  without scrolling, whatever the phone's height or text size (testers, 27 Nov 2026). */
+function fitArea(area, min = 170) {
+  const cssMax = parseFloat(getComputedStyle(area).height) || 440;
+  const fit = () => {
+    if (!area.isConnected) { window.removeEventListener('resize', fit); return; }
+    if (innerWidth > 640) { area.style.height = ''; return; }
+    area.style.height = '';
+    const tab = document.querySelector('.tabbar');
+    const floor = tab && getComputedStyle(tab).display !== 'none' ? tab.getBoundingClientRect().top : innerHeight;
+    const stage = area.closest('.stage');
+    const below = stage.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom;
+    const room = floor - 10 - (area.getBoundingClientRect().top + window.scrollY) - below;
+    area.style.height = `${Math.round(Math.max(min, Math.min(cssMax, room)))}px`;
+  };
+  fit();
+  requestAnimationFrame(fit);
+  window.addEventListener('resize', fit);
+}
+
 const hud = (items) => `<div class="catch-hud">${items.map(([k, label, v]) => `<span class="chip">${label}: <b data-${k}>${v}</b></span>`).join('')}</div>`;
 
 /** Fly an emoji from one element to another (skipped when motion is minimal). */
@@ -101,11 +121,11 @@ function snack(root) {
     ${bar('Snack Time')}
     <div class="card stage">
       <p class="bubble" aria-live="polite">I’m peckish! Serve what I order — and maybe discover my favourite. 😋</p>
-      <div class="snack-wrap">
+      <div class="game-top"><div class="snack-wrap">
         <div class="order" data-order aria-live="polite"></div>
         <div class="snack-mate" data-target>${mate({ expr: 'idle', idle: true })}</div>
       </div>
-      ${hud([['served', '🧾 Orders served', 0], ['fav', '💛 Favourite', found() ? fav.emoji : '???']])}
+      ${hud([['served', '🧾 Orders served', 0], ['fav', '💛 Favourite', found() ? fav.emoji : '???']])}</div>
       <div class="meter" role="progressbar" aria-label="Tummy" aria-valuemin="0" aria-valuemax="${FULL}" aria-valuenow="0"><i></i><span>Tummy</span></div>
       <div class="food-tray" role="group" aria-label="Snacks">
         ${FOODS.map((f) => `<button class="food" data-food="${f.id}" aria-label="Serve ${f.name}"><span aria-hidden="true">${f.emoji}</span><small>${f.name}</small></button>`).join('')}
@@ -125,10 +145,12 @@ function snack(root) {
     const f = FOODS.find((x) => x.id === b.dataset.food);
     await fly(f.emoji, b, $('[data-target]', stage));
     busy = false;
-    if (f.id === 'chili') { play('boing'); expr(svg, 'eep'); say(stage, 'HOT HOT HOT! 🥵 That was NOT on the menu!'); react(svg, 'flinch'); setTimeout(() => expr(svg, 'idle'), 1200); return; }
+    if (f.id === 'chili') { play('sizzle'); setTimeout(() => play('boing'), 220); expr(svg, 'eep'); say(stage, 'HOT HOT HOT! 🥵 That was NOT on the menu!'); react(svg, 'flinch'); setTimeout(() => expr(svg, 'idle'), 1200); return; }
     const isFav = f.id === t.food;
     const right = f.id === order.id;
-    play(isFav ? 'sparkle' : right ? 'ding' : 'crunch');
+    // munch first, then how the mate feels about it (and a happy noise in their own voice)
+    play('munch');
+    setTimeout(() => { play(isFav ? 'sparkle' : right ? 'ding' : 'crunch'); if (isFav || right) setTimeout(() => play('voice', { species: t.species }), 160); }, 330);
     if (isFav && !found()) { (store.get().play.favFound ||= {})[t.id] = true; store.touch(); $('[data-fav]', stage).textContent = fav.emoji; gainXP(10, 'Found the favourite!'); }
     tummy = Math.min(FULL, tummy + (right ? 2 : 1));
     if (right) { served++; $('[data-served]', stage).textContent = served; report('snack', served); }
@@ -151,66 +173,107 @@ function snack(root) {
   });
 }
 
-/* ===================== DRESS UP — with level unlocks ===================== */
-const PARTS = [['hat', 'Hats'], ['glasses', 'Glasses'], ['neck', 'Neck'], ['glam', 'Glam']];
-const COMPLIMENTS = ['Ooh la la! 💅', 'Do I look cute? I feel cute.', 'Fashion icon, coming through! ✨', 'This is SO me.', 'Strike a pose! 📸', 'Runway ready!'];
+/* ===================== DRESS UP — a little dressing room (reworked 27 Nov 2026) ===================== */
+// The mate stands on a spotlight stage. Tabs (one row) switch the rack without rebuilding the page;
+// tapping an item dresses the mate on the spot with a twirl and a sound for that category, tapping the
+// worn item again takes it off. Locked items say how many levels to go. "Pose" is a little photo moment.
+const PARTS = [['hat', 'Hats', '🎩'], ['glasses', 'Glasses', '👓'], ['neck', 'Neck', '🧣'], ['glam', 'Glam', '✨']];
+const PART_SOUND = { hat: 'pop', glasses: 'blip', neck: 'swish', glam: 'sparkle' };
+const COMPLIMENTS = ['Ooh la la! 💅', 'Do I look cute? I feel cute.', 'Fashion icon, coming through! ✨', 'This is SO me.', 'Runway ready!', 'Twirl-worthy! 💫'];
+const POSES = ['Click! Did you get my good side? 📸', 'Strike a pose! 💃', 'Cover star, right here! 🌟', 'Say cheese! 🧀'];
 
-function dressup(root, part = 'hat') {
+function dressup(root, startPart = 'hat') {
   const t = currentTheme();
-  const o = store.get().settings.outfit;
   const lv = progress().level;
+  let part = startPart;
+  const lookLine = () => {
+    const o = store.get().settings.outfit;
+    const worn = PARTS.map(([k]) => o[k]).map((id, n) => (id && id !== 'none' ? OUTFIT[PARTS[n][0]][id] : null)).filter(Boolean);
+    return worn.length ? worn.map((x) => `${x.emoji} ${x.name}`).join(' · ') : 'Natural fluff ☁️';
+  };
+  const rack = () => {
+    const o = store.get().settings.outfit;
+    return Object.entries(OUTFIT[part]).map(([id, item]) => {
+      const locked = item.lv && lv < item.lv;
+      const on = (o[part] || 'none') === id;
+      return `<button class="ward ${on ? 'on' : ''} ${locked ? 'locked' : ''}" data-item="${id}" aria-pressed="${on}" ${locked ? `aria-disabled="true" title="Unlocks at level ${item.lv}"` : ''}><span aria-hidden="true">${locked ? '🔒' : item.emoji}</span><small>${locked ? `${item.lv - lv} level${item.lv - lv === 1 ? '' : 's'} to go` : esc(item.name)}</small></button>`;
+    }).join('');
+  };
   root.innerHTML = `
   <section class="page activity">
     ${bar('Dress Up')}
     <div class="card stage dress">
-      <p class="bubble" aria-live="polite">Style me! I’ll wear it around the whole app. Level up to unlock more. ✨</p>
-      <div class="dress-mate">${mate({ expr: 'happy', idle: true })}</div>
-      <div class="seg" role="tablist" aria-label="Wardrobe">
-        ${PARTS.map(([id, label]) => `<button class="tog ${id === part ? 'on' : ''}" role="tab" aria-selected="${id === part}" data-part="${id}">${label}</button>`).join('')}
+      <p class="bubble" aria-live="polite">Style me! Tap again to take it off. ✨</p>
+      <div class="dress-room">
+        <div class="dress-spot" aria-hidden="true"></div>
+        <div class="dress-mate" data-dress-mate>${mate({ expr: 'happy', idle: true })}</div>
       </div>
-      <div class="wardrobe" role="group" aria-label="${PARTS.find((p) => p[0] === part)[1]}">
-        ${Object.entries(OUTFIT[part]).map(([id, item]) => {
-          const locked = item.lv && lv < item.lv;
-          return `<button class="ward ${o[part] === id ? 'on' : ''} ${locked ? 'locked' : ''}" data-item="${id}" aria-pressed="${o[part] === id}" ${locked ? `aria-disabled="true" title="Unlocks at level ${item.lv}"` : ''}><span aria-hidden="true">${locked ? '🔒' : item.emoji}</span><small>${locked ? `Level ${item.lv}` : item.name}</small></button>`;
-        }).join('')}
+      <p class="dress-look small" data-look aria-live="polite">${lookLine()}</p>
+      <div class="dress-tabs" role="tablist" aria-label="Wardrobe">
+        ${PARTS.map(([id, label, em]) => `<button class="tog ${id === part ? 'on' : ''}" role="tab" aria-selected="${id === part}" data-part="${id}"><span aria-hidden="true">${em}</span> ${label}</button>`).join('')}
       </div>
-      <div class="btn-row" style="justify-content:center">
-        <button class="btn accent" data-random>🎲 Surprise me</button>
-        <button class="btn ghost" data-off>Take it all off</button>
+      <div class="wardrobe" role="group" data-rack aria-label="${PARTS.find((p) => p[0] === part)[1]}">${rack()}</div>
+      <div class="dress-actions">
+        <button class="btn accent small" data-random>🎲 Surprise</button>
+        <button class="btn small" data-pose>📸 Pose</button>
+        <button class="btn ghost small" data-off>Reset</button>
       </div>
       <p class="small muted">You’re level ${lv}. Play any game to earn hearts 💗 and unlock new looks.</p>
     </div>
   </section>`;
   const stage = $('.stage', root);
-  const refresh = (line) => {
-    $('.dress-mate', stage).innerHTML = mate({ expr: 'love', idle: true });
-    const svg = $('.dress-mate .mate', stage);
-    say(stage, line);
-    burst(svg, 'spark', 3);
-    react(svg, t.signature).then(() => expr(svg, 'happy'));
+  const host = $('[data-dress-mate]', stage);
+  // dress the mate in place (no page rebuild), with a little twirl
+  const redraw = (line, fx = 'spark') => {
+    host.innerHTML = mate({ expr: 'love', idle: true });
+    const svg = $('.mate', host);
+    host.classList.remove('twirl'); void host.offsetWidth; if (motionOn()) host.classList.add('twirl');
+    $('[data-look]', stage).textContent = lookLine();
+    if (line) say(stage, line);
+    burst(svg, fx, 3);
+    setTimeout(() => expr(svg, 'happy'), 900);
+  };
+  const showRack = () => {
+    $$('[data-part]', stage).forEach((b) => { const on = b.dataset.part === part; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    const r = $('[data-rack]', stage);
+    r.innerHTML = rack();
+    r.setAttribute('aria-label', PARTS.find((p) => p[0] === part)[1]);
   };
   stage.addEventListener('click', (ev) => {
     const p = ev.target.closest('[data-part]');
-    if (p) return dressup(root, p.dataset.part);
+    if (p) { part = p.dataset.part; play('tap'); showRack(); return; }
     const it = ev.target.closest('[data-item]');
     if (it) {
       const item = OUTFIT[part][it.dataset.item];
-      if (item.lv && lv < item.lv) { play('warn'); say(stage, `That one unlocks at level ${item.lv}! Keep playing to earn hearts 💗`); return; }
-      play('sparkle');
-      store.setOutfit(part, it.dataset.item);
-      $$('[data-item]', stage).forEach((x) => { const on = x === it; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-      refresh(it.dataset.item === 'none' ? 'Simple and classic. Also cute!' : COMPLIMENTS[Math.floor(Math.random() * COMPLIMENTS.length)]);
-      award('dressup', 'Dress Up');
+      if (item.lv && lv < item.lv) { play('warn'); react($('.mate', host), 'nod'); say(stage, `${item.emoji} ${item.name} unlocks at level ${item.lv}. Play any game to earn hearts 💗`); return; }
+      const worn = (store.get().settings.outfit[part] || 'none') === it.dataset.item;
+      const next = worn ? 'none' : it.dataset.item;
+      store.setOutfit(part, next);
+      play(next === 'none' ? 'swish' : PART_SOUND[part]);
+      if (next !== 'none') { setTimeout(() => play('twirl'), 120); setTimeout(() => play('voice', { species: t.species }), 420); }
+      showRack();
+      redraw(next === 'none' ? (worn ? 'Off it comes! Still cute, right? ☁️' : 'Simple and classic. Also cute!') : `${item.emoji} ${COMPLIMENTS[Math.floor(Math.random() * COMPLIMENTS.length)]}`);
+      if (next !== 'none') award('dressup', 'Dress Up');
       return;
     }
     if (ev.target.closest('[data-random]')) {
       for (const [k] of PARTS) { const keys = Object.keys(OUTFIT[k]).filter((id) => levelOK(OUTFIT[k][id].lv)); store.setOutfit(k, keys[Math.floor(Math.random() * keys.length)]); }
-      dressup(root, part); setTimeout(() => refresh('Surprise look! I love it! 🎲'), 30);
+      play('twirl'); setTimeout(() => play('voice', { species: t.species }), 300);
+      showRack(); redraw('Surprise look! I love it! 🎲', 'heart');
+      return;
+    }
+    if (ev.target.closest('[data-pose]')) {
+      play('shutter');
+      host.classList.remove('flash'); void host.offsetWidth; host.classList.add('flash');
+      const svg = $('.mate', host);
+      expr(svg, 'cheer'); react(svg, t.signature).then(() => expr(svg, 'happy'));
+      burst(svg, 'heart', 4);
+      say(stage, POSES[Math.floor(Math.random() * POSES.length)]);
       return;
     }
     if (ev.target.closest('[data-off]')) {
       for (const [k] of PARTS) store.setOutfit(k, 'none');
-      dressup(root, part); setTimeout(() => refresh('Back to my natural fluff. ☁️'), 30);
+      play('swish'); showRack(); redraw('Back to my natural fluff. ☁️');
     }
   });
 }
@@ -333,6 +396,7 @@ function catchGame(root) {
   </section>`;
   const stage = $('.stage', root);
   const area = $('.catch-area', stage);
+  fitArea(area);
   const catcher = $('.catcher', stage);
   const svg = $('.mate', catcher);
   const powerEl = $('[data-power]', stage);
@@ -443,6 +507,7 @@ function bubbles(root) {
   </section>`;
   const stage = $('.stage', root);
   const area = $('.bubble-area', stage);
+  fitArea(area);
   const svg = $('.bubble-mate .mate', stage);
   const upd = () => { $('[data-lv]', stage).textContent = level; $('[data-pop]', stage).textContent = `${popped} / ${goal()}`; $('[data-gold]', stage).textContent = golden; };
   const spawn = () => {
@@ -514,8 +579,8 @@ function simon(root) {
     ${bar('Mate Says')}
     <div class="card stage">
       <p class="bubble" aria-live="polite">Watch me tap the pads, then copy me! Each round adds one more — and gets a little faster.</p>
-      <div class="simon-mate">${mate({ expr: 'wink', idle: true })}</div>
-      ${hud([['round', '🎵 Round', 0], ['best', '⭐ Best', best]])}
+      <div class="game-top"><div class="simon-mate">${mate({ expr: 'wink', idle: true })}</div>
+      ${hud([['round', '🎵 Round', 0], ['best', '⭐ Best', best]])}</div>
       <div class="pads" role="group" aria-label="Pattern pads">
         ${PADS.map(([e, n], i) => `<button class="pad p${i}" data-pad="${i}" aria-label="${n}" disabled><span aria-hidden="true">${e}</span></button>`).join('')}
       </div>
@@ -527,7 +592,8 @@ function simon(root) {
   const svg = $('.simon-mate .mate', stage);
   const pads = $$('.pad', stage);
   const flash = (i, ms = 420) => new Promise((r) => { play(`note${i}`); pads[i].classList.add('lit'); setTimeout(() => { pads[i].classList.remove('lit'); setTimeout(r, 120); }, ms); });
-  const play = async () => {
+  // (named "show", not "play": a local "play" hid the sound player, so every note restarted the pattern)
+  const show = async () => {
     busy = true; pads.forEach((p) => (p.disabled = true));
     $('[data-round]', stage).textContent = seq.length;
     say(stage, `Round ${seq.length} — watch closely… 👀`);
@@ -537,7 +603,7 @@ function simon(root) {
     say(stage, 'Your turn! 🎵'); expr(svg, 'happy');
     pos = 0; busy = false; pads.forEach((p) => (p.disabled = false));
   };
-  const next = () => { seq.push(Math.floor(Math.random() * 4)); play(); };
+  const next = () => { seq.push(Math.floor(Math.random() * 4)); show(); };
   stage.addEventListener('click', async (ev) => {
     if (ev.target.closest('[data-start]')) { ev.target.closest('[data-start]').hidden = true; seq = []; next(); return; }
     const p = ev.target.closest('[data-pad]');
@@ -589,6 +655,7 @@ function stack(root) {
   </section>`;
   const stage = $('.stage', root);
   const area = $('.stack-area', stage);
+  fitArea(area);
   const tower = $('.tower', stage);
   const svg = $('.stack-mate .mate', stage);
   const W = () => area.clientWidth;
@@ -688,6 +755,7 @@ function hop(root) {
   </section>`;
   const stage = $('.stage', root);
   const area = $('.hop-area', stage);
+  fitArea(area);
   const hopper = $('.hopper-mate', stage);
   const svg = $('.mate', hopper);
   const laneX = (l) => (area.clientWidth / 3) * (l + 0.5);

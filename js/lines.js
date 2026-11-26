@@ -1,6 +1,9 @@
 // What the mates say. Lines change with the time of day, the period day,
 // what was logged, and the chosen vibe (engaging / funny / hybrid / simple).
 // Serious topics (pain, heavy bleeding, low mood) always stay kind and calm.
+// A guy logging his partner's period gets the PARTNER lines (Notion, 27 Nov 2026): the mate doesn't
+// sympathise with him as if it were his period; it tells him how she may be feeling and how to support her.
+import { forHer } from './voice.js';
 
 export function timeOfDay(d = new Date()) {
   const h = d.getHours();
@@ -19,8 +22,26 @@ export const TOD = {
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+/** Partner coaching for each period day. */
+function partnerDayLine(n, vibe) {
+  if (vibe === 'simple') return `Her period: day ${n}.`;
+  if (n === 1) return 'Day 1 for her. Cramps are often strongest now: offer a heat pack, her favourite snack, and take a chore off her plate. 💛';
+  if (n === 2) return 'Day 2 is often one of the heavier days. Keep water and pads within reach, and let her rest without asking twice. 💧';
+  if (n === 3) return 'Day 3. Ask her “Do you need anything?”, then really listen. 🐾';
+  if (n <= 7) return `Day ${n} for her. Things often ease around now. A little “you’re doing amazing” goes a long way. 💛`;
+  return `Day ${n} is longer than usual for many people. If it keeps going, gently encourage her to check in with a doctor.`;
+}
+const PARTNER_TIPS = [
+  'Ask her how her day was, and listen without fixing. 💛',
+  'Small things count: a warm drink, a hug, doing the dishes.',
+  'Cramps and mood changes are real, not “drama”. Being on her side means a lot.',
+  'Notice what she needs before she has to ask. That’s the superpower. ✨',
+  'A kind message in the middle of her day can brighten all of it. 💌',
+];
+
 /** Period-day line — "is it day one, two, three?" */
 export function periodDayLine(n, vibe) {
+  if (forHer()) return partnerDayLine(n, vibe);
   if (vibe === 'simple') return `Period day ${n}.`;
   if (n === 1) return vibe === 'funny' ? 'Day 1! I’ve prepared snacks, blankets and my best supportive face. 🧸' : 'Day 1 — let’s take it easy today. I’m right here.';
   if (n === 2) return 'Day 2 — often one of the heavier days for many people. Warmth and water? 💧';
@@ -32,6 +53,15 @@ export function periodDayLine(n, vibe) {
 /** The mate's main greeting on Today. */
 export function greeting({ theme, st, vibe, logged, nudge }) {
   const tod = timeOfDay();
+  if (forHer()) {
+    if (st.kind === 'period' || st.kind === 'period-maybe') return partnerDayLine(st.periodDay, vibe);
+    if (vibe === 'simple') return logged || !nudge ? `${TOD[tod].word}.` : `${TOD[tod].word}. Nothing logged for her today yet.`;
+    if (st.kind === 'empty') return `I’m ${theme.mate}, today’s mate! Let’s learn how to look after her together. 💛`;
+    if (st.kind === 'late') return 'No period logged for her yet. That’s common: bodies aren’t clocks. Stay calm and on her side. 🕰️';
+    if (st.kind === 'window') return 'Her period might show up soon. Stock up on pads, snacks and her comfort things. 🎒';
+    const tip = pick(PARTNER_TIPS);
+    return nudge && !logged ? `${tip} Want to log her day?` : tip;
+  }
   if (vibe === 'simple') {
     if (st.kind === 'period' || st.kind === 'period-maybe') return periodDayLine(st.periodDay, vibe);
     return logged || !nudge ? `${TOD[tod].word}.` : `${TOD[tod].word}. Nothing logged today yet.`;
@@ -81,7 +111,29 @@ const MOOD_SCRIPTS = {
   },
 };
 
+// What the mate tells a partner after he logs how she's feeling: understand, then help.
+const PARTNER_SCRIPTS = {
+  angry: { exprs: ['care', 'idle', 'happy'], lines: ['She’s feeling angry. Try not to take it personally. 🫶', 'Ask: “Do you want space, or a hug?” and respect the answer.', 'Skip the arguing today, stay calm, and maybe bring her favourite snack. 🍫'] },
+  happy: { exprs: ['cheer', 'love', 'happy'], fx: 'heart', lines: ['She’s happy! Yay! 💃', 'Tell her something you love about her. 🌷', 'Plan something small and fun together. ✨'] },
+  calm: { exprs: ['happy', 'sleepy'], lines: ['She’s feeling calm. ☁️', 'Keep it soft: tea, a show, cosy blankets.'] },
+  tired: { exprs: ['sleepy', 'care', 'happy'], fx: 'z', lines: ['She’s tired. 😴', 'Take a chore off her list tonight.', 'Encourage rest, and never make her feel bad for it.'] },
+  low: { exprs: ['care', 'care', 'care'], lines: ['She’s feeling low. Be extra gentle with her. 🫂', 'You don’t need to fix it. Sit with her and listen.', 'If it stays heavy for a while, gently encourage her to talk to someone she trusts or a doctor. 💛'] },
+  tense: { exprs: ['care', 'idle', 'care'], lines: ['She’s on edge. Keep your voice calm. 🌬️', 'Ask what would help, and take things off her plate.', '“Breathe with me” in Play can help you both.'] },
+  sore: { exprs: ['care', 'care', 'care'], lines: ['She’s hurting. 🥺', 'A heat pack, water, rest, and the pain relief she usually uses.', 'If pain is severe or not like her usual, help her get it checked.'] },
+};
+function partnerScript(entry, theme) {
+  if (entry.mood && PARTNER_SCRIPTS[entry.mood]) {
+    const s = PARTNER_SCRIPTS[entry.mood];
+    return { lines: s.lines, exprs: s.exprs, kind: 'nod', gentle: true, fx: s.fx, e: s.exprs[0] };
+  }
+  if (entry.flow === 'heavy') return { gentle: true, kind: 'nod', e: 'care', exprs: ['care', 'care', 'idle'], lines: ['Heavy day for her. 💛', 'Keep pads, water and snacks close by, and let her rest.', 'If it seems like too much, the Guide has signs worth knowing.'] };
+  if (entry.symptoms && entry.symptoms.includes('cramps')) return { gentle: true, kind: 'nod', e: 'care', exprs: ['care', 'care', 'happy'], lines: ['Cramps noted. Those can really hurt. 🥺', 'Bring her a heat pack or a warm drink without being asked.', 'More ideas are in “For you: how to help”.'] };
+  if (entry.flow && entry.flow !== 'spotting') return { gentle: false, e: 'happy', exprs: ['happy', 'cheer'], fx: 'heart', lines: ['Saved! Thanks for looking out for her. ✨', `${theme.mate} has it noted.`] };
+  return { gentle: false, e: 'happy', exprs: ['happy'], lines: ['Saved! ✨'] };
+}
+
 export function reactionScript(entry, vibe, theme) {
+  if (forHer()) return partnerScript(entry, theme);
   const v = vibe === 'funny' ? 'funny' : 'engaging';
   if (entry.mood && MOOD_SCRIPTS[entry.mood]) {
     const s = MOOD_SCRIPTS[entry.mood];
@@ -112,6 +164,7 @@ export const BUDDY = {
 export function buddyLine(theme, vibe) {
   const tod = timeOfDay();
   const b = BUDDY[tod];
+  if (forHer()) return `${theme.mate} is ${b.doing}. ${pick(PARTNER_TIPS)}`;
   if (vibe === 'funny') return `I’m ${b.doing}. Very important business. ${pick(theme.funny)}`;
   return `${theme.mate} is ${b.doing}. ${TOD[tod].line}`;
 }

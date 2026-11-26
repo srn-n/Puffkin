@@ -213,6 +213,73 @@ for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/mor
   await ctx.close();
 }
 
+/* ---------- a guy logs his partner's period: Puffkin talks about "her" and coaches him (Notion, 27 Nov) ---------- */
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); if (!localStorage.getItem('puffkin.v1')) localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, vibe: 'engaging', gender: 'male', sound: { on: false } } })); });
+  const page = await ctx.newPage();
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(900);
+  await page.click('[data-demo]'); await page.waitForTimeout(900);
+  const main = await page.evaluate(() => document.querySelector('main').innerText);
+  check('Guy: Today says “Log her day” and “How’s she feeling?”', main.includes('Log her day') && main.includes('How’s she feeling?'));
+  check('Guy: no “your period” / “Log today” on Today', !/your period|Log today|My period/i.test(main));
+  await page.click('[data-qmood="sore"]'); await page.waitForTimeout(700);
+  const bub = await page.textContent('[data-bubble]');
+  check('Guy: the mate coaches him when he logs her mood', /She’s hurting/.test(bub), bub);
+  await page.goto(BASE + '#/more'); await page.waitForTimeout(700);
+  const more = await page.evaluate(() => document.querySelector('main').innerText);
+  check('Guy: More lists “For you: how to help her” and “For her”', more.includes('For you: how to help her') && more.includes('For her'));
+  await page.goto(BASE + '#/tracker'); await page.waitForTimeout(700);
+  check('Guy: Tracker is “Her calendar”', (await page.textContent('main h1')).includes('Her calendar'));
+  await ctx.close();
+}
+/* ---------- a girl keeps her own wording ---------- */
+{
+  const { ctx, page } = await open();
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(900);
+  const main = await page.evaluate(() => document.querySelector('main').innerText);
+  check('Girl: Today still says “Log today” and “How’s today?”', main.includes('Log today') && main.includes('How’s today?') && !main.includes('Log her day'));
+  await ctx.close();
+}
+/* ---------- welcome: a centred card where every step fits a small phone without scrolling ---------- */
+for (const [w, h] of [[360, 640], [390, 844]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); });
+  const page = await ctx.newPage();
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(1500);
+  const fits = [];
+  for (let i = 0; i < 4; i++) {
+    await page.waitForSelector('dialog.onboard[open]'); await page.waitForTimeout(550);
+    fits.push(await page.evaluate(() => { const d = document.querySelector('dialog.onboard'), sb = d.querySelector('.sheet-body'), a = d.querySelector('.sheet-actions').getBoundingClientRect(), r = d.getBoundingClientRect(); return sb.scrollHeight - sb.clientHeight <= 1 && a.bottom <= innerHeight && r.top > 0; }));
+    if (i < 2) await page.click('dialog.onboard [data-next]'); else if (i === 2) await page.click('dialog.onboard [data-gender="female"]');
+  }
+  check(`Welcome fits ${w}×${h}: every step, no scrolling, buttons on screen`, fits.every(Boolean), fits.join());
+  check(`Welcome ${w}×${h}: no keyboard popped on the name step`, await page.evaluate(() => document.activeElement?.id !== 'ob-name'));
+  await ctx.close();
+}
+
+/* ---------- games fit a phone screen; Mate Says works (testers, 27 Nov) ---------- */
+{
+  const { ctx, page } = await open();
+  const off = [];
+  for (const g of ['catch', 'hop', 'stack', 'bubbles', 'simon', 'snack', 'dressup', 'cozy', 'breathe', 'petals', 'mood']) {
+    await page.goto(BASE + '#/play/' + g); await page.waitForTimeout(1100);
+    const below = await page.evaluate(() => { const lim = document.querySelector('.tabbar').getBoundingClientRect().top; return [...document.querySelectorAll('main button')].filter((b) => b.offsetParent && b.getBoundingClientRect().bottom > lim + 1).length; });
+    if (below) off.push(`${g}:${below}`);
+  }
+  check('Every game’s buttons are on screen without scrolling (390×800)', !off.length, off.join(' '));
+  await page.goto(BASE + '#/play/simon'); await page.waitForTimeout(900);
+  await page.tap('[data-start]'); await page.waitForTimeout(1800);
+  check('Mate Says: your turn within 2 s of Start (no replay loop)', (await page.locator('[data-pad]:not([disabled])').count()) === 4);
+  await page.goto(BASE + '#/play/dressup'); await page.waitForTimeout(900);
+  await page.tap('[data-item="bow"]'); await page.waitForTimeout(400);
+  const worn = await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).settings.outfit.hat);
+  await page.tap('[data-item="bow"]'); await page.waitForTimeout(400);
+  const off2 = await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).settings.outfit.hat);
+  check('Dress Up: tap to wear, tap again to take off (no page rebuild)', worn === 'bow' && off2 === 'none' && (await page.locator('[data-dress-mate]').count()) === 1, `${worn}/${off2}`);
+  await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

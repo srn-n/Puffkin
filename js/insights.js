@@ -7,6 +7,7 @@ import { SOURCES } from './guide-content.js';
 import { MOODS } from './activities.js';
 import { ICONS } from './icons.js';
 import { esc, mate, currentTheme } from './ui.js';
+import { forHer, say, W } from './voice.js';
 
 const SYM = { cramps: ['Cramps', '😖'], backache: ['Back ache', '💢'], headache: ['Headache', '🤕'], bloating: ['Bloating', '🎈'], tender: ['Tender breasts', '💗'], tired: ['Tired', '🥱'], skin: ['Skin changes', '🫧'], nausea: ['Nausea', '🤢'], cravings: ['Cravings', '🍫'] };
 const short = (iso) => niceDate(iso, { month: 'short', day: 'numeric' });
@@ -16,6 +17,11 @@ const src = (k) => `<a href="${SOURCES[k].url}" target="_blank" rel="noopener no
 export const PHASES = [
   {
     id: 'between', emoji: '🌿', title: 'Feel-good stretch', when: 'More than a week to go',
+    partner: [
+      ['A calm stretch: plan something fun together.', null],
+      ['Learn her pattern: log how she feels so you can spot what helps.', null],
+      ['Quietly check the pads, tampons or whatever she uses are stocked.', null],
+    ],
     tips: [
       ['Keep logging moods and symptoms — patterns appear after a few cycles.', null],
       ['Regular activity across the month may help with PMS and cramps.', 'owhPMS'],
@@ -24,6 +30,11 @@ export const PHASES = [
   },
   {
     id: 'week', emoji: '🌙', title: 'PMS window', when: 'About a week before',
+    partner: [
+      ['Many people notice PMS in the week or two before a period: mood swings, tiredness, bloating. It’s real, not “drama”.', 'owhPMS'],
+      ['Be patient, help with sleep and stress: take a chore, plan a quiet night in.', 'owhPMS'],
+      ['Keep the first couple of her period days lighter if you can.', null],
+    ],
     tips: [
       ['Many people notice PMS in the week or two before a period — mood swings, tiredness, bloating.', 'owhPMS'],
       ['Prioritise sleep and gentle activity, and find healthy ways to handle stress: talking, journaling, yoga.', 'owhPMS'],
@@ -32,6 +43,11 @@ export const PHASES = [
   },
   {
     id: 'three', emoji: '🎒', title: 'Get ready', when: '3 days before',
+    partner: [
+      ['Get her kit ready with her: pads or tampons, spare underwear, a small bag.', 'hdHeavy'],
+      ['Have comfort ready: a heat pack or hot-water bottle, her favourite snacks.', 'nhsPain'],
+      ['If she uses pain relief, check there’s some at home.', 'nhsPain'],
+    ],
     tips: [
       ['Pack a period kit for school or work: pads or tampons, spare underwear, a small bag.', 'hdHeavy'],
       ['Get your comfort ready: heat pack or hot-water bottle, comfy clothes.', 'nhsPain'],
@@ -40,6 +56,11 @@ export const PHASES = [
   },
   {
     id: 'start', emoji: '💧', title: 'Day 1–2', when: 'The first days',
+    partner: [
+      ['Bleeding is often heaviest in the first 2 days, and cramps can be strong.', 'nhsPeriods'],
+      ['Offer warmth, rest and a gentle massage, and take something off her plate.', 'nhsPain'],
+      ['If she’s changing a pad every 1–2 hours or bleeding through clothes, encourage her to get checked.', 'nhsHeavy'],
+    ],
     tips: [
       ['Bleeding is often heaviest in the first 2 days.', 'nhsPeriods'],
       ['Warmth, rest, gentle movement and massage are comfort ideas many people try.', 'nhsPain'],
@@ -47,7 +68,12 @@ export const PHASES = [
     ],
   },
   {
-    id: 'during', emoji: '🌸', title: 'Rest of your period', when: 'Day 3 onwards',
+    id: 'during', emoji: '🌸', title: 'Rest of the period', when: 'Day 3 onwards',
+    partner: [
+      ['Flow usually gets lighter now. Keep checking in kindly.', 'nhsPeriods'],
+      ['If bleeding goes on for more than about 7 days, encourage her to talk to a doctor.', 'acogHeavy'],
+      ['Keep doing whatever comfort helps her most.', null],
+    ],
     tips: [
       ['Flow usually gets lighter — it may look pink or brown.', 'nhsPeriods'],
       ['Periods often last 2–7 days. Bleeding for more than about 7 days is worth talking to a doctor about.', 'acogHeavy'],
@@ -56,6 +82,11 @@ export const PHASES = [
   },
   {
     id: 'after', emoji: '✨', title: 'Wrap-up', when: 'Just after',
+    partner: [
+      ['Her period ends on the last day you logged — nothing else to do.', null],
+      ['Help restock her kit, and remember what helped this time.', null],
+      ['Bleeding between periods should be checked by a doctor.', 'nhsPeriods'],
+    ],
     tips: [
       ['Your period ends on the last day you logged — nothing else to do.', null],
       ['Restock your kit and note what helped this time.', null],
@@ -64,13 +95,16 @@ export const PHASES = [
   },
 ];
 
+/** The tips to show: hers, or how a partner can help. */
+export const tipsFor = (p) => (forHer() && p.partner ? p.partner : p.tips);
+
 /** Where are we in the plan, and how far to the next period? */
 export function planState(iso = todayIso()) {
   const st = status(iso);
   const est = st.est || estimate();
   const ex = store.get().expected;
   const anchor = ex ? ex.date : est ? est.center : null;
-  const anchorKind = ex ? 'your expected date' : est ? 'your logged history' : null;
+  const anchorKind = ex ? `${W.your} expected date` : est ? `${W.your} logged history` : null;
   let phase = null, daysUntil = null;
   if (st.kind === 'period' || st.kind === 'period-maybe') phase = st.periodDay <= 2 ? 'start' : 'during';
   else if (st.last && diffDays(parse(st.last.end), parse(iso)) <= 3 && diffDays(parse(st.last.end), parse(iso)) >= 1) phase = 'after';
@@ -107,7 +141,7 @@ export function analyse() {
     const label = p.kind === 'sym' ? SYM[p.key] || [p.key, '•'] : (() => { const m = MOODS.find((x) => x.id === p.key); return m ? [m.label, m.emoji] : [p.key, '•']; })();
     const rng = (arr) => { const a = Math.min(...arr), b = Math.max(...arr); return a === b ? `${a}` : `${a}–${b}`; };
     let when = 'at different times';
-    if (p.pre.length >= Math.max(1, p.during.length) && p.pre.length) when = `usually ${rng(p.pre)} day${Math.max(...p.pre) > 1 ? 's' : ''} before your period`;
+    if (p.pre.length >= Math.max(1, p.during.length) && p.pre.length) when = `usually ${rng(p.pre)} day${Math.max(...p.pre) > 1 ? 's' : ''} before ${W.your} period`;
     else if (p.during.length) when = `usually on period day ${rng(p.during)}`;
     return { ...p, name: label[0], emoji: label[1], when };
   });
@@ -125,13 +159,13 @@ export function expectCardHTML() {
   const status = ex ? (until > 0 ? `in ${until} day${until === 1 ? '' : 's'}` : until === 0 ? 'today' : `${-until} day${until === -1 ? '' : 's'} ago`) : '';
   return `
   <div class="card expect-card">
-    <h2>🗓️ Expecting your period?</h2>
+    <h2>🗓️ Expecting ${W.your} period?</h2>
     ${ex ? `
       <p class="expect-now"><strong>Expected around ${short(ex.date)}</strong> <span class="chip">${status}</span></p>
       <p class="small muted">${until < 0 ? 'Not here yet? That’s common — timing shifts for lots of reasons. When it arrives, just log the first day and I’ll note how it compared.' : 'When it arrives, log the first day — I’ll note whether it came on time, earlier or later.'}</p>
       <div class="btn-row"><button class="btn small" data-log="${iso}">It started today</button><button class="btn ghost small" data-expect-clear>Clear expected date</button></div>`
     : `
-      <p class="small muted">Not on your period right now? Add the date you think it might start. You don’t need any history for this.</p>
+      <p class="small muted">${say('Not on your period right now? Add the date you think it might start. You don’t need any history for this.', 'Not on her period right now? Add the date she thinks it might start. You don’t need any history for this.')}</p>
       <form class="expect-form" data-expect-form>
         <label for="expect-date" class="sr-only">Expected start date</label>
         <input type="date" id="expect-date" name="date" min="${iso}" value="${fmt(addDays(parse(iso), 14))}" required>
@@ -154,15 +188,15 @@ export function insightsHTML() {
   const progress = Math.min(3, a.periods.length);
   const phaseIdx = PHASES.findIndex((p) => p.id === ps.phase);
   const nextLine = ps.anchor
-    ? (ps.daysUntil > 0 ? `Next period ${ps.ex ? 'expected' : 'might start'} around <strong>${short(ps.anchor)}</strong> — about ${ps.daysUntil} day${ps.daysUntil === 1 ? '' : 's'} away (from ${ps.anchorKind}).` : ps.daysUntil === 0 ? `Your next period ${ps.ex ? 'is expected' : 'might start'} <strong>around today</strong>.` : `It’s ${-ps.daysUntil} day${ps.daysUntil === -1 ? '' : 's'} past ${ps.ex ? 'your expected date' : 'the estimate'}. Late periods are common — <a href="#/guide/late">read more</a>.`)
-    : 'Set an expected date (below) or log two periods, and your personal plan will appear here.';
+    ? (ps.daysUntil > 0 ? `${say('Next period', 'Her next period')} ${ps.ex ? 'expected' : 'might start'} around <strong>${short(ps.anchor)}</strong> — about ${ps.daysUntil} day${ps.daysUntil === 1 ? '' : 's'} away (from ${ps.anchorKind}).` : ps.daysUntil === 0 ? `${W.Your} next period ${ps.ex ? 'is expected' : 'might start'} <strong>around today</strong>.` : `It’s ${-ps.daysUntil} day${ps.daysUntil === -1 ? '' : 's'} past ${ps.ex ? `${W.your} expected date` : 'the estimate'}. Late periods are common — <a href="#/guide/late">read more</a>.`)
+    : say('Set an expected date (below) or log two periods, and your personal plan will appear here.', 'Set an expected date (below) or log two of her periods, and your support plan will appear here.');
   return `
   <div class="insights">
     <div class="card ins-hero stitched">
       <div class="ins-mate">${mate({ expr: unlocked ? 'cheer' : 'wow', idle: true })}</div>
       <div>
         <p class="eyebrow">📊 Insights</p>
-        <h2>Your cycle story</h2>
+        <h2>${say('Your cycle story', 'Her cycle story')}</h2>
         <p>${nextLine}</p>
         <div class="unlock"><div class="progress big" role="progressbar" aria-label="Periods logged towards full insights" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${progress}"><i style="width:${(progress / 3) * 100}%"></i></div>
         <p class="small">${unlocked ? `✨ Full insights unlocked from ${a.periods.length} logged periods.` : `${progress} of 3 periods logged — charts and patterns unlock at 3.`}</p></div>
@@ -170,16 +204,16 @@ export function insightsHTML() {
     </div>
 
     <div class="card plan">
-      <h2>Your plan, phase by phase</h2>
-      <p class="small muted">General ideas many people find useful — not medical advice. ${ps.phase ? `${esc(t.mate)} has marked where you are now.` : ''}</p>
+      <h2>${say('Your plan, phase by phase', 'How to support her, phase by phase')}</h2>
+      <p class="small muted">General ideas many people find useful — not medical advice. ${ps.phase ? `${esc(t.mate)} has marked where ${say('you are', 'she is')} now.` : ''}</p>
       <ol class="phases">
         ${PHASES.map((p, i) => `
           <li class="phase ${i === phaseIdx ? 'now' : ''} ${phaseIdx > -1 && i < phaseIdx ? 'past' : ''}">
             <div class="ph-dot" aria-hidden="true">${p.emoji}</div>
             <div class="ph-body">
-              <p class="ph-when">${esc(p.when)}${i === phaseIdx ? ` <span class="you">You are here ${t.toy}</span>` : ''}</p>
+              <p class="ph-when">${esc(p.when)}${i === phaseIdx ? ` <span class="you">${say('You are here', 'She’s here')} ${t.toy}</span>` : ''}</p>
               <h3>${esc(p.title)}</h3>
-              <ul>${p.tips.map(([tip, s]) => `<li>${esc(tip)} ${s ? src(s) : ''}</li>`).join('')}</ul>
+              <ul>${tipsFor(p).map(([tip, s]) => `<li>${esc(tip)} ${s ? src(s) : ''}</li>`).join('')}</ul>
             </div>
           </li>`).join('')}
       </ol>
@@ -191,7 +225,7 @@ export function insightsHTML() {
         <h2>🎯 Expected vs actual</h2>
         ${a.hist.length ? `
           <ul class="history">${a.hist.slice().reverse().map((h) => `<li><span class="h-dot" aria-hidden="true">${h.diff === 0 ? '🎯' : h.diff > 0 ? '⏩' : '⏪'}</span><div class="h-main"><strong>${h.diff === 0 ? 'Right on the day!' : `${Math.abs(h.diff)} day${Math.abs(h.diff) === 1 ? '' : 's'} ${h.diff > 0 ? 'later' : 'earlier'}`}</strong><span>Expected ${short(h.expected)} · arrived ${short(h.actual)}</span></div></li>`).join('')}</ul>
-          <p class="small muted">On average your period came ${Math.abs(a.avgOff) < 0.5 ? 'right around' : `${Math.abs(a.avgOff).toFixed(1)} days ${a.avgOff > 0 ? 'after' : 'before'}`} your expected date. Being off by a few days is very normal.</p>`
+          <p class="small muted">On average ${W.your} period came ${Math.abs(a.avgOff) < 0.5 ? 'right around' : `${Math.abs(a.avgOff).toFixed(1)} days ${a.avgOff > 0 ? 'after' : 'before'}`} your expected date. Being off by a few days is very normal.</p>`
         : '<p class="muted">Set an expected date, then log the first day when it comes. I’ll show how close it was here.</p>'}
       </div>
     </div>
@@ -213,7 +247,7 @@ export function insightsHTML() {
     </div>
 
     <div class="card ${unlocked ? '' : 'locked'}">
-      <h2>🔍 Your patterns</h2>
+      <h2>🔍 ${say('Your patterns', 'Her patterns')}</h2>
       ${a.patterns.length ? `
         <ul class="patterns">${a.patterns.map((p) => `<li><span class="pt-emo" aria-hidden="true">${p.emoji}</span><div><strong>${esc(p.name)}</strong><span>logged ${p.count} time${p.count === 1 ? '' : 's'} · ${esc(p.when)}</span></div></li>`).join('')}</ul>
         <p class="small muted">Patterns come only from what you log — the more you log, the clearer they get. They describe your entries; they aren’t a diagnosis.</p>`

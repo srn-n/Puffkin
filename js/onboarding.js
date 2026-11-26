@@ -1,7 +1,7 @@
 // First-visit welcome: today's mate says hello, explains the daily mates,
 // asks how the person likes to hang out (the "vibe", which changes the whole
-// interface), whether they're a girl or a guy (only to pick a matching nickname
-// style; skippable), then what to call them. Leaving the name empty gives them a
+// interface), whether they're a girl (logs her own period) or a guy (logs his partner's
+// period; Puffkin then talks about "her" and the mate coaches him; skippable), then what to call them. Leaving the name empty gives them a
 // random cute nickname, which the name step shows in advance. Everything can be
 // changed later in Settings.
 import { store } from './store.js';
@@ -51,10 +51,10 @@ export function startOnboarding(onDone) {
       return `
       <div class="ob-mate small">${mate({ expr: 'wink', idle: true })}</div>
       <h2 id="ob-title">Are you a girl or a guy?</h2>
-      <p class="muted">So I can pick a cute nickname that suits you. It stays on this device, and you can change it any time in Settings.</p>
+      <p class="muted">Girls log their own period. Guys log their partner’s, and I’ll coach you on how to look after her. 💛 It stays on this device; change it any time in Settings.</p>
       <div class="gender-pick" role="group" aria-label="Are you a girl or a guy?">
-        <button type="button" class="gender-card ${g === 'female' ? 'on' : ''}" data-gender="female" aria-pressed="${g === 'female'}"><span aria-hidden="true">👧</span><strong>Girl</strong></button>
-        <button type="button" class="gender-card ${g === 'male' ? 'on' : ''}" data-gender="male" aria-pressed="${g === 'male'}"><span aria-hidden="true">👦</span><strong>Guy</strong></button>
+        <button type="button" class="gender-card ${g === 'female' ? 'on' : ''}" data-gender="female" aria-pressed="${g === 'female'}"><span aria-hidden="true">👧</span><strong>Girl</strong><small>My own period</small></button>
+        <button type="button" class="gender-card ${g === 'male' ? 'on' : ''}" data-gender="male" aria-pressed="${g === 'male'}"><span aria-hidden="true">👦</span><strong>Guy</strong><small>My partner’s period</small></button>
       </div>
       <div class="sheet-actions"><button class="btn ghost" data-back>Back</button><button class="btn ghost" data-next>Skip</button></div>`;
     },
@@ -72,7 +72,9 @@ export function startOnboarding(onDone) {
     const svg = $('.ob-mate .mate', dlg);
     react(svg, step === 0 ? 'hop' : t.signature);
     if (step === 0) burst(svg, 'heart', 3);
-    $('input, button', dlg)?.focus();
+    // Don't pop the keyboard open on phones (it covered "Let's go"); focus the first button there instead.
+    const touch = matchMedia('(pointer: coarse)').matches;
+    $(touch ? 'button' : 'input, button', dlg)?.focus({ preventScroll: true });
   };
 
   dlg.addEventListener('change', (ev) => {

@@ -5,6 +5,7 @@ import { store } from './store.js';
 import { $, esc, mate, expr, currentTheme, vibe, lively, motionOn, genie, genieOpen, catchIt } from './ui.js';
 import { react, burst, setProp } from './characters.js';
 import { timeOfDay, BUDDY, buddyLine } from './lines.js';
+import { forHer } from './voice.js';
 
 let loop = null;
 
@@ -110,6 +111,17 @@ const CHECKINS = [
   'Still browsing? I like your company. How are you feeling?',
 ];
 const REPLIES = [['😊', 'Good', 'Yay! That makes me happy too.'], ['😐', 'Okay', 'Okay is okay. I’m here either way.'], ['😢', 'Not great', 'I’m sorry. Be gentle with yourself — and if it gets heavy, reach out to someone you trust. 💛']];
+// A guy looking after his partner gets coaching check-ins instead (Notion, 27 Nov 2026).
+const PARTNER_CHECKINS = [
+  'Quick check: has she had water and something to eat today? 💧',
+  'Small idea: send her a sweet message right now. 💌',
+  'Learning how to support her already makes you a great partner. 🌸',
+  'How’s she doing today? Ask her, and really listen. 💛',
+  'Tiny win: take one chore off her list tonight. 🧺',
+];
+const PARTNER_REPLIES = [['😊', 'She’s good', 'Yay! Keep the good vibes going: tell her something you love about her.'], ['😐', 'Not sure', 'Just ask her gently: “How are you really feeling?” Then listen.'], ['😢', 'She’s struggling', 'Be patient and gentle. Ask what she needs, help with small things, and if it stays heavy, encourage her to talk to someone she trusts. 💛']];
+const checkins = () => (forHer() ? PARTNER_CHECKINS : CHECKINS);
+const replies = () => (forHer() ? PARTNER_REPLIES : REPLIES);
 let checkinN = 0, pending = false;
 
 export function buddyCheckIn() {
@@ -123,10 +135,10 @@ export function buddyCheckIn() {
   const say = el.querySelector('.buddy-say');
   const btn = el.querySelector('.buddy-btn');
   const svg = btn.querySelector('.mate');
-  say.textContent = CHECKINS[checkinN++ % CHECKINS.length];
+  say.textContent = checkins()[checkinN++ % checkins().length];
   let quick = el.querySelector('.buddy-quick');
   if (!quick) { quick = document.createElement('div'); quick.className = 'buddy-quick'; say.after(quick); }
-  quick.innerHTML = REPLIES.map(([e, l], i) => `<button class="tog" data-reply="${i}" aria-label="${l}">${e}</button>`).join('');
+  quick.innerHTML = replies().map(([e, l], i) => `<button class="tog" data-reply="${i}" aria-label="${l}">${e}</button>`).join('');
   quick.hidden = false;
   panel.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
@@ -137,7 +149,7 @@ export function buddyCheckIn() {
   quick.onclick = (ev) => {
     const r = ev.target.closest('[data-reply]');
     if (!r) return;
-    const [, , answer] = REPLIES[r.dataset.reply];
+    const [, , answer] = replies()[r.dataset.reply];
     say.textContent = answer;
     quick.hidden = true;
     expr(svg, r.dataset.reply === '2' ? 'care' : 'love');

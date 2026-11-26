@@ -25,6 +25,7 @@ const CAT = {
   voice: 'mates', gentle: 'mates', part: 'mates',
   blip: 'games', pop: 'games', thud: 'games', ding: 'games', boing: 'games', splash: 'games', crunch: 'games', powerup: 'games', hop: 'games',
   note0: 'games', note1: 'games', note2: 'games', note3: 'games', flip: 'games', breatheIn: 'games', breatheOut: 'games',
+  munch: 'games', sizzle: 'games', swish: 'games', sip: 'games', tune: 'games', shutter: 'games', twirl: 'games', purr: 'mates',
   celebrate: 'celebrate', levelup: 'celebrate', sparkle: 'celebrate',
 };
 
@@ -138,6 +139,16 @@ const SOUNDS = {
   note1: (t) => tone(t, { f: 659, d: 0.28, type: 'triangle', g: 0.22 }),
   note2: (t) => tone(t, { f: 784, d: 0.28, type: 'triangle', g: 0.22 }),
   note3: (t) => tone(t, { f: 1046, d: 0.28, type: 'triangle', g: 0.22 }),
+  // feeding: three soft nibbles (Snack Time)
+  munch: (t) => [0, 0.11, 0.22].forEach((dl, i) => { noise(t, { d: 0.06, g: 0.22 - i * 0.04, freq: 1500 - i * 200, q: 1.2, delay: dl, type: 'lowpass' }); tone(t, { f: 220 - i * 20, f2: 160, d: 0.05, type: 'sine', g: 0.08, delay: dl }); }),
+  sizzle: (t) => { noise(t, { d: 0.5, g: 0.12, freq: 4000, q: 0.7, type: 'highpass' }); tone(t, { f: 700, f2: 300, d: 0.3, type: 'triangle', g: 0.1, delay: 0.05 }); },
+  // Cozy Corner and Dress Up
+  swish: (t) => noise(t, { d: 0.32, g: 0.16, freq: 400, freq2: 2400, q: 0.8 }),
+  sip: (t) => { tone(t, { f: 520, f2: 380, d: 0.09, type: 'sine', g: 0.12 }); tone(t, { f: 540, f2: 390, d: 0.09, type: 'sine', g: 0.1, delay: 0.16 }); noise(t, { d: 0.05, g: 0.05, freq: 1200, delay: 0.3, type: 'lowpass' }); },
+  tune: (t) => [523, 659, 784, 659, 1046].forEach((f, i) => tone(t, { f, d: 0.22, type: 'sine', g: 0.12, delay: i * 0.16 })),
+  shutter: (t) => { noise(t, { d: 0.03, g: 0.3, freq: 3000, q: 1 }); noise(t, { d: 0.04, g: 0.22, freq: 2000, q: 1, delay: 0.07 }); },
+  twirl: (t) => [784, 988, 1175, 1568].forEach((f, i) => tone(t, { f, d: 0.12, type: 'triangle', g: 0.1, delay: i * 0.045 })),
+  purr: (t) => { for (let i = 0; i < 8; i++) tone(t, { f: 70, f2: 60, d: 0.05, type: 'triangle', g: 0.14, delay: i * 0.06 }); },
   breatheIn: (t) => tone(t, { f: 262, f2: 392, d: 1.2, type: 'sine', g: 0.07, attack: 0.4 }),
   breatheOut: (t) => tone(t, { f: 392, f2: 262, d: 1.6, type: 'sine', g: 0.06, attack: 0.3 }),
   sparkle: (t) => C.forEach((f, i) => tone(t, { f, d: 0.16, g: 0.12, delay: i * 0.05 })),

@@ -198,6 +198,17 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 27 Nov 2026 — for him, for her, and games that fit (Android 1.0.0, code 3)
+
+- **Guys log their partner's period.** Pick "Guy" on the welcome screen or in Settings → I am. Puffkin then talks about *her* ("Log her day", "How's she feeling?", "Her calendar") and your mate coaches you: what she may be feeling today and how to help. Girls see no change.
+- **Welcome fits the screen:** a pop-up in the middle that sizes itself to the phone, so "Let's go" never needs a scroll.
+- **Games fit phones** (also with large text), **Mate Says works again** (notes were restarting the pattern), new **sounds** for feeding, Cozy Corner and Dress Up, and a reworked **Dress Up** (tap to wear, tap again to take off, Surprise, Pose).
+- Details: `docs/changes/2026-11-27-partner-voice-and-games.md`.
+
+## 27 Nov 2026 — fix: no more "Alarms & reminders" loop (Android 1.0.0, code 3)
+
+- On some phones the app kept opening Android's **Alarms & reminders** settings page again and again. Puffkin no longer asks for exact alarms at all, so that page never opens; gentle notifications still arrive (they may be a few minutes off the planned time). Details: `docs/changes/2026-11-27-alarm-loop-fix.md`.
+
 ## 26 Nov 2026 — every page in the website's side menu
 
 - **Today on a computer:** the top card no longer has an empty band above the words. The greeting, title and your mate's line sit at the top and your mate stands below in its corner of the room. On mid-size windows (900–1179 px) the two Today cards sit one above the other. Details: `docs/changes/2026-11-26-today-hero-space.md`.

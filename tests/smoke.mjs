@@ -295,7 +295,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.goto(BASE + '#/play/cozy');
   await page.waitForSelector('[data-care]');
   for (const id of ['blanket', 'cup', 'pat']) { await page.click(`[data-care="${id}"]`); await page.waitForTimeout(250); }
-  await page.waitForTimeout(500);
+  await page.waitForSelector('[data-end]:not([hidden])', { timeout: 6000 }).catch(() => {});
   check('Cozy Corner completes', await page.isVisible('[data-end]:not([hidden])'));
   check('Buddy hidden inside activities', !(await page.isVisible('#buddy')));
   await page.click('.activity-bar a:has-text("All activities")');

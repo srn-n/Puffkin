@@ -14,7 +14,7 @@ import { renderBuddy } from './buddy.js';
 import { startOnboarding, VIBES } from './onboarding.js';
 import { feedbackView } from './feedback.js';
 import { partnersHTML, bindAcademy, academyProgress } from './partners.js';
-import { insightsHTML, expectCardHTML, planState, analyse, PHASES } from './insights.js';
+import { insightsHTML, expectCardHTML, planState, analyse, PHASES, tipsFor } from './insights.js';
 import { productsView } from './products.js';
 import { aboutView, termsView, privacyView } from './legal.js';
 import { howtoView } from './howto.js';
@@ -27,6 +27,7 @@ import { bindHero } from './hero.js';
 import { randomNickname } from './nicknames.js';
 import { initNative } from './native.js';
 import { syncReminder, initNotifications } from './reminders.js';
+import { forHer, say, W, logLabel, logShort, pastLabel } from './voice.js';
 
 const main = $('#main');
 const NAV = [
@@ -86,7 +87,7 @@ function renderNav() {
     <div class="rail-foot">${mateLine}<br><span class="small">Entries stay in this browser only.</span> <a href="#/feedback">Send feedback</a>
       <p class="studio small">Made by <a href="#/about">${esc(STUDIO.name)}</a><br><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p></div>` : `
     ${brand}
-    <nav class="rail-full" aria-label="Main">${RAIL_WEB.map(([head, items]) => `${head ? `<p class="rail-head">${head}</p>` : ''}${items.map(([id, label, icon, href]) => `<a class="navlink" href="${href}" data-rail="${id}">${icon}<span>${label}</span></a>`).join('')}`).join('')}</nav>
+    <nav class="rail-full" aria-label="Main">${RAIL_WEB.map(([head, items]) => `${head ? `<p class="rail-head">${head}</p>` : ''}${items.map(([id, label, icon, href]) => `<a class="navlink" href="${href}" data-rail="${id}">${icon}<span>${id === 'guide' ? say(label, 'For her') : id === 'partners' ? say(label, 'For you: how to help') : label}</span></a>`).join('')}`).join('')}</nav>
     <div class="rail-foot">${mateLine}<br><span class="small">Entries stay in this browser only.</span>
       <p class="studio small">Made by <a href="#/about">${esc(STUDIO.name)}</a><br><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p></div>`;
   $('#topbar').innerHTML = `
@@ -223,40 +224,40 @@ function journeyBar(st, iso, { compact = false } = {}) {
       <div class="j-hopper" style="left:${pct}%;--jt:-${Date.now() % 2600}ms">${mate({ expr: inPeriod && logged && logged.flow === 'heavy' ? 'care' : 'happy', label: '' })}<span class="j-tag">${tag}</span><span class="j-toy" aria-hidden="true">${currentTheme().toy}</span></div>
       <ol class="j-segs" style="--n:${n}">${segs}</ol>
     </div>
-    <ul class="legend"><li><span class="bead p"></span>Period day${inPeriod ? ' (fills up with your flow)' : ''}</li><li><span class="bead t"></span>Today</li>${!inPeriod && st.est ? '<li><span class="bead w"></span>Possible start</li>' : ''}</ul>
+    <ul class="legend"><li><span class="bead p"></span>Period day${inPeriod ? ` (fills up with ${W.your} flow)` : ''}</li><li><span class="bead t"></span>Today</li>${!inPeriod && st.est ? '<li><span class="bead w"></span>Possible start</li>' : ''}</ul>
   </div>`;
 }
 
 function estLine(est) {
   if (!est) return '';
-  return `<p>Next period <strong>might</strong> start around <strong>${niceDate(est.from, { month: 'short', day: 'numeric' })} – ${niceDate(est.to, { month: 'short', day: 'numeric' })}</strong>.
+  return `<p>${say('Next period', 'Her next period')} <strong>might</strong> start around <strong>${niceDate(est.from, { month: 'short', day: 'numeric' })} – ${niceDate(est.to, { month: 'short', day: 'numeric' })}</strong>.
     <span class="muted small">A ${est.confidence} from ${est.cyclesUsed} cycle${est.cyclesUsed > 1 ? 's' : ''} you logged (they ranged ${est.minCycle === est.maxCycle ? `${est.minCycle}` : `${est.minCycle}–${est.maxCycle}`} days).</span></p>`;
 }
 
 function statusHTML(st, iso) {
   const entry = store.getDay(iso);
   const timing = st.timing && st.timing.kind !== 'within'
-    ? `<div class="notice">${ICONS.moon}<p class="small">Your latest period came about ${Math.abs(st.timing.days)} day${Math.abs(st.timing.days) === 1 ? '' : 's'} ${st.timing.kind === 'early' ? 'earlier' : 'later'} than estimated. That’s normal variation — estimates adjust as you log. <a href="#/guide/late">Why timing changes</a></p></div>`
+    ? `<div class="notice">${ICONS.moon}<p class="small">${W.Your} latest period came about ${Math.abs(st.timing.days)} day${Math.abs(st.timing.days) === 1 ? '' : 's'} ${st.timing.kind === 'early' ? 'earlier' : 'later'} than estimated. That’s normal variation — estimates adjust as you log. <a href="#/guide/late">Why timing changes</a></p></div>`
     : '';
   switch (st.kind) {
     case 'empty': {
       const n = Object.keys(store.get().days).length;
       const ex = store.get().expected;
       if (n || ex) {
-        return `<div class="status-line"><span class="status-icon">${badge('drop', 'period')}</span><div><h2 style="margin:0">No period days yet</h2><p class="muted" style="margin:0">${n ? `You’ve logged ${n} day${n === 1 ? '' : 's'} — thank you!` : 'Your expected date is set.'}</p></div></div>
-          <p class="small">Your Day 1, Day 2, Day 3… bar starts when you log a <strong>light, medium or heavy</strong> day. (Spotting, moods and symptoms are saved too, but don’t start a period.)</p>
-          ${ex ? `<p class="small"><strong>Expected around ${niceDate(ex.date, { month: 'short', day: 'numeric' })}.</strong> When it comes, log the first day.</p>` : ''}`;
+        return `<div class="status-line"><span class="status-icon">${badge('drop', 'period')}</span><div><h2 style="margin:0">No period days yet</h2><p class="muted" style="margin:0">${n ? `You’ve logged ${n} day${n === 1 ? '' : 's'} — thank you!` : say('Your expected date is set.', 'Her expected date is set.')}</p></div></div>
+          <p class="small">${W.Your} Day 1, Day 2, Day 3… bar starts when you log a <strong>light, medium or heavy</strong> day. (Spotting, moods and symptoms are saved too, but don’t start a period.)</p>
+          ${ex ? `<p class="small"><strong>Expected around ${niceDate(ex.date, { month: 'short', day: 'numeric' })}.</strong> When it comes, log ${say('the', 'her')} first day.</p>` : ''}`;
       }
       return `<div class="status-line"><span class="status-icon">${badge('drop', 'period')}</span><div><h2 style="margin:0">Nothing logged yet</h2><p class="muted" style="margin:0">That’s a perfectly fine place to start.</p></div></div>
-        <p>When your period comes, tap <strong>Log today</strong> and your Day 1, Day 2, Day 3… bar will appear here. Not on your period? Set the date you’re <strong>expecting</strong> it below.</p>
+        ${say('<p>When your period comes, tap <strong>Log today</strong> and your Day 1, Day 2, Day 3… bar will appear here. Not on your period? Set the date you’re <strong>expecting</strong> it below.</p>', '<p>When her period comes, tap <strong>Log her day</strong> and her Day 1, Day 2, Day 3… bar will appear here. Not on her period? Set the date she’s <strong>expecting</strong> it below.</p><p class="small">Your mate will tell you what helps on each day, so you can look after her. 💛</p>')}
         <p class="small muted">Just exploring? <button class="linkish" data-demo>Try it with sample data</button> (you can clear it any time).</p>`;
     }
     case 'period':
       return `${journeyBar(st, iso)}<p class="small muted">If bleeding goes on longer than usual or feels very heavy, the <a href="#/guide/heavy">guide</a> has signs to watch for.</p>${timing}`;
     case 'period-maybe':
-      return `${journeyBar(st, iso)}<p class="small">Still bleeding? Log today. Finished? Nothing to do — your period ends on the last day you logged.</p>${timing}`;
+      return `${journeyBar(st, iso)}<p class="small">${say('Still bleeding? Log today. Finished? Nothing to do — your period ends on the last day you logged.', 'Is she still bleeding? Log her day. Finished? Nothing to do — her period ends on the last day you logged.')}</p>${timing}`;
     case 'late':
-      return `${journeyBar(st, iso)}<div class="notice">${ICONS.moon}<div><p><strong>No period logged in the estimated window yet.</strong> Periods often come a little early or late — stress, illness, travel and many other things can shift timing. If it has arrived, log the first day. If you might be pregnant, a test can help you find out.</p>
+      return `${journeyBar(st, iso)}<div class="notice">${ICONS.moon}<div><p><strong>No period logged in the estimated window yet.</strong> Periods often come a little early or late — stress, illness, travel and many other things can shift timing. If it has arrived, log the first day. ${say('If you might be pregnant, a test can help you find out.', 'If she might be pregnant, a test can help her find out. Be calm and on her side, whatever she’s feeling.')}</p>
         <p class="small muted">Missed 3 periods in a row, or worried? <a href="#/guide/late">Read about late or missed periods</a>.</p></div></div>`;
     default:
       return `${journeyBar(st, iso)}${st.est ? `<p class="small muted">A ${st.est.confidence} from ${st.est.cyclesUsed} cycle${st.est.cyclesUsed > 1 ? 's' : ''} you logged.</p>` : ''}${timing}`;
@@ -266,14 +267,14 @@ function statusHTML(st, iso) {
 /** What was logged today (inner part of the Today card). */
 function todayLogHTML(iso) {
   const e = store.getDay(iso);
-  if (!e) return `<div class="today-log empty"><h2>📝 Today’s log</h2><p class="muted">Nothing logged today yet. Tap a mood above, or <strong>Log today</strong> for flow, symptoms or a note — all optional.</p></div>`;
+  if (!e) return `<div class="today-log empty"><h2>📝 ${say('Today’s log', 'Her day today')}</h2><p class="muted">${say('Nothing logged today yet. Tap a mood above, or <strong>Log today</strong> for flow, symptoms or a note — all optional.', 'Nothing logged for her today yet. Tap how she’s feeling above, or <strong>Log her day</strong> for flow, symptoms or a note — all optional.')}</p></div>`;
   const mood = e.mood && MOODS.find((m) => m.id === e.mood);
   const chips = [
     e.flow ? `<span class="chip">${FLOW_ICON[e.flow].replace('<svg ', '<svg width="22" height="18" style="color:var(--period)" ')}${FLOW_LABEL[e.flow]}${PERIOD_FLOWS.includes(e.flow) && e.flow !== 'unlogged' ? ' flow' : ''}</span>` : '<span class="chip">No bleeding</span>',
     mood ? `<span class="chip"><span class="emo" aria-hidden="true">${mood.emoji}</span>${mood.label}</span>` : '',
     ...e.symptoms.map((k) => { const s = SYMPTOMS.find((x) => x[0] === k); return s ? `<span class="chip"><span class="emo" aria-hidden="true">${s[2]}</span>${s[1]}</span>` : ''; }),
   ].join('');
-  return `<div class="today-log"><h2>📝 Today’s log <span class="chip ok">✓ Saved</span></h2><div class="chips">${chips}</div>${e.note ? `<p class="small note-preview">“${esc(e.note)}”</p>` : ''}</div>`;
+  return `<div class="today-log"><h2>📝 ${say('Today’s log', 'Her day today')} <span class="chip ok">✓ Saved</span></h2><div class="chips">${chips}</div>${e.note ? `<p class="small note-preview">“${esc(e.note)}”</p>` : ''}</div>`;
 }
 
 /** One line from Insights, shown inside the cycle card. */
@@ -283,7 +284,7 @@ function insightsPeek() {
   const ph = PHASES.find((p) => p.id === ps.phase);
   return `<a class="insight-peek" href="#/tracker/insights">
     <span class="ip-emo" aria-hidden="true">${ph ? ph.emoji : '📊'}</span>
-    <span>${ph ? `<strong>${esc(ph.title)}</strong> — ${esc(ph.tips[0][0])}` : '<span class="muted">Set an expected date or log your periods to get a phase-by-phase plan.</span>'}
+    <span>${ph ? `<strong>${esc(ph.title)}</strong> — ${esc(tipsFor(ph)[0][0])}` : `<span class="muted">Set an expected date or log ${W.your} periods to get a phase-by-phase plan.</span>`}
       <small>${a.periods.length >= 3 ? `${a.periods.length} periods logged · cycles ${a.steadiness ? a.steadiness.toLowerCase() : '—'}` : `${a.periods.length} of 3 periods logged for full charts`} · Insights →</small></span>
   </a>`;
 }
@@ -297,8 +298,8 @@ function critters(t) {
 /** Quick mood row in the hero: one tap saves today's mood. */
 function moodRow(iso) {
   const cur = store.getDay(iso)?.mood;
-  return `<div class="hero-moods" data-nosound role="group" aria-label="How are you feeling today?">
-    <span class="hm-label">How’s today?</span>
+  return `<div class="hero-moods" data-nosound role="group" aria-label="${say('How are you feeling today?', 'How is she feeling today?')}">
+    <span class="hm-label">${say('How’s today?', 'How’s she feeling?')}</span>
     <div class="hm-list">${MOODS.map((m) => `<button type="button" class="hm ${cur === m.id ? 'on' : ''}" data-qmood="${m.id}" aria-pressed="${cur === m.id}" title="${m.label}"><span aria-hidden="true">${m.emoji}</span><span class="sr-only">${m.label}</span></button>`).join('')}</div>
   </div>`;
 }
@@ -309,7 +310,7 @@ function quickLinks(st, t) {
   const pinned = store.get().settings.themeMode === 'pinned';
   return `<div class="quick-links">
     <a class="ql" href="#/play/${st.kind === 'period' ? 'cozy' : 'snack'}">${badge(st.kind === 'period' ? 'blanket' : 'heart')}<span><strong>${st.kind === 'period' ? 'Cozy Corner' : `Feed ${esc(t.mate)}`}</strong><small>${st.kind === 'period' ? 'A tiny, optional moment' : 'Snack Time in the Game Garden'}</small></span></a>
-    <a class="ql" href="#/guide/${inP ? 'comfort' : st.kind === 'late' ? 'late' : 'expect'}">${badge('guide')}<span><strong>${inP ? 'Comfort ideas' : st.kind === 'late' ? 'Late periods' : 'Period basics'}</strong><small>From trusted health sources</small></span></a>
+    ${forHer() ? `<a class="ql" href="#/guide/partners">${badge('guide')}<span><strong>${inP ? 'How to help her today' : 'Partner Academy'}</strong><small>${inP ? 'Small things that really help' : 'Learn how to support her'}</small></span></a>` : `<a class="ql" href="#/guide/${inP ? 'comfort' : st.kind === 'late' ? 'late' : 'expect'}">${badge('guide')}<span><strong>${inP ? 'Comfort ideas' : st.kind === 'late' ? 'Late periods' : 'Period basics'}</strong><small>From trusted health sources</small></span></a>`}
   </div>
   <p class="next-mate small">${pinned ? `${esc(t.mate)} is pinned as your mate. <a href="#/settings">Daily mates</a>` : `Tomorrow: <strong>${esc(tomorrow.mate)}</strong> the ${esc(tomorrow.speciesName)} ${mateSVG({ species: tomorrow.species, colors: tomorrow.char, expr: 'wink', tid: tomorrow.id, label: '' })}`}</p>`;
 }
@@ -353,10 +354,10 @@ function today() {
         ${statusHTML(st, iso)}
         ${showExpect ? expectCardHTML() : ''}
         <div class="today-actions">
-          <button class="btn big" data-log="${iso}">${ICONS.plus}${loggedToday ? 'Edit today’s log' : 'Log today'}</button>
+          <button class="btn big" data-log="${iso}">${ICONS.plus}${logLabel(loggedToday)}</button>
           <div class="btn-row">
             <a class="btn ghost" href="#/tracker">${ICONS.tracker}Calendar</a>
-            <button class="btn ghost" data-range>${ICONS.edit}Log past dates</button>
+            <button class="btn ghost" data-range>${ICONS.edit}${pastLabel()}</button>
           </div>
         </div>
         ${insightsPeek()}
@@ -373,7 +374,7 @@ function today() {
       const card = $('[data-today-card] .today-log');
       if (card) card.outerHTML = todayLogHTML(iso);
       const btn = $('.today-actions [data-log]');
-      if (btn) btn.innerHTML = `${ICONS.plus}${store.getDay(iso) ? 'Edit today’s log' : 'Log today'}`;
+      if (btn) btn.innerHTML = `${ICONS.plus}${logLabel(!!store.getDay(iso))}`;
     },
   });
 }
@@ -396,7 +397,7 @@ function startPicker(iso, e) {
       <span class="sp-mark">${d === iso ? (iso === todayIso() ? 'today' : 'this day') : later ? '' : niceDate(d, { month: 'short' })}</span></label>`;
   };
   return `<fieldset class="field start-pick" data-start-pick ${PERIOD_FLOWS.includes(e.flow) ? '' : 'hidden'}>
-    <legend>When did this period start?</legend>
+    <legend>${say('When did this period start?', 'When did her period start?')}</legend>
     <div class="sp-days">${dates.map(chip).join('')}</div>
     <p class="hint" data-start-say aria-live="polite"></p>
   </fieldset>`;
@@ -421,12 +422,12 @@ function openDay(iso) {
       <fieldset class="field"><legend>Anything else? <span class="muted small">(optional)</span></legend>
         <div class="chips">${SYMPTOMS.map(([v, l, em]) => `<label class="tog"><input type="checkbox" name="sym" value="${v}" ${e.symptoms.includes(v) ? 'checked' : ''} ${future ? 'disabled' : ''}><span class="emo" aria-hidden="true">${em}</span>${l}</label>`).join('')}</div>
       </fieldset>
-      <fieldset class="field"><legend>Mood <span class="muted small">(optional)</span></legend>
+      <fieldset class="field"><legend>${say('Mood', 'Her mood')} <span class="muted small">(optional)</span></legend>
         <div class="chips">${MOODS.map((m) => `<label class="tog"><input type="radio" name="mood" value="${m.id}" ${e.mood === m.id ? 'checked' : ''} ${future ? 'disabled' : ''}><span class="emo" aria-hidden="true">${m.emoji}</span>${m.label}</label>`).join('')}
         <label class="tog"><input type="radio" name="mood" value="" ${!e.mood ? 'checked' : ''} ${future ? 'disabled' : ''}>Skip</label></div>
       </fieldset>
       <div class="field"><label for="note">Note <span class="muted small">(optional, stays on this device)</span></label>
-        <textarea id="note" name="note" maxlength="500" placeholder="Anything you want to remember…" ${future ? 'disabled' : ''}>${esc(e.note)}</textarea></div>
+        <textarea id="note" name="note" maxlength="500" placeholder="${say('Anything you want to remember…', 'Anything to remember: what she needed, what helped…')}" ${future ? 'disabled' : ''}>${esc(e.note)}</textarea></div>
       <div class="sheet-actions">
         ${store.getDay(iso) ? `<button type="button" class="btn danger small" data-del>${ICONS.trash}Delete</button>` : '<span></span>'}
         <div class="btn-row" style="flex:1;justify-content:flex-end">
@@ -516,7 +517,7 @@ function openRange() {
   const start = fmt(addDays(parse(iso), -4));
   const dlg = openSheet(`
     <form method="dialog" data-range-form novalidate>
-      <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'idle', label: '' })}</div><h2 id="sheet-title">Log a past period</h2></div>
+      <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'idle', label: '' })}</div><h2 id="sheet-title">${say('Log a past period', 'Log her past period')}</h2></div>
       <p class="small muted">Pick the first and last day you bled. You can fine-tune each day afterwards.</p>
       <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
         <div class="field"><label for="r-start">First day</label><input type="date" id="r-start" name="start" value="${start}" max="${iso}" required></div>
@@ -629,7 +630,7 @@ function tracker(sub) {
   main.innerHTML = `
   <section class="page">
     ${demoBanner()}
-    <div class="page-head"><div><p class="eyebrow">${ICONS.tracker.replace('<svg ', '<svg width="18" height="18" ')}Tracker</p><h1>Your calendar</h1><p>Tap any day to log, edit or delete it.</p></div>
+    <div class="page-head"><div><p class="eyebrow">${ICONS.tracker.replace('<svg ', '<svg width="18" height="18" ')}Tracker</p><h1>${say('Your calendar', 'Her calendar')}</h1><p>${say('Tap any day to log, edit or delete it.', 'Tap any day to log, edit or delete her entry.')}</p></div>
       <div data-cal-mate style="width:84px">${mate({ idle: true })}</div></div>
     ${trackerTabs(false)}
     ${st.kind !== 'empty' ? `<div class="card journey-card">${journeyBar(st, todayIso())}</div>` : ''}
@@ -637,9 +638,9 @@ function tracker(sub) {
       <div class="card">
         ${calendarHTML()}
         <div class="cal-quick">
-          <button class="btn" data-log="${todayIso()}">${ICONS.plus}${store.getDay(todayIso()) ? 'Edit today' : 'Log today'}</button>
-          <button class="btn ghost" data-range>${ICONS.edit}Log past dates</button>
-          ${st.kind === 'period' || st.kind === 'period-maybe' ? `<button class="btn ghost" data-ended style="grid-column:1/-1">My period has ended</button>` : ''}
+          <button class="btn" data-log="${todayIso()}">${ICONS.plus}${logShort(!!store.getDay(todayIso()))}</button>
+          <button class="btn ghost" data-range>${ICONS.edit}${pastLabel()}</button>
+          ${st.kind === 'period' || st.kind === 'period-maybe' ? `<button class="btn ghost" data-ended style="grid-column:1/-1">${say('My period has ended', 'Her period has ended')}</button>` : ''}
           <button class="btn ghost small" data-month="0" style="grid-column:1/-1">Jump to this month</button>
         </div>
       </div>
@@ -774,7 +775,7 @@ function quizHTML() {
 function guideTabs(which = 'you') {
   const tab = (id, href, label) => `<a role="tab" class="ptab ${which === id ? 'on' : ''}" aria-selected="${which === id}" href="${href}">${label}</a>`;
   return `<div class="play-tabs" role="tablist" aria-label="Guide sections">
-      ${tab('you', '#/guide', '🌸 For you')}${tab('partners', '#/guide/partners', '👋 Partners')}${tab('products', '#/products', '🛍️ Products')}
+      ${tab('you', '#/guide', say('🌸 For you', '🌸 For her'))}${tab('partners', '#/guide/partners', say('👋 Partners', '👋 For you'))}${tab('products', '#/products', '🛍️ Products')}
     </div>`;
 }
 
@@ -784,7 +785,7 @@ function guide(sub) {
     const p = academyProgress();
     main.innerHTML = `
     <section class="page">
-      <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>For guys & partners</h1>
+      <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>${say('For guys & partners', 'For you: how to help her')}</h1>
         <p>Partner Academy: ${p.pct}% · ${esc(p.rank)}</p></div></div>
       ${guideTabs('partners')}
       ${partnersHTML()}
@@ -799,6 +800,7 @@ function guide(sub) {
     <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>Gentle, honest info</h1>
       <p>${read.length} of ${TOPICS.length} topics read ${'🌸'.repeat(read.length)}</p></div></div>
     ${guideTabs('you')}
+    ${forHer() ? `<div class="notice partner-note">${ICONS.heart}<p class="small"><strong>This guide is written to her</strong>, so it says “you” and “your period”. Reading it helps you understand what she goes through. For how to help her, see <a href="#/guide/partners">For you</a>.</p></div>` : ''}
     <div class="guide-top">
       <div class="card guide-intro">
         ${mate({ expr: 'care' })}
@@ -904,8 +906,9 @@ function more() {
     <div class="page-head"><div><p class="eyebrow">${ICONS.more.replace('<svg ', '<svg width="18" height="18" ')}More</p><h1>Everything else</h1>
       <p>The health guide, period products, how the app works, and your settings.</p></div></div>
     <ul class="more-list card" style="--i:1">
-      ${row('#/guide', '<span class="more-emoji">🌸</span>', 'For you', 'The health guide: periods, pain, PMS and when to see someone')}
-      ${row('#/guide/partners', '<span class="more-emoji">👋</span>', 'For guys & partners', 'Understand periods and how to help · Partner Academy')}
+      ${forHer() ? `${row('#/guide/partners', '<span class="more-emoji">👋</span>', 'For you: how to help her', 'Understand her cycle and how to support her · Partner Academy')}
+      ${row('#/guide', '<span class="more-emoji">🌸</span>', 'For her', 'Her health guide: periods, pain, PMS and when she should see someone')}` : `${row('#/guide', '<span class="more-emoji">🌸</span>', 'For you', 'The health guide: periods, pain, PMS and when to see someone')}
+      ${row('#/guide/partners', '<span class="more-emoji">👋</span>', 'For guys & partners', 'Understand periods and how to help · Partner Academy')}`}
       ${row('#/products', ICONS.bag, 'Period products', 'Pads, tampons, cups and period underwear near you')}
     </ul>
     <ul class="more-list card" style="--i:2">
@@ -962,11 +965,11 @@ function settings() {
         ${sw2('buddy', 'Corner buddy', 'Your mate hangs out with you: in the middle of the bottom bar on phones, in the corner on bigger screens. Hidden in the Simple vibe.')}
         ${sw2('solid', 'Solid surfaces', 'Turns off the see-through blur on navigation bars for easier reading.')}
         ${sw2('nudge', 'Gentle “log today?” nudge', 'Your mate asks on the Today screen if nothing is logged yet.')}
-        ${IS_APP ? sw2('reminders', 'Gentle notifications', 'Your mate nudges you to log period days (and asks from Day 5 if it has ended), sends a self-care tip, gives a heads-up before your next period, and checks in if you’ve been away. Made on this phone, nothing is sent anywhere, hidden on a locked screen.') : ''}
+        ${IS_APP ? sw2('reminders', 'Gentle notifications', say('Your mate nudges you to log period days (and asks from Day 5 if it has ended), sends a self-care tip, gives a heads-up before your next period, and checks in if you’ve been away. Made on this phone, nothing is sent anywhere, hidden on a locked screen.', 'Once a month your mate sends you a Partner Academy invite or a tip on caring for her, and checks in if you’ve been away. Made on this phone, nothing is sent anywhere, hidden on a locked screen.')) : ''}
         <div class="field" style="margin-top:14px"><label for="name">What should your mates call you? <span class="muted small">(optional)</span></label>
           <div class="ob-name-row"><input type="text" id="name" name="name" maxlength="30" value="${esc(s.name)}" placeholder="Leave blank to skip" autocomplete="off">
           <button type="button" class="btn ghost" data-nickname aria-label="Give me a random cute nickname" title="Random cute nickname">🎲</button></div></div>
-        <fieldset class="field"><legend>Nickname style <span class="muted small">(for 🎲 nicknames)</span></legend><div class="seg">${seg('gender', 'female', '👧 Girl')}${seg('gender', 'male', '👦 Guy')}${seg('gender', '', 'Neutral')}</div></fieldset>
+        <fieldset class="field"><legend>I am</legend><div class="seg">${seg('gender', 'female', '👧 Girl')}${seg('gender', 'male', '👦 Guy')}${seg('gender', '', 'Rather not say')}</div><p class="hint">A guy logs his partner’s period: Puffkin talks about <strong>her</strong> and your mate coaches you on how to help. Also sets the 🎲 nickname style.</p></fieldset>
         <fieldset class="field"><legend>Week starts on</legend><div class="seg">${seg('weekStart', 1, 'Monday')}${seg('weekStart', 0, 'Sunday')}${seg('weekStart', 6, 'Saturday')}</div></fieldset>
         <div class="btn-row"><button class="btn ghost small" data-replay-intro>👋 Replay welcome</button><a class="btn ghost small" href="#/feedback">💬 Send feedback</a><a class="btn ghost small" href="#/about">💛 About</a></div>
         <p class="small muted" style="margin-top:10px">Puffkin by <a href="#/about">${esc(STUDIO.name)}</a> · <a href="#/terms">Terms of Use</a> · <a href="#/privacy">Privacy Policy</a></p>
@@ -1053,7 +1056,7 @@ document.addEventListener('click', async (ev) => {
   if ('ended' in d) {
     const last = getPeriods().slice(-1)[0];
     store.markEnded(last.start); syncReminder(); route(); // no more "has it ended?" notifications for this one
-    toast(`Got it. Your period ends on the last day you logged (${niceDate(last.end, { month: 'short', day: 'numeric' })}). Nothing else to do.`, { e: 'happy', ms: 5200 });
+    toast(`Got it. ${W.Your} period ends on the last day you logged (${niceDate(last.end, { month: 'short', day: 'numeric' })}). Nothing else to do.`, { e: 'happy', ms: 5200 });
     return;
   }
   if ('demo' in d) { store.loadDemo(); toast('Sample data loaded — four made-up periods. Clear it any time.', { e: 'wink', ms: 4200 }); route(); return; }
@@ -1172,7 +1175,7 @@ document.addEventListener('change', async (ev) => {
   }
   if (el.name === 'motion') { store.setSetting('motion', el.value); resolveMotion(); toast(el.value === 'minimal' ? 'Minimal motion on. Things will stay still.' : 'Motion setting saved.', { e: 'happy' }); }
   if (el.name === 'weekStart') { store.setSetting('weekStart', Number(el.value)); toast('Calendar week updated.'); }
-  if (el.name === 'gender') { store.setSetting('gender', el.value); syncReminder(); toast('Nickname style saved. Tap 🎲 for a new nickname.'); }
+  if (el.name === 'gender') { store.setSetting('gender', el.value); syncReminder(); renderNav(); markNav('more', 'settings'); toast(el.value === 'male' ? 'Got it! Puffkin will talk about her, and your mate will coach you on how to help. 💛' : 'Saved. Tap 🎲 for a new nickname.', { e: 'happy', ms: 4200 }); }
   if (el.name === 'solid') { store.setSetting('solid', el.checked); applyTheme(); toast(el.checked ? 'Solid surfaces on.' : 'See-through surfaces back on.'); }
   if (el.name === 'nudge') { store.setSetting('nudge', el.checked); toast('Saved.'); }
   if (el.name === 'reminders') { store.setSetting('reminders', el.checked); syncReminder(); toast(el.checked ? 'Notifications on.' : 'Notifications off.'); }
