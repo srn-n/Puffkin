@@ -200,6 +200,8 @@ Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPh
 
 ## 26 Nov 2026 — every page in the website's side menu
 
+- **Today on a computer:** the top card no longer has an empty band above the words. The greeting, title and your mate's line sit at the top and your mate stands below in its corner of the room. On mid-size windows (900–1179 px) the two Today cards sit one above the other. Details: `docs/changes/2026-11-26-today-hero-space.md`.
+
 - **Website on a computer:** the left side menu now lists every page — Today, Tracker, Play, the guide (For you, For guys & partners, Period products) and Puffkin (How it works, Settings, Send feedback, About the studio) — instead of hiding them behind "More". Phones and the Android app keep the Today · Tracker · Play · More bar. Details: `docs/changes/2026-11-26-web-side-rail.md`.
 
 ## 26 Nov 2026 — gentle notifications (still 1.0.0)

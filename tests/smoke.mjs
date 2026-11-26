@@ -490,6 +490,9 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   }
   await page.click('.rail [data-rail="today"]');
   await page.waitForTimeout(600);
+  // Notion 26 Nov: on the wide website the hero's words sit at the top (no empty band), the mate fills the rest
+  const hero = await page.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return { gap: Math.round(r('.scene-copy').top - r('.scene').top), title: Math.round(r('.scene-copy h1').height), mateBelow: r('.scene-mate').top >= r('.scene-copy').bottom - 2 }; });
+  check('Today hero uses the card: words at the top, mate below', hero.gap < 60 && hero.title < 70 && hero.mateBelow, JSON.stringify(hero));
   await page.hover('[data-log]');
   await page.waitForTimeout(450);
   const grown = await page.$eval('[data-log]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);

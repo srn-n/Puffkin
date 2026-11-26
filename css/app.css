@@ -1890,3 +1890,24 @@ html.splashing #main *, html.splashing #main *::before, html.splashing #main *::
   html[data-platform="web"] .rail-foot { font-size: .76rem; padding: 9px 12px; line-height: 1.35; }
   html[data-platform="web"] .rail-foot .studio { margin-top: 6px; padding-top: 6px; }
 }
+
+/* ---------- Today hero on the website's wide layout: use the whole card (Notion, 26 Nov 2026) ----------
+   With the side rail, the hero is a narrow column that stretches to the height of the cycle card beside it.
+   Side by side, the words sat in the middle with a big empty band above them (and at 900–1100 px the title
+   was squeezed to a few letters per line). Here the words go on top at full width and the mate's corner of the
+   room (window, mate, rug) fills the rest, the mate standing on the rug. Between 900 and 1179 px the two columns
+   are too tight, so the hero and the cycle card stack, full width (hero side by side as on tablets).
+   Website only; phones and the app keep their layout; the simple vibe keeps its compact card. */
+@media (min-width: 900px) and (max-width: 1179px) {
+  html[data-platform="web"] .today:not(.day) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1180px) {
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .room { justify-content: flex-start; }
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .scene .scene-inner { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .room .scene-copy { align-self: stretch; padding-bottom: 6px; }
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .scene .bubble { max-width: min(100%, 460px); }
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .scene .bubble::after { right: auto; left: 46%; bottom: -11px; transform: rotate(45deg); }
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .scene-art { flex: 1; min-height: 250px; justify-content: flex-end; }
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .scene-art .scene-mate { width: clamp(180px, 58%, 250px); max-width: none; margin-top: 18px; }
+  html[data-platform="web"]:not([data-vibe="simple"]) .today .scene-art .window { top: 12px; right: 8%; width: 96px; }
+}
