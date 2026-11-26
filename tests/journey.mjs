@@ -106,10 +106,11 @@ for (let n = 0; n <= 120; n++) {
   }
   // play something most days
   if (n % 3 === 0) {
+    // a quick Heart check-in (awards hearts at once; Snack Stack only awards when a round ends, which the
+    // fake clock never reaches) plus a few Snack Stack drops to keep that game exercised
+    await page.goto(BASE + '#/play/mood'); await page.click('[data-mood="happy"]').catch(() => {}); await page.clock.runFor(800);
     await page.goto(BASE + '#/play/stack'); await page.click('[data-start]');
     for (let k = 0; k < 3; k++) { await page.clock.runFor(400); await page.click('.stack-area').catch(() => {}); }
-    await page.clock.runFor(3000);
-    await page.click('.stack-area').catch(() => {});
   }
   if (n % 10 === 0) {
     const d = await data();
