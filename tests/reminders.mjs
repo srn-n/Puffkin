@@ -70,15 +70,18 @@ const hhmm = (d) => `${fmt(d)} ${String(d.getHours()).padStart(2, '0')}:${String
   check('No care tip for a non-period log', !kinds(plan(now, base({ days: { '2026-11-20': { flow: null, symptoms: ['headache'], mood: null, note: '' } }, notify: { seen: now.getTime(), log: { iso: '2026-11-20', at: now.getTime() } } }), getPeriods({ '2026-11-20': { flow: null, symptoms: ['headache'] } })), 'care').length);
 }
 
-// --- 3. next-period heads-up: 5 days before the estimate, one a day
+// --- 3. next-period heads-up: the 7 days before the estimate, one a day
 {
   const d = { ...days('2026-09-01', 5), ...days('2026-09-29', 5), ...days('2026-10-27', 5) }; // 28-day cycles → next ≈ 24 Nov
   const now = new Date(2026, 10, 10, 9, 0);
   const s = base({ days: d, notify: { seen: now.getTime(), log: null, ended: '2026-10-27', edu: null } });
   const e = kinds(plan(now, s, getPeriods(d)), 'expect');
-  check('Estimate known → 5 heads-ups on the 5 days before it', e.length === 5 && fmt(e[0].at) === '2026-11-19' && fmt(e[4].at) === '2026-11-23', e.map((x) => fmt(x.at)).join(','));
+  check('Estimate known → 7 heads-ups, one a day for the week before it', e.length === 7 && fmt(e[0].at) === '2026-11-17' && fmt(e[6].at) === '2026-11-23' && e.every((x) => x.at.getHours() === 10), e.map((x) => fmt(x.at)).join(','));
   const one = { ...days('2026-10-27', 5) };
   check('Only one period logged → no estimate, no heads-up', kinds(plan(now, base({ days: one, notify: { seen: now.getTime() } }), getPeriods(one)), 'expect').length === 0);
+  const exS = base({ days: one, expected: { date: '2026-11-28', setAt: '2026-11-10' }, notify: { seen: now.getTime() } });
+  const ee = kinds(plan(now, exS, getPeriods(one)), 'expect');
+  check('Only an expected date set → 7 heads-ups before it', ee.length === 7 && fmt(ee[0].at) === '2026-11-21' && fmt(ee[6].at) === '2026-11-27', ee.map((x) => fmt(x.at)).join(','));
   const late = new Date(2026, 10, 26, 9, 0);
   check('Past the estimated date → nothing more (no nagging)', kinds(plan(late, { ...s, notify: { ...s.notify, seen: late.getTime() } }, getPeriods(d)), 'expect').length === 0);
 }

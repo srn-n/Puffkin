@@ -51,8 +51,30 @@ export function periodDayLine(n, vibe) {
 }
 
 /** The mate's main greeting on Today. */
+/** Aftercare, the first 3 days after a period ends (owner, Dec 2026): what to do and what to notice. */
+export const AFTERCARE = {
+  her: [
+    ['🥤', 'Rest and refuel', 'Drink water and eat well. Iron-rich food (leafy greens, beans, eggs or meat) can help you bounce back, especially after a heavy period.'],
+    ['👀', 'What to notice', 'A little brown spotting for a day or two is common. Many people feel their energy and mood lift this week.'],
+    ['📝', 'Remember for next time', 'How long it lasted, how heavy it was, and what helped. It makes the next one easier.'],
+    ['🩺', 'When to check with a doctor', 'If heavy bleeding comes back, you bleed between periods, or periods often last more than 7 days.'],
+  ],
+  partner: [
+    ['⚡', 'Her energy often comes back', 'Many people feel better this week. Plan something nice together.'],
+    ['🛍️', 'Help restock', 'Pads, tampons or whatever she uses, plus her comfort things, so she’s ready next time.'],
+    ['📝', 'Remember what helped', 'Heat pack, a favourite snack, a quiet night? Note it so you’re ready next time.'],
+    ['🩺', 'If something seems off', 'Bleeding between periods or very heavy, long periods are worth a doctor’s visit. Gently encourage her.'],
+  ],
+};
+export function afterLine(days, vibe) {
+  if (forHer()) return vibe === 'simple' ? 'Her period has ended.' : pick(['Her period’s done! Ask how she’s feeling, and help restock her kit. 💛', 'Her period’s over. Her energy often comes back now, so plan something nice together. ✨']);
+  if (vibe === 'simple') return 'Your period has ended.';
+  return days <= 1 ? 'Period done! 🎉 Rest up, drink some water, and be proud of yourself.' : pick(['A little spotting after a period is common. Your energy might lift this week! ✨', 'After-period glow! Notice how you feel this week, and drink some water. 💧']);
+}
+
 export function greeting({ theme, st, vibe, logged, nudge }) {
   const tod = timeOfDay();
+  if (st.kind === 'cycle' && st.afterDays) return afterLine(st.afterDays, vibe);
   if (forHer()) {
     if (st.kind === 'period' || st.kind === 'period-maybe') return partnerDayLine(st.periodDay, vibe);
     if (vibe === 'simple') return logged || !nudge ? `${TOD[tod].word}.` : `${TOD[tod].word}. Nothing logged for her today yet.`;

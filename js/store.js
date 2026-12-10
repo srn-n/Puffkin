@@ -376,7 +376,8 @@ export function status(iso = todayIso()) {
   const est = estimate(periods);
   const sinceEnd = diffDays(parse(last.end), today);
   const cycleDay = diffDays(parse(last.start), today) + 1;
-  const base = { periods, last, est, cycleDay };
+  // 1–3 days after the last period day: Today shows aftercare (owner, Dec 2026)
+  const base = { periods, last, est, cycleDay, afterDays: sinceEnd >= 1 && sinceEnd <= 3 ? sinceEnd : 0 };
 
   // how did the most recent period compare with the estimate made before it?
   let timing = null;

@@ -313,7 +313,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   // game garden
   await page.goto(BASE + '#/play/games');
   await page.waitForTimeout(300);
-  check('Game garden lists 8 games', (await page.locator('.ticket.game').count()) === 8);
+  check('Game garden lists 9 games', (await page.locator('.ticket.game').count()) === 9);
   check('Play shows level, daily challenge and week', await page.isVisible('.pp-level') && await page.isVisible('.pp-daily') && (await page.locator('.week-dots span').count()) === 7);
   await page.screenshot({ path: OUT + 'm-games.png', fullPage: true });
 

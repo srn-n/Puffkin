@@ -8,6 +8,8 @@ import { $, $$, esc, mate, expr, cheer, toast, confetti, currentTheme, motionOn,
 import { react, burst, OUTFIT } from './characters.js';
 import { gainXP, report, levelOK, progress, addToAlbum, album } from './progress.js';
 import { play } from './sound.js';
+import { SCENES, shuffled } from './goodmate.js';
+import { forHer } from './voice.js';
 
 export const GAMES = [
   { id: 'catch', title: 'Treat Catch', blurb: 'Catch falling treats. Build combos, grab power-ups — it speeds up!', emoji: '🧁', e: 'cheer', tag: 'Arcade' },
@@ -17,6 +19,7 @@ export const GAMES = [
   { id: 'simon', title: 'Mate Says', blurb: 'Watch the pattern, copy it. One more each round — how far can you go?', emoji: '🎵', e: 'wink', tag: 'Memory' },
   { id: 'snack', title: 'Snack Time', blurb: 'Your mate orders snacks — serve them right and find their favourite.', emoji: '🍓', e: 'yum', tag: 'Care' },
   { id: 'sprout', title: 'Sprout Garden', blurb: 'Plants keep growing while you’re away. Collect every flower — and rare golden ones.', emoji: '🌱', e: 'happy', prop: 'can', tag: 'Collect' },
+  { id: 'kind', title: 'Be a Good Mate', blurb: 'Everyday period moments, three answers each. Pick the kindest — your mate explains why.', emoji: '💗', e: 'love', tag: 'New · Care' },
   { id: 'dressup', title: 'Dress Up', blurb: 'Hats, glasses, capes and glam. Level up to unlock more.', emoji: '🎀', e: 'love', tag: 'Style' },
 ];
 
@@ -831,5 +834,75 @@ function hop(root) {
   lifecycle(() => { if (running) end(false); });
 }
 
-export const GAME_RUNNERS = { snack, dressup, sprout, catch: catchGame, bubbles, simon, stack, hop };
-export const GAME_BADGE = { snack: 'heart', dressup: 'sparkle', sprout: 'flower', catch: 'play', bubbles: 'smile', simon: 'music', stack: 'cup', hop: 'flower' };
+
+/* ===================== BE A GOOD MATE — kind choices, explained ===================== */
+const KIND_ROUNDS = 5;
+function kind(root) {
+  const t = currentTheme();
+  const partner = forHer();
+  const deck = shuffled(SCENES[partner ? 'partner' : 'her']).slice(0, KIND_ROUNDS);
+  let i = 0, hearts = 0, best = store.get().play.best.kind || 0, picked = false;
+  root.innerHTML = `
+  <section class="page activity">
+    ${bar('Be a Good Mate')}
+    <div class="card stage kind-stage">
+      <p class="bubble" aria-live="polite">${partner ? 'Let’s practise being a great partner! Pick what you’d do — I’ll tell you why it works.' : 'Let’s practise looking after you (and your friends)! Pick what you’d do.'}</p>
+      <div class="game-top"><div class="kind-mate">${mate({ expr: 'love', idle: true })}</div>
+      ${hud([['n', '📖 Moment', `1 / ${KIND_ROUNDS}`], ['h', '💗 Hearts', 0], ['b', '⭐ Best', best]]).replace('catch-hud', 'catch-hud kind-hud')}</div>
+      <div class="kind-q" data-q aria-live="polite"></div>
+      <div class="kind-opts" role="group" aria-label="Your answer" data-opts></div>
+      <div class="btn-row" data-next hidden><button class="btn" data-go>Next moment</button></div>
+      <div class="btn-row" data-end hidden><button class="btn" data-again>Play again</button><a class="btn ghost" href="#/play/games">More games</a></div>
+    </div>
+  </section>`;
+  const stage = $('.stage', root);
+  const svg = $('.mate', stage);
+  const show = () => {
+    const sc = deck[i];
+    picked = false;
+    $('[data-n]', stage).textContent = `${i + 1} / ${KIND_ROUNDS}`;
+    $('[data-q]', stage).innerHTML = `<span aria-hidden="true">${sc.e}</span><b>${esc(sc.q)}</b>`;
+    $('[data-opts]', stage).innerHTML = shuffled(sc.a).map(([txt, sco, why]) =>
+      `<button class="kind-opt" data-score="${sco}" data-why="${esc(why)}">${esc(txt)}</button>`).join('');
+    $('[data-next]', stage).hidden = true;
+    expr(svg, 'idle');
+  };
+  const finish = () => {
+    const stars = hearts >= 9 ? 3 : hearts >= 6 ? 2 : 1;
+    const isBest = store.setBest('kind', hearts);
+    if (isBest) $('[data-b]', stage).textContent = hearts;
+    gainXP(4 + hearts * 2);
+    if (hearts >= 8) award('kind', 'Good mate');
+    expr(svg, 'cheer'); burst(svg, 'heart', 5); react(svg, 'hop'); play('levelup');
+    if (stars === 3) confetti();
+    say(stage, `${hearts} of ${KIND_ROUNDS * 2} hearts! ${'⭐'.repeat(stars)} ${hearts >= 8 ? (partner ? 'She’s lucky to have you.' : 'You’re such a good mate — to yourself too.') : hearts >= 5 ? 'Nice! Play again to see a new mix of moments.' : 'Every pick teaches something — want another go?'} 💗`);
+    $('[data-q]', stage).innerHTML = '';
+    $('[data-opts]', stage).innerHTML = '';
+    $('[data-next]', stage).hidden = true;
+    $('[data-end]', stage).hidden = false;
+  };
+  stage.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-again]')) return kind(root);
+    if (ev.target.closest('[data-go]')) { i++; return i < KIND_ROUNDS ? show() : finish(); }
+    const b = ev.target.closest('.kind-opt');
+    if (!b || picked) return;
+    picked = true;
+    const sco = Number(b.dataset.score);
+    hearts += sco;
+    $('[data-h]', stage).textContent = hearts;
+    $$('.kind-opt', stage).forEach((o) => { o.disabled = true; o.classList.add(`s${o.dataset.score}`); });
+    b.classList.add('picked');
+    $$('.kind-opt', stage).forEach((o) => { if (o !== b && o.dataset.score !== '2') o.classList.add('gone'); });
+    if (sco === 2) { expr(svg, 'love'); burst(svg, 'heart', 3); react(svg, 'hop'); play('sparkle'); setTimeout(() => play('voice', { species: t.species }), 160); }
+    else if (sco === 1) { expr(svg, 'wink'); react(svg, 'yum'); play('ding'); }
+    else { expr(svg, 'eep'); react(svg, 'flinch'); play('boing'); }
+    say(stage, `${sco === 2 ? '💗 Kindest pick! ' : sco === 1 ? '🙂 Not bad! ' : '🙈 Oops! '}${b.dataset.why}`);
+    $('[data-go]', stage).textContent = i + 1 < KIND_ROUNDS ? 'Next moment' : 'See my hearts';
+    $('[data-next]', stage).hidden = false;
+    $('[data-go]', stage).focus({ preventScroll: true });
+  });
+  show();
+}
+
+export const GAME_RUNNERS = { kind, snack, dressup, sprout, catch: catchGame, bubbles, simon, stack, hop };
+export const GAME_BADGE = { kind: 'heart', snack: 'heart', dressup: 'sparkle', sprout: 'flower', catch: 'play', bubbles: 'smile', simon: 'music', stack: 'cup', hop: 'flower' };

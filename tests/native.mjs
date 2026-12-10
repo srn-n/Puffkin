@@ -280,6 +280,78 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   await ctx.close();
 }
 
+/* ---------- 1.0.1: reminders offered right after the welcome; "ended" on Today; aftercare; idle CPU ---------- */
+for (const [g, choice] of [['female', 'yes'], ['male', 'no']]) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); });
+  const page = await ctx.newPage();
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(1400);
+  for (let i = 0; i < 2; i++) { await page.click('dialog.onboard [data-next]'); await page.waitForTimeout(450); }
+  await page.click(`dialog.onboard [data-gender="${g}"]`); await page.waitForTimeout(450);
+  await page.click('dialog.onboard .sheet-actions .btn:not(.ghost)'); await page.waitForTimeout(2500);
+  const title = await page.textContent('dialog.sheet[open] h2').catch(() => '');
+  await page.click(`dialog.sheet[open] [data-act="${choice}"]`).catch(() => {}); await page.waitForTimeout(600);
+  const rem = await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).settings.reminders);
+  check(`Welcome (${g}) → reminders card, “${choice === 'yes' ? 'Yes' : 'Not now'}” → reminders ${choice === 'yes' ? 'on' : 'off'}`, /reminders|tips/i.test(title) && rem === (choice === 'yes'), title);
+  await ctx.close();
+}
+for (const g of ['female', 'male']) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.clock.install({ time: new Date(2026, 11, 11, 10, 0) });
+  await page.addInitScript((g) => { sessionStorage.setItem('puffkin.splash', '1'); if (!localStorage.getItem('puffkin.v1')) localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, vibe: 'engaging', gender: g, sound: { on: false } }, days: { '2026-12-09': { flow: 'heavy', symptoms: [], mood: null, note: '' }, '2026-12-10': { flow: 'medium', symptoms: [], mood: null, note: '' }, '2026-12-11': { flow: 'light', symptoms: [], mood: null, note: '' } } })); }, g);
+  await page.goto(BASE + '#/today'); await page.clock.runFor(1500);
+  const label = (await page.textContent('main [data-ended]').catch(() => '')).trim();
+  check(`Today (${g}): “${label}” button during a period`, label === (g === 'male' ? 'Her period has ended' : 'My period has ended'));
+  await page.click('main [data-ended]'); await page.clock.runFor(800);
+  check(`Today (${g}): after tapping, the button becomes a “marked as ended” note`, await page.isVisible('.ended-note') && !(await page.isVisible('main [data-ended]')));
+  await page.clock.setSystemTime(new Date(2026, 11, 12, 10, 0)); await page.reload(); await page.clock.runFor(1500);
+  const after = (await page.textContent('.aftercare').catch(() => '')).replace(/\s+/g, ' ');
+  check(`Next day (${g}): aftercare card ${g === 'male' ? 'on how to help her' : 'for her'}`, g === 'male' ? after.includes('After her period') && after.includes('Help restock') : after.includes('After your period') && after.includes('When to check with a doctor'), after.slice(0, 80));
+  await ctx.close();
+}
+{
+  const { ctx, page } = await open();
+  const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(2500);
+  const m = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
+  const a = await m(); await page.waitForTimeout(4000); const c = await m();
+  const lps = (c.LayoutCount - a.LayoutCount) / 4;
+  check('Today idle: no layout every frame (critter walks with transform)', lps < 10, `${lps.toFixed(1)} layouts/s`);
+  await ctx.close();
+}
+
+/* ---------- 1.0.1: Be a Good Mate (both voices) + mood picks on Play ---------- */
+for (const g of ['female', 'male']) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.addInitScript((g) => { sessionStorage.setItem('puffkin.splash', '1'); if (!localStorage.getItem('puffkin.v1')) localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, vibe: 'engaging', gender: g, sound: { on: false } } })); }, g);
+  await page.goto(BASE + '#/play/games'); await page.waitForTimeout(900);
+  check(`Play (${g}): Be a Good Mate ticket listed`, await page.isVisible('a.ticket[href="#/play/kind"]'));
+  await page.click('[data-moodpick="comfort"]');
+  const links = await page.$$eval('.mood-link', (as) => as.map((a) => a.getAttribute('href')));
+  check(`Play (${g}): “Need comfort” suggests calm activities`, links.join() === '#/play/breathe,#/play/cozy,#/play/mood', links.join());
+  await page.click('[data-moodpick="time"]');
+  check(`Play (${g}): mood chip switches picks`, (await page.$$eval('.mood-link', (as) => as.map((a) => a.getAttribute('href')))).includes('#/play/kind'));
+  await page.goto(BASE + '#/play/kind'); await page.waitForTimeout(700);
+  const q = (await page.textContent('[data-q]')).trim();
+  const herQ = ['Cramps kick in', 'arrives early', 'Day 2', 'Your friend', 'can’t do normal things', 'gross', 'teary', 'later than usual'];
+  const himQ = ['sofa', 'snaps', 'shop', 'cancels', 'Her pain', 'friends start', 'alone time', 'Her period is'];
+  check(`Good Mate (${g}): ${g === 'male' ? 'partner' : 'self-care'} moments`, (g === 'male' ? himQ : herQ).some((k) => q.includes(k)), q.slice(0, 60));
+  check(`Good Mate (${g}): three answers`, (await page.$$('.kind-opt')).length === 3);
+  const fits = await page.evaluate(() => { const r = document.querySelector('.kind-opts').getBoundingClientRect(); const tab = document.querySelector('.tabbar'); const floor = tab && getComputedStyle(tab).display !== 'none' ? tab.getBoundingClientRect().top : innerHeight; return r.bottom <= floor + 1; });
+  check(`Good Mate (${g}): answers fit a 360×640 phone without scrolling`, fits);
+  for (let i = 0; i < 5; i++) {
+    await page.click('.kind-opt[data-score="2"]');
+    if (i === 0) check(`Good Mate (${g}): mate explains the pick`, (await page.textContent('.bubble')).startsWith('💗 Kindest pick!'));
+    await page.click('[data-go]'); await page.waitForTimeout(100);
+  }
+  const end = await page.textContent('.bubble');
+  check(`Good Mate (${g}): 5 kind picks → 10 hearts, best saved`, end.startsWith('10 of 10 hearts') && (await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).play.best.kind)) === 10, end.slice(0, 40));
+  check(`Good Mate (${g}): sticker earned`, await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).play.stickers.some((s) => s.startsWith('kind:'))));
+  await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

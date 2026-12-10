@@ -681,6 +681,13 @@ html[data-vibe="engaging"] .j-hopper .mate, html[data-vibe="funny"] .j-hopper .m
 @media (max-width: 640px) { .buddy-btn { width: 60px; height: 60px; } }
 
 /* ---------- Play: tabs & games ---------- */
+.mood-picks { margin-bottom: 16px; padding: 14px 16px; }
+.mood-picks h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.mood-chips, .mood-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.mood-chip { font: inherit; font-weight: 700; padding: 8px 14px; min-height: 44px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.mood-chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+[data-mood-out] p { margin: 10px 0 6px; }
+.mood-link { text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; }
 .play-tabs { display: inline-flex; gap: 6px; padding: 6px; border-radius: 999px; background: var(--surface); border: 2px solid var(--line); margin-bottom: 16px; }
 .ptab { text-decoration: none; padding: 10px 18px; border-radius: 999px; font-family: var(--display); font-weight: 600; min-height: 46px; display: inline-flex; align-items: center; }
 .ptab.on { background: var(--primary); color: var(--on-primary); }
@@ -884,17 +891,19 @@ html[data-vibe="simple"] .j-hopper { top: 8px; }
 .scene .sky-thing { position: absolute; right: 12px; top: 12px; width: 26%; height: auto; aspect-ratio: 1; }
 
 /* background critters playing on the rug */
-.critters { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; z-index: 1; pointer-events: none; overflow: hidden; }
+.critters { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; z-index: 1; pointer-events: none; overflow: hidden; container-type: inline-size; }
 .critter { position: absolute; bottom: 4px; width: 40px; left: 0; }
 .critter .mate { width: 40px; }
 .critter .c-toy { position: absolute; right: -12px; bottom: 6px; font-size: 16px; }
 .critter.c0 { left: 4%; } .critter.c1 { left: 42%; width: 34px; } .critter.c1 .mate { width: 34px; } .critter.c2 { left: 66%; width: 30px; } .critter.c2 .mate { width: 30px; }
-html:not([data-motion-resolved="minimal"]) .critter.c0 { animation: roam 26s linear infinite; }
+html:not([data-motion-resolved="minimal"]) .critter.c0 { left: 0; animation: roam 26s linear infinite; will-change: transform; }
 html:not([data-motion-resolved="minimal"]) .critter.c1 { animation: munch 3.2s ease-in-out infinite; }
-html:not([data-motion-resolved="minimal"]) .critter.c2 { animation: roam 34s linear -12s infinite reverse; }
+html:not([data-motion-resolved="minimal"]) .critter.c2 { left: 0; animation: roam 34s linear -12s infinite reverse; will-change: transform; }
 html:not([data-motion-resolved="minimal"]) .critter .mate { animation: waddle .7s ease-in-out infinite alternate; }
 html:not([data-motion-resolved="minimal"]) .critter .c-toy { animation: toy-bob 1.4s ease-in-out infinite; }
-@keyframes roam { 0% { left: -12%; transform: scaleX(1); } 49% { left: 104%; transform: scaleX(1); } 50% { left: 104%; transform: scaleX(-1); } 99% { left: -12%; transform: scaleX(-1); } 100% { left: -12%; transform: scaleX(1); } }
+/* Dec 2026: the walk moves with transform (cqw = % of the rug's width) instead of `left`, which forced a
+   full layout every frame on Today (about a third of a budget phone's CPU while idle) */
+@keyframes roam { 0% { transform: translateX(-12cqw) scaleX(1); } 49% { transform: translateX(104cqw) scaleX(1); } 50% { transform: translateX(104cqw) scaleX(-1); } 99% { transform: translateX(-12cqw) scaleX(-1); } 100% { transform: translateX(-12cqw) scaleX(1); } }
 @keyframes munch { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px) rotate(-3deg); } }
 @keyframes waddle { from { transform: rotate(-5deg) translateY(0); } to { transform: rotate(5deg) translateY(-2px); } }
 @keyframes toy-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(15deg); } }
@@ -1039,6 +1048,20 @@ html:is([data-vibe="engaging"], [data-vibe="funny"]) .j-toy { animation: toy-bob
 @keyframes pop-out { to { transform: scale(1.5); opacity: 0; } }
 html[data-motion-resolved="minimal"] .soap { animation-duration: var(--dur, 7s) !important; animation-iteration-count: 1 !important; }
 .simon-mate { width: 140px; }
+/* Be a Good Mate — a moment, three answers, the mate explains */
+.kind-mate { width: 130px; }
+.kind-q { display: flex; align-items: center; gap: 10px; width: min(560px, 100%); padding: 10px 14px; border-radius: 18px; background: var(--surface); border: 2px solid var(--line); box-shadow: 0 4px 0 var(--line); text-align: left; }
+.kind-q:empty { display: none; }
+.kind-q span { font-size: 1.8rem; flex: none; }
+.kind-opts { display: grid; gap: 8px; width: min(560px, 100%); }
+.kind-opt { font: inherit; font-weight: 700; text-align: left; padding: 10px 14px; min-height: 48px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; box-shadow: 0 3px 0 var(--line); transition: transform .15s ease, opacity .2s ease; }
+.kind-opt:not(:disabled):hover { transform: translateY(-2px); }
+.kind-opt:disabled { cursor: default; opacity: .55; }
+.kind-opt.s2 { border-color: #3aa76d; opacity: 1; }
+.kind-opt.s2::after { content: ' 💗'; }
+.kind-opt.picked { opacity: 1; outline: 3px solid var(--accent, #e86a92); outline-offset: 2px; }
+.kind-opt.picked.s0::after { content: ' 🙈'; }
+.kind-opt.gone { display: none; } /* after a pick: keep yours and the kindest, make room for Next */
 .pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(340px, 90%); }
 .pad { aspect-ratio: 1.3; border-radius: 26px; border: 3px solid var(--line); font-size: 2.6rem; cursor: pointer; box-shadow: 0 5px 0 var(--line); transition: transform .12s, filter .12s; }
 .pad.p0 { background: #FFD3E0; } .pad.p1 { background: #FFF0B3; } .pad.p2 { background: #CFE6FF; } .pad.p3 { background: #D3F2D6; }
@@ -1110,7 +1133,7 @@ html:not([data-motion-resolved="minimal"]) .lanes i { background-image: repeatin
 /* the [hidden] attribute must always win over component display rules */
 [hidden] { display: none !important; }
 /* game characters keep their own sizes inside the stage */
-.stage :is(.stack-mate, .hopper-mate, .catcher, .bubble-mate, .gardener, .simon-mate, .snack-mate, .dress-mate) .mate { width: 100%; }
+.stage :is(.stack-mate, .hopper-mate, .catcher, .bubble-mate, .gardener, .simon-mate, .kind-mate, .snack-mate, .dress-mate) .mate { width: 100%; }
 .stage .catcher { width: 88px; }
 .stage .hopper-mate { width: 70px; }
 .stage .stack-mate { width: 74px; }
@@ -1974,6 +1997,10 @@ html.splashing #main *, html.splashing #main *::before, html.splashing #main *::
   .page.activity .stage .snack-mate { width: clamp(64px, 11dvh, 200px); }
   .page.activity .stage .dress-mate { width: clamp(72px, 13dvh, 230px); }
   .page.activity .stage .simon-mate { width: clamp(70px, 12dvh, 140px); }
+  .page.activity .stage .kind-mate { width: clamp(50px, 8.5dvh, 130px); }
+  .page.activity .kind-q { padding: 6px 10px; font-size: clamp(.82rem, 2dvh, 1rem); } .page.activity .kind-q span { font-size: 1.4rem; }
+  .page.activity .kind-opts { gap: 6px; }
+  .page.activity .kind-opt { padding: 6px 12px; min-height: 44px; font-size: clamp(.8rem, 1.95dvh, .95rem); }
   .page.activity .stage > .mate, .page.activity .stage > div > .mate:not(.stage .catcher .mate) { max-width: clamp(90px, 20dvh, 230px); }
   .page.activity .breath-wrap { width: min(clamp(140px, 25dvh, 300px), 78vw); }
   .page.activity .breath-text { font-size: clamp(1.1rem, 2.8dvh, 1.6rem); min-height: 1.5em; margin: 0; }
@@ -2042,6 +2069,18 @@ html.splashing #main *, html.splashing #main *::before, html.splashing #main *::
   .page.activity .snack-wrap { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; }
   .page.activity .game-top:has(.snack-wrap) .catch-hud { flex-direction: row; flex-wrap: nowrap; align-items: center; }
   .page.activity .catch-hud .chip { white-space: nowrap; }
+  .page.activity .game-top .kind-hud { flex-direction: row; flex-wrap: wrap; align-items: center; } /* Be a Good Mate: chips in a row, room for the answers */
   .page.activity .meter > span { font-size: .66rem; line-height: 1; }
   .page.activity .order { font-size: clamp(.78rem, 1.9dvh, .95rem); }
 }
+
+/* ---------- period ended on Today + aftercare (Dec 2026) ---------- */
+.ended-btn { width: 100%; margin: 10px 0 2px; }
+.ended-btn svg, .ended-note svg { width: 20px; height: 20px; flex: none; }
+.ended-note { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); margin: 10px 0 0; }
+.aftercare { margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 2px dashed var(--stitch); }
+.aftercare h3 { margin: 0 0 6px; font-size: 1.02rem; }
+.aftercare ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.aftercare li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; font-size: .92rem; line-height: 1.4; }
+.aftercare .ac-em { font-size: 1.15rem; line-height: 1.3; }
+.aftercare p { margin: 8px 0 0; }

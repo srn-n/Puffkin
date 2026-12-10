@@ -127,15 +127,20 @@ export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.d
     }
   }
 
-  // 3: the 5 days before the estimated next period (needs two logged periods)
-  const est = estimate(periods);
+  // 3: once a day for the week before the estimated next period (needs two logged periods; owner, Dec 2026:
+  //    "just before 1 week, a reminder once a day to have a look")
+  // (also from the expected date she set herself, while there's no estimate yet)
+  const est0 = estimate(periods);
+  const ex = !est0 && s.expected?.date && /^\d{4}-\d{2}-\d{2}$/.test(s.expected.date) ? s.expected.date : null;
+  const est = est0 || (ex ? { center: ex, confidence: 'your expected date' } : null);
   if (est) {
-    for (let k = 5, i = 0; k >= 1; k--, i++) {
+    for (let k = 7, i = 0; k >= 1; k--, i++) {
       const day = fmt(addDays(parse(est.center), -k));
       if (last && day <= last.end) continue;                 // a period is already logged by then
-      const soon = k === 1 ? 'tomorrow-ish' : `in about ${k} days`;
+      const soon = k === 1 ? 'tomorrow-ish' : k === 7 ? 'in about a week' : `in about ${k} days`;
       make(IDS.expect + i, 'expect', at(day, 10), male ? `says: her period might start ${soon}` : `says: your period might start ${soon}`,
-        `Just a heads-up, it’s an estimate (${est.confidence}). Pads and a heat pack ready? Log it when it starts. 🌸`, { route: '#/tracker' });
+        male ? `Have a look at Today for how to get ready for her. It’s an estimate (${est.confidence}), so be gentle and patient. 💛`
+          : `Have a look at Today: it’s an estimate (${est.confidence}). Pads and a heat pack ready? Log it when it starts. 🌸`, { route: '#/today' });
     }
   }
 
@@ -236,6 +241,17 @@ async function syncOnce() {
       })),
     });
   } catch { /* plugin missing (old app) or permission denied: just no notifications */ }
+}
+
+/** Ask Android for notification permission now (after the welcome card, owner Dec 2026). Returns true if allowed. */
+export async function askPermission() {
+  if (!IS_APP || !window.Capacitor) return false;
+  try {
+    await setup();
+    let perm = await call('checkPermissions');
+    if (perm?.display !== 'granted') { asked = true; perm = await call('requestPermissions'); }
+    return perm?.display === 'granted';
+  } catch { return false; }
 }
 
 /** App opened or back in front: remember it (the "missing you" clock) and rebuild the plan. */

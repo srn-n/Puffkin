@@ -1,9 +1,9 @@
 {
   "name": "puffkin-web",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
-  "description": "Puffkin — a cute, kind period companion (website + Android app).",
+  "description": "Puffkin \u2014 a cute, kind period companion (website + Android app).",
   "scripts": {
     "start": "python serve.py",
     "test:contrast": "node tests/contrast-check.mjs",
@@ -37,6 +37,7 @@
   },
   "overrides": {
     "minimatch": "^11.0.4",
-    "glob": "^14.0.3"
+    "glob": "^14.0.3",
+    "tar": "^8.1.7"
   }
 }

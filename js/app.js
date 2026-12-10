@@ -9,7 +9,7 @@ import { mateSVG, react } from './characters.js';
 import { ACTIVITIES, RUNNERS, BADGE_ICON, MOODS } from './activities.js';
 import { TOPICS, URGENT, SOURCES, QUIZ, TIPS } from './guide-content.js';
 import { GAMES, GAME_RUNNERS, GAME_BADGE } from './games.js';
-import { greeting, reactionScript, timeOfDay, TOD } from './lines.js';
+import { greeting, reactionScript, timeOfDay, TOD, AFTERCARE, afterLine } from './lines.js';
 import { renderBuddy } from './buddy.js';
 import { startOnboarding, VIBES } from './onboarding.js';
 import { feedbackView } from './feedback.js';
@@ -26,7 +26,7 @@ import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
 import { bindHero } from './hero.js';
 import { randomNickname } from './nicknames.js';
 import { initNative } from './native.js';
-import { syncReminder, initNotifications } from './reminders.js';
+import { syncReminder, initNotifications, askPermission } from './reminders.js';
 import { forHer, say, W, logLabel, logShort, pastLabel } from './voice.js';
 
 const main = $('#main');
@@ -234,6 +234,13 @@ function estLine(est) {
     <span class="muted small">A ${est.confidence} from ${est.cyclesUsed} cycle${est.cyclesUsed > 1 ? 's' : ''} you logged (they ranged ${est.minCycle === est.maxCycle ? `${est.minCycle}` : `${est.minCycle}–${est.maxCycle}`} days).</span></p>`;
 }
 
+/** "My period has ended" on Today too (owner, Dec 2026: it was only in the notification and on Tracker).
+ *  From Day 2, or the day after the last logged day. */
+const endedBtn = (st) => (store.get().notify?.ended === st.last.start
+  ? `<p class="small ended-note">${ICONS.check}${say('Marked as ended. Your mate will share some aftercare tomorrow.', 'Marked as ended. Your mate will share how to help her tomorrow.')}</p>`
+  : st.kind === 'period-maybe' || st.periodDay >= 2
+  ? `<button class="btn ghost ended-btn" data-ended>${ICONS.check}${say('My period has ended', 'Her period has ended')}</button>` : '');
+
 function statusHTML(st, iso) {
   const entry = store.getDay(iso);
   const timing = st.timing && st.timing.kind !== 'within'
@@ -253,15 +260,24 @@ function statusHTML(st, iso) {
         <p class="small muted">Just exploring? <button class="linkish" data-demo>Try it with sample data</button> (you can clear it any time).</p>`;
     }
     case 'period':
-      return `${journeyBar(st, iso)}<p class="small muted">If bleeding goes on longer than usual or feels very heavy, the <a href="#/guide/heavy">guide</a> has signs to watch for.</p>${timing}`;
+      return `${journeyBar(st, iso)}${endedBtn(st)}<p class="small muted">If bleeding goes on longer than usual or feels very heavy, the <a href="#/guide/heavy">guide</a> has signs to watch for.</p>${timing}`;
     case 'period-maybe':
-      return `${journeyBar(st, iso)}<p class="small">${say('Still bleeding? Log today. Finished? Nothing to do — your period ends on the last day you logged.', 'Is she still bleeding? Log her day. Finished? Nothing to do — her period ends on the last day you logged.')}</p>${timing}`;
+      return `${journeyBar(st, iso)}<p class="small">${say('Still bleeding? Log today. Finished? Tap below, or do nothing — your period ends on the last day you logged.', 'Is she still bleeding? Log her day. Finished? Tap below, or do nothing — her period ends on the last day you logged.')}</p>${endedBtn(st)}${timing}`;
     case 'late':
       return `${journeyBar(st, iso)}<div class="notice">${ICONS.moon}<div><p><strong>No period logged in the estimated window yet.</strong> Periods often come a little early or late — stress, illness, travel and many other things can shift timing. If it has arrived, log the first day. ${say('If you might be pregnant, a test can help you find out.', 'If she might be pregnant, a test can help her find out. Be calm and on her side, whatever she’s feeling.')}</p>
         <p class="small muted">Missed 3 periods in a row, or worried? <a href="#/guide/late">Read about late or missed periods</a>.</p></div></div>`;
     default:
+      if (st.kind === 'cycle' && st.afterDays) return `${journeyBar(st, iso)}${aftercareHTML(st)}${timing}`;
       return `${journeyBar(st, iso)}${st.est ? `<p class="small muted">A ${st.est.confidence} from ${st.est.cyclesUsed} cycle${st.est.cyclesUsed > 1 ? 's' : ''} you logged.</p>` : ''}${timing}`;
   }
+}
+
+/** The first 3 days after a period: what to do and what to notice (owner, Dec 2026). */
+function aftercareHTML(st) {
+  const list = forHer() ? AFTERCARE.partner : AFTERCARE.her;
+  return `<div class="aftercare"><h3>🌷 ${say('After your period', 'After her period')} <span class="muted small">· day ${st.afterDays} after</span></h3>
+    <ul>${list.map(([em, t, b]) => `<li><span class="ac-em" aria-hidden="true">${em}</span><span><strong>${t}.</strong> ${b}</span></li>`).join('')}</ul>
+    <p class="small muted">General ideas, not medical advice. <a href="#/guide/heavy">Signs worth checking</a></p></div>`;
 }
 
 /** What was logged today (inner part of the Today card). */
@@ -701,6 +717,27 @@ function playProgress() {
   </div>`;
 }
 
+/* Play: "How are you feeling?" picks (Notion games task, Dec 2026 — idea from a ChatGPT brainstorm).
+   Three moods, each pointing at a few activities or games. No data saved; it only suggests. */
+const PLAY_MOODS = [
+  { id: 'comfort', label: '🫶 Need comfort', line: 'Gentle and slow. Pick one:', picks: ['breathe', 'cozy', 'mood'] },
+  { id: 'fun', label: '🎉 Want some fun', line: 'Let’s play! Pick one:', picks: ['catch', 'hop', 'bubbles'] },
+  { id: 'time', label: '☕ Just passing time', line: 'Easy, no rush. Pick one:', picks: ['sprout', 'dressup', 'kind'] },
+];
+function moodPicksHTML(id) {
+  const m = PLAY_MOODS.find((x) => x.id === id);
+  if (!m) return '';
+  const find = (pid) => ACTIVITIES.find((a) => a.id === pid) || GAMES.find((g) => g.id === pid);
+  return `<p class="small muted">${m.line}</p><div class="mood-links">${m.picks.map(find).filter(Boolean).map((x) =>
+    `<a class="chip mood-link" href="#/play/${x.id}">${x.emoji ? `<span aria-hidden="true">${x.emoji}</span> ` : ''}${esc(x.title)}</a>`).join('')}</div>`;
+}
+const moodBox = () => `
+    <div class="card mood-picks">
+      <h2>How are you feeling?</h2>
+      <div class="mood-chips" role="group" aria-label="Pick a mood">${PLAY_MOODS.map((m) => `<button class="mood-chip" data-moodpick="${m.id}" aria-pressed="false">${m.label}</button>`).join('')}</div>
+      <div data-mood-out aria-live="polite"></div>
+    </div>`;
+
 function play(sub) {
   if (sub && Object.prototype.hasOwnProperty.call(RUNNERS, sub)) { RUNNERS[sub](main); return; }
   if (sub && Object.prototype.hasOwnProperty.call(GAME_RUNNERS, sub)) { GAME_RUNNERS[sub](main); return; }
@@ -719,6 +756,7 @@ function play(sub) {
       <a role="tab" class="ptab ${games ? '' : 'on'}" aria-selected="${!games}" href="#/play">🌿 Calm corner</a>
       <a role="tab" class="ptab ${games ? 'on' : ''}" aria-selected="${games}" href="#/play/games">🎮 Game garden</a>
     </div>
+    ${moodBox()}
     ${playProgress()}
     <div class="play-grid stagger">
       ${games ? GAMES.map((g) => `
@@ -1024,9 +1062,15 @@ async function withTransition(apply, el) {
 
 /* ================= events ================= */
 document.addEventListener('click', async (ev) => {
-  const el = ev.target.closest('[data-log],[data-range],[data-day],[data-month],[data-goto],[data-delp],[data-ended],[data-demo],[data-clear-demo],[data-poke],[data-theme],[data-export],[data-wipe],[data-jump],[data-quiz],[data-quiz-next],[data-quiz-reset],[data-read],[data-replay-intro],[data-expect-clear],[data-sound-test],[data-nickname]');
+  const el = ev.target.closest('[data-log],[data-range],[data-day],[data-month],[data-goto],[data-delp],[data-ended],[data-demo],[data-clear-demo],[data-poke],[data-theme],[data-export],[data-wipe],[data-jump],[data-quiz],[data-quiz-next],[data-quiz-reset],[data-read],[data-replay-intro],[data-expect-clear],[data-sound-test],[data-nickname],[data-moodpick]');
   if (!el) return;
   const d = el.dataset;
+  if (d.moodpick) {
+    $$('[data-moodpick]').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    const out = $('[data-mood-out]');
+    if (out) out.innerHTML = moodPicksHTML(d.moodpick);
+    return;
+  }
   if (d.log) return openDay(d.log);
   if ('range' in d) return openRange();
   if (d.day) {
@@ -1056,7 +1100,7 @@ document.addEventListener('click', async (ev) => {
   if ('ended' in d) {
     const last = getPeriods().slice(-1)[0];
     store.markEnded(last.start); syncReminder(); route(); // no more "has it ended?" notifications for this one
-    toast(`Got it. ${W.Your} period ends on the last day you logged (${niceDate(last.end, { month: 'short', day: 'numeric' })}). Nothing else to do.`, { e: 'happy', ms: 5200 });
+    toast(`Got it. ${W.Your} period ends on the last day you logged (${niceDate(last.end, { month: 'short', day: 'numeric' })}). ${afterLine(1, store.get().settings.vibe)}`, { e: 'happy', ms: 6000 });
     return;
   }
   if ('demo' in d) { store.loadDemo(); toast('Sample data loaded — four made-up periods. Clear it any time.', { e: 'wink', ms: 4200 }); route(); return; }
@@ -1125,7 +1169,7 @@ document.addEventListener('click', async (ev) => {
     if (r === TOPICS.length) toast('You read every topic! Knowledge is power. 🌸', { e: 'cheer' });
     return;
   }
-  if ('expectClear' in d) { store.setExpected(null); toast('Expected date cleared.', { e: 'idle', kind: 'nod' }); route(); return; }
+  if ('expectClear' in d) { store.setExpected(null); syncReminder(); toast('Expected date cleared.', { e: 'idle', kind: 'nod' }); route(); return; }
   if ('nickname' in d) {
     const input = $('#name');
     const nick = randomNickname(store.get().settings.gender, input?.value.trim());
@@ -1153,6 +1197,7 @@ document.addEventListener('submit', (ev) => {
   const date = new FormData(f).get('date');
   if (!date) return;
   store.setExpected(date);
+  syncReminder(); // heads-ups for the week before it
   const days = diffDays(parse(todayIso()), parse(date));
   toast(`Got it! Expecting it around ${niceDate(date, { month: 'short', day: 'numeric' })}${days > 0 ? ` — in ${days} day${days === 1 ? '' : 's'}` : ''}. Your plan is in Insights.`, { e: 'happy', ms: 5000 });
   route();
@@ -1178,7 +1223,7 @@ document.addEventListener('change', async (ev) => {
   if (el.name === 'gender') { store.setSetting('gender', el.value); syncReminder(); renderNav(); markNav('more', 'settings'); toast(el.value === 'male' ? 'Got it! Puffkin will talk about her, and your mate will coach you on how to help. 💛' : 'Saved. Tap 🎲 for a new nickname.', { e: 'happy', ms: 4200 }); }
   if (el.name === 'solid') { store.setSetting('solid', el.checked); applyTheme(); toast(el.checked ? 'Solid surfaces on.' : 'See-through surfaces back on.'); }
   if (el.name === 'nudge') { store.setSetting('nudge', el.checked); toast('Saved.'); }
-  if (el.name === 'reminders') { store.setSetting('reminders', el.checked); syncReminder(); toast(el.checked ? 'Notifications on.' : 'Notifications off.'); }
+  if (el.name === 'reminders') { store.setSetting('reminders', el.checked); (el.checked ? askPermission() : Promise.resolve(false)).then((ok) => { syncReminder(); toast(el.checked ? (ok ? 'Notifications on.' : 'Turned on. Allow notifications for Puffkin in your phone’s settings to get them.') : 'Notifications off.', { e: 'happy' }); }); }
   if (el.name && el.name.startsWith('snd-')) {
     const so = { ...SOUND_DEFAULTS, ...(store.get().settings.sound || {}) };
     const key = el.name.slice(4);
@@ -1248,6 +1293,23 @@ store.onExternalChange(() => {
   if (!document.querySelector('dialog[open]') && !/^#\/play\/./.test(location.hash)) route();
 });
 
+/* ---------- right after the welcome: ask for notifications, girls and guys alike (owner, Dec 2026) ---------- */
+// A friendly card first says what the reminders are, then Android's own prompt. "Not now" turns them off
+// (Settings → Gentle notifications turns them back on), so Puffkin never asks again by itself.
+async function offerReminders() {
+  const yes = await confirmDialog({
+    title: say('Want gentle reminders from your mate? 🔔', 'Want tips from your mate? 🔔'),
+    body: say('A nudge to log period days, a little care tip, and a heads-up the week before your next period. Never between 9 pm and 9 am, hidden on a locked screen, made on this phone: nothing is sent anywhere.',
+      'A monthly tip on looking after her, and a heads-up the week before her period. Never between 9 pm and 9 am, hidden on a locked screen, made on this phone: nothing is sent anywhere.'),
+    ok: 'Yes, remind me', cancel: 'Not now', e: 'happy',
+  });
+  if (!yes) { store.setSetting('reminders', false); syncReminder(); toast('No problem! Turn them on any time in Settings → Gentle notifications.', { e: 'idle', kind: 'nod', ms: 4200 }); return; }
+  store.setSetting('reminders', true);
+  const ok = await askPermission();
+  syncReminder();
+  toast(ok ? 'Reminders on! Your mate will check in kindly. 💛' : 'Okay! If you change your mind, allow notifications for Puffkin in your phone’s settings.', { e: ok ? 'happy' : 'idle', ms: 4200 });
+}
+
 /* ================= boot ================= */
 initNative(); // Android app: Back button order, html.native (does nothing on the website)
 applyTheme();
@@ -1262,7 +1324,7 @@ window.addEventListener('puffkin:arrive', () => {
 });
 initNotifications(); // gentle notifications: remember the app was opened and rebuild the on-phone plan (app only)
 runSplash(currentTheme()).then(() => {
-  if (!store.get().settings.onboarded) startOnboarding(() => { applyTheme(); renderNav(); route(); });
+  if (!store.get().settings.onboarded) startOnboarding(() => { applyTheme(); renderNav(); route(); if (IS_APP) setTimeout(offerReminders, 1400); });
 });
 
 /* a new day brings a new mate (and the time of day changes the scene) */
