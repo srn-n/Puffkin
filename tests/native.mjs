@@ -280,7 +280,7 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   await ctx.close();
 }
 
-/* ---------- 1.0.1: reminders offered right after the welcome; "ended" on Today; aftercare; idle CPU ---------- */
+/* ---------- 1.0.4: reminders offered right after the welcome; "ended" on Today; aftercare; idle CPU ---------- */
 for (const [g, choice] of [['female', 'yes'], ['male', 'no']]) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); });
@@ -321,7 +321,7 @@ for (const g of ['female', 'male']) {
   await ctx.close();
 }
 
-/* ---------- 1.0.1: Be a Good Mate (both voices) + mood picks on Play ---------- */
+/* ---------- 1.0.4: Be a Good Mate (both voices) + mood picks on Play ---------- */
 for (const g of ['female', 'male']) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();

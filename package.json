@@ -1,6 +1,6 @@
 {
   "name": "puffkin-web",
-  "version": "1.0.1",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "description": "Puffkin \u2014 a cute, kind period companion (website + Android app).",

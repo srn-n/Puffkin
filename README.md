@@ -198,7 +198,7 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
-## 1.0.1 — 11 Dec 2026
+## 1.0.4 — 11 Dec 2026
 
 - **Gentle reminders, asked up front:** right after the welcome, your mate asks if you'd like reminders, then Android asks for permission. "Not now" is fine; turn them on any time in Settings.
 - **"My period has ended" on Today**, not just in the notification.
@@ -207,7 +207,7 @@ Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPh
 - **New game, Be a Good Mate:** everyday period moments with three answers; pick the kindest and your mate explains why (guys: how to support her).
 - **"How are you feeling?" on Play:** pick comfort, fun or just passing time and get three suggestions.
 - **Lighter on your battery:** Today no longer keeps the phone busy while it sits open.
-- Details: `docs/releases/1.0.1.md`.
+- Details: `docs/releases/1.0.4.md`.
 
 ## 27 Nov 2026 — for him, for her, and games that fit (Android 1.0.0, code 3)
 
