@@ -198,6 +198,14 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.0.5 — 13 Dec 2026
+
+- **Fixed: past dates are kept.** Adding the first days of your current period no longer splits it in two or restarts the day count, and logging an older period no longer wipes your expected date.
+- **Next period, asked once:** tell Puffkin when your last two periods started and it shows its guess (☆, lighter). Tap **Looks right** to make it your date (★); it won't ask again.
+- **Calendar:** tap a future day to set the date you expect your period; tap a past day and choose **My period started this day**.
+- **Log past dates** starts from a sensible past date, and the start picker can go up to two weeks back.
+- Details: `docs/releases/1.0.5.md`.
+
 ## 1.0.4 — 11 Dec 2026
 
 - **Gentle reminders, asked up front:** right after the welcome, your mate asks if you'd like reminders, then Android asks for permission. "Not now" is fine; turn them on any time in Settings.

@@ -1,7 +1,7 @@
 // Puffkin — app shell, router and main views.
 import { THEMES, WEEK, DAY_NAMES, themeById, themeForDate, activeThemeId, applyThemeTokens } from './themes.js';
 import {
-  store, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS, periodDay,
+  store, usualLength, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS, periodDay,
 } from './store.js';
 import { ICONS, FLOW_ICON, badge } from './icons.js';
 import { $, $$, esc, mate, expr, cheer, toast, openSheet, confirmDialog, currentTheme, motionOn, announce, moment, vibe, lively, confetti } from './ui.js';
@@ -256,7 +256,7 @@ function statusHTML(st, iso) {
           ${ex ? `<p class="small"><strong>Expected around ${niceDate(ex.date, { month: 'short', day: 'numeric' })}.</strong> When it comes, log ${say('the', 'her')} first day.</p>` : ''}`;
       }
       return `<div class="status-line"><span class="status-icon">${badge('drop', 'period')}</span><div><h2 style="margin:0">Nothing logged yet</h2><p class="muted" style="margin:0">That’s a perfectly fine place to start.</p></div></div>
-        ${say('<p>When your period comes, tap <strong>Log today</strong> and your Day 1, Day 2, Day 3… bar will appear here. Not on your period? Set the date you’re <strong>expecting</strong> it below.</p>', '<p>When her period comes, tap <strong>Log her day</strong> and her Day 1, Day 2, Day 3… bar will appear here. Not on her period? Set the date she’s <strong>expecting</strong> it below.</p><p class="small">Your mate will tell you what helps on each day, so you can look after her. 💛</p>')}
+        ${say('<p>On your period? Tap <strong>Log today</strong> and your Day 1, Day 2, Day 3… bar appears here. Not on it? Tell me below when your <strong>last two periods started</strong> and I’ll guess the next one — or just set the date you expect it.</p>', '<p>On her period? Tap <strong>Log her day</strong> and her Day 1, Day 2, Day 3… bar appears here. Not on it? Tell me below when her <strong>last two periods started</strong> and I’ll guess the next one — or just set the date she expects it.</p><p class="small">Your mate will tell you what helps on each day, so you can look after her. 💛</p>')}
         <p class="small muted">Just exploring? <button class="linkish" data-demo>Try it with sample data</button> (you can clear it any time).</p>`;
     }
     case 'period':
@@ -340,7 +340,9 @@ function today() {
   const tod = timeOfDay();
   const line = greeting({ theme: t, st, vibe: vibe(), logged: !!loggedToday, nudge: s.nudge });
   const name = s.name ? `, ${esc(s.name)}` : '';
-  const showExpect = !st.est && st.kind !== 'period' && st.kind !== 'period-maybe';
+  // 1.0.5: the Next-period card (her date, Puffkin's guess, or the two-dates setup) shows whenever she isn't on her
+  // period; during a period only while Puffkin still needs dates for a guess.
+  const showExpect = (st.kind !== 'period' && st.kind !== 'period-maybe') || (!st.est && !store.get().expected && getPeriods().length < 2);
   main.innerHTML = `
   <section class="page">
     ${demoBanner()}
@@ -415,6 +417,8 @@ function startPicker(iso, e) {
   return `<fieldset class="field start-pick" data-start-pick ${PERIOD_FLOWS.includes(e.flow) ? '' : 'hidden'}>
     <legend>${say('When did this period start?', 'When did her period start?')}</legend>
     <div class="sp-days">${dates.map(chip).join('')}</div>
+    <div class="sp-earlier"><label for="sp-other" class="small">Started earlier than these?</label>
+      <input type="date" id="sp-other" name="pstart_other" min="${fmt(addDays(day, -14))}" max="${fmt(addDays(day, -1))}"></div>
     <p class="hint" data-start-say aria-live="polite"></p>
   </fieldset>`;
 }
@@ -434,6 +438,8 @@ function openDay(iso) {
         <div class="flows">${flowOpt('none', 'None')}${flowOpt('spotting', 'Spotting')}${flowOpt('light', 'Light')}${flowOpt('medium', 'Medium')}${flowOpt('heavy', 'Heavy')}${e.flow === 'unlogged' ? flowOpt('unlogged', 'Not sure') : ''}</div>
         <p class="hint" style="margin-top:8px">Light, medium and heavy count as period days. Spotting is saved, but doesn’t start a period.</p>
       </fieldset>
+      ${!future && iso < todayIso() && !isPeriodDay(e) ? `<div class="quick-start"><button type="button" class="btn ghost" data-qstart>🩸 ${say('My period started this day', 'Her period started this day')}</button>
+        <p class="hint">Saves ${usualLength()} days from here as a period (flow not logged). You can fine-tune each day after.</p></div>` : ''}
       ${future ? '' : startPicker(iso, e)}
       <fieldset class="field"><legend>Anything else? <span class="muted small">(optional)</span></legend>
         <div class="chips">${SYMPTOMS.map(([v, l, em]) => `<label class="tog"><input type="checkbox" name="sym" value="${v}" ${e.symptoms.includes(v) ? 'checked' : ''} ${future ? 'disabled' : ''}><span class="emo" aria-hidden="true">${em}</span>${l}</label>`).join('')}</div>
@@ -458,13 +464,16 @@ function openDay(iso) {
     if (!picker) return;
     const flow = $('input[name=flow]:checked', dlg)?.value;
     picker.hidden = !PERIOD_FLOWS.includes(flow);
-    const st = $('input[name=pstart]:checked', dlg)?.value;
+    const other = $('input[name=pstart_other]', dlg)?.value;
+    const st = other || $('input[name=pstart]:checked', dlg)?.value;
     const who = iso === todayIso() ? 'Today' : 'This day';
     if (st) $('[data-start-say]', dlg).textContent = st === iso ? `${who} is Day 1 of this period.` : `${who} is Day ${diffDays(parse(st), parse(iso)) + 1}. Any day before it that isn’t logged is filled in as a period day.`;
   };
   syncPicker();
   dlg.addEventListener('change', (ev) => {
-    if (ev.target.name === 'flow' || ev.target.name === 'pstart') syncPicker();
+    if (ev.target.name === 'pstart') { const o = $('input[name=pstart_other]', dlg); if (o) o.value = ''; }
+    if (ev.target.name === 'pstart_other' && ev.target.value) $$('input[name=pstart]', dlg).forEach((r) => { r.checked = false; });
+    if (ev.target.name === 'flow' || ev.target.name === 'pstart' || ev.target.name === 'pstart_other') syncPicker();
     if (ev.target.name === 'flow') {
       const heavy = ev.target.value === 'heavy';
       expr(sheetMate, heavy ? 'care' : ev.target.value === 'none' ? 'idle' : 'happy');
@@ -478,6 +487,8 @@ function openDay(iso) {
     if (ev.target.name === 'sym' && ev.target.checked) react(sheetMate, ev.target.value === 'cramps' ? 'nod' : 'bounce');
   });
   $('[data-cancel]', dlg).addEventListener('click', () => dlg.close());
+  const qs = $('[data-qstart]', dlg);
+  if (qs) qs.addEventListener('click', () => { dlg.close(); periodStartedOn(iso); });
   const del = $('[data-del]', dlg);
   if (del) del.addEventListener('click', async () => {
     dlg.close();
@@ -496,12 +507,65 @@ function openDay(iso) {
     const entry = { flow, symptoms, mood: f.get('mood') || null, note: (f.get('note') || '').trim() };
     store.saveDay(iso, entry);
     // 1.8.0: she said which day her period started → Day 1 is that date, earlier unlogged days get filled in
-    const start = f.get('pstart');
+    // an "earlier" start (1.0.5) wins over the chips; only 1–14 days back is accepted
+    const other = f.get('pstart_other');
+    const okOther = other && other < iso && diffDays(parse(other), parse(iso)) <= 14;
+    const start = okOther ? other : f.get('pstart');
     if (PERIOD_FLOWS.includes(flow) && start) store.setPeriodStart(iso, start);
     syncReminder();
     dlg.close();
     afterSave(iso, entry, t);
   });
+}
+
+/** "My period started on this day" for a past day (calendar, 1.0.5): logs her usual length as one period. */
+function periodStartedOn(iso) {
+  const r = store.addPastPeriod(iso);
+  if (!r) return;
+  const res = store.resolveExpectation();
+  syncReminder();
+  const d = parse(iso);
+  calMonth = new Date(d.getFullYear(), d.getMonth(), 1, 12); selected = iso;
+  if (store.lastSaveOk) {
+    sfx('save');
+    const est = estimate();
+    toast(`Saved ${niceDate(r.start, { month: 'short', day: 'numeric' })}${r.end !== r.start ? ` – ${niceDate(r.end, { month: 'short', day: 'numeric' })}` : ''} as a period.${est && !store.get().expected ? ` Next one: around ${niceDate(est.center, { month: 'short', day: 'numeric' })} (my guess).` : ''}`, { e: 'happy', ms: 5200 });
+    if (res) setTimeout(() => toast(expectLine(res), { e: 'happy', ms: 5200 }), 900);
+  }
+  route();
+}
+
+/** A future day on the calendar (1.0.5): it can't be logged, but it can be the day she expects her period. */
+function openFutureDay(iso) {
+  const ex = store.get().expected;
+  const est = estimate();
+  const isEx = ex && ex.date === iso;
+  const isGuess = !ex && est && est.center === iso;
+  const dlg = openSheet(`
+    <form method="dialog" data-future-form>
+      <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'wink', label: '' })}</div>
+        <div><h2 id="sheet-title">${niceDate(iso, { weekday: 'long', month: 'long', day: 'numeric' })}</h2><span class="chip">in ${diffDays(parse(todayIso()), parse(iso))} day${diffDays(parse(todayIso()), parse(iso)) === 1 ? '' : 's'}</span></div></div>
+      <p class="small">${isEx ? `★ This is ${W.your} expected date.` : isGuess ? `☆ This is my guess for ${W.your} next period, from the periods you logged.` : `This day hasn’t happened yet, so it can’t be logged. ${ex ? `${W.Your} expected date is ${niceDate(ex.date, { month: 'short', day: 'numeric' })}.` : est ? `My guess for the next period is ${niceDate(est.center, { month: 'short', day: 'numeric' })}.` : ''}`}</p>
+      <div class="sheet-actions"><span></span><div class="btn-row">
+        <button type="button" class="btn ghost" data-cancel>Close</button>
+        ${isEx ? `<button type="button" class="btn ghost" data-fx="clear">Clear expected date</button>`
+          : `<button type="button" class="btn" data-fx="set">${isGuess ? `${ICONS.check}Yes, confirm this date` : `★ ${say('I expect my period this day', 'She expects it this day')}`}</button>`}
+      </div></div>
+    </form>`);
+  $('[data-cancel]', dlg).addEventListener('click', () => dlg.close());
+  $('[data-fx]', dlg).addEventListener('click', (ev) => {
+    dlg.close();
+    if (ev.currentTarget.dataset.fx === 'clear') { store.setExpected(null); syncReminder(); toast('Expected date cleared.', { e: 'idle', kind: 'nod' }); route(); return; }
+    setExpectedDate(iso, { guess: isGuess });
+  });
+}
+
+function setExpectedDate(date, { guess = false } = {}) {
+  store.setExpected(date, { guess: guess || estimate()?.center === date });
+  syncReminder(); // heads-ups for the week before it
+  const days = diffDays(parse(todayIso()), parse(date));
+  toast(`Got it! Expecting it around ${niceDate(date, { month: 'short', day: 'numeric' })}${days > 0 ? ` — in ${days} day${days === 1 ? '' : 's'}` : ''}. I’ll give you a heads-up the week before.`, { e: 'happy', ms: 5000 });
+  route();
 }
 
 function expectLine(r) {
@@ -530,20 +594,29 @@ function afterSave(iso, entry, t) {
 
 function openRange() {
   const iso = todayIso();
-  const start = fmt(addDays(parse(iso), -4));
+  // 1.0.5: it's a *past* period, so don't default the last day to today (that made a 15-day "period" or an error
+  // as soon as she changed the first day). Default: about one cycle before the last logged start, her usual length.
+  const ps = getPeriods(), len = usualLength();
+  const back = ps.length ? fmt(addDays(parse(ps[0].start), -(estimate(ps)?.avgCycle || 28))) : fmt(addDays(parse(iso), -28));
+  const start = back > iso ? fmt(addDays(parse(iso), -28)) : back;
+  const endOf = (st) => { const e = fmt(addDays(parse(st), len - 1)); return e > iso ? iso : e; };
   const dlg = openSheet(`
     <form method="dialog" data-range-form novalidate>
       <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'idle', label: '' })}</div><h2 id="sheet-title">${say('Log a past period', 'Log her past period')}</h2></div>
       <p class="small muted">Pick the first and last day you bled. You can fine-tune each day afterwards.</p>
       <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
         <div class="field"><label for="r-start">First day</label><input type="date" id="r-start" name="start" value="${start}" max="${iso}" required></div>
-        <div class="field"><label for="r-end">Last day</label><input type="date" id="r-end" name="end" value="${iso}" max="${iso}" required></div>
+        <div class="field"><label for="r-end">Last day</label><input type="date" id="r-end" name="end" value="${endOf(start)}" max="${iso}" required></div>
       </div>
       <div class="field"><label for="r-flow">Usual flow</label><select id="r-flow" name="flow"><option value="light">Light</option><option value="medium" selected>Medium</option><option value="heavy">Heavy</option></select></div>
       <p class="small" data-range-msg role="alert"></p>
       <div class="sheet-actions"><span></span><div class="btn-row"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn" type="submit">${ICONS.check}Save period</button></div></div>
     </form>`);
   $('[data-cancel]', dlg).addEventListener('click', () => dlg.close());
+  // the last day follows the first day (her usual length) until she changes it herself
+  let endTouched = false;
+  $('#r-end', dlg).addEventListener('input', () => { endTouched = true; });
+  $('#r-start', dlg).addEventListener('change', (ev) => { if (!endTouched && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) $('#r-end', dlg).value = endOf(ev.target.value); });
   $('[data-range-form]', dlg).addEventListener('submit', (ev) => {
     ev.preventDefault();
     const f = new FormData(ev.target);
@@ -587,7 +660,8 @@ function calendarHTML() {
     const e = days[di];
     const period = isPeriodDay(e);
     const maybe = !period && est && di >= est.from && di <= est.to && di >= iso;
-    const cls = ['day', d.getMonth() !== m ? 'out' : '', period ? 'period' : '', e && e.flow === 'spotting' ? 'spot' : '', maybe ? 'maybe' : '', di === exp ? 'expected' : '', di === iso ? 'today' : '', di === selected ? 'selected' : ''].join(' ');
+    const guess = !period && est && di === est.center && di !== exp && di >= iso; // Puffkin's guess (1.0.5)
+    const cls = ['day', d.getMonth() !== m ? 'out' : '', period ? 'period' : '', e && e.flow === 'spotting' ? 'spot' : '', maybe ? 'maybe' : '', guess ? 'guess' : '', di === exp ? 'expected' : '', di === iso ? 'today' : '', di === selected ? 'selected' : ''].join(' ');
     const flow = e && (period || e.flow === 'spotting') ? e.flow : ''; // the cell fills up to match the flow
     const extra = e && (e.symptoms.length || e.mood || e.note);
     const label = [
@@ -596,11 +670,12 @@ function calendarHTML() {
       period ? (e.flow === 'unlogged' ? 'period day, flow not logged' : `period day, ${e.flow} flow`) : e && e.flow === 'spotting' ? 'spotting' : '',
       maybe ? 'possible period start (estimate)' : '',
       di === exp ? 'your expected start date' : '',
+      guess ? 'Puffkin’s guess for the next period' : '',
       extra ? 'has notes or symptoms' : '',
     ].filter(Boolean).join(', ');
     cells += `<button class="${cls}" data-day="${di}"${flow ? ` data-flow="${flow}"` : ''} aria-label="${label}">
       ${flow ? `<span class="fill" aria-hidden="true"></span><span class="fill-num" aria-hidden="true"><span>${d.getDate()}</span><span class="marks"></span></span>` : ''}<span class="num" aria-hidden="true">${d.getDate()}</span>
-      <span class="marks" aria-hidden="true">${maybe ? '<span class="tilde">~</span>' : ''}${di === exp && !period ? '<span class="tilde">★</span>' : ''}</span>
+      <span class="marks" aria-hidden="true">${guess ? '<span class="tilde guess-star">☆</span>' : maybe ? '<span class="tilde">~</span>' : ''}${di === exp && !period ? '<span class="tilde">★</span>' : ''}</span>
       ${extra ? '<span class="note-dot" aria-hidden="true"></span>' : ''}
     </button>`;
   }
@@ -618,7 +693,8 @@ function calendarHTML() {
       <li class="fill-key"><span class="fk" data-flow="spotting"></span><span class="fk" data-flow="light"></span><span class="fk" data-flow="medium"></span><span class="fk" data-flow="heavy"></span>Filled by flow: spotting → heavy</li>
       ${Object.values(store.get().days).some((x) => x.flow === 'unlogged') ? '<li class="fill-key"><span class="fk" data-flow="unlogged"></span>Period day, flow not logged</li>' : ''}
       <li><span class="bead w"></span>Possible start ~</li>
-      <li><span class="star-key" aria-hidden="true">★</span>Your expected date</li>
+      <li><span class="star-key" aria-hidden="true">★</span>${say('Your expected date', 'Her expected date')}</li>
+      ${est && !exp ? '<li><span class="star-key guess-star" aria-hidden="true">☆</span>Puffkin’s guess (tap to confirm)</li>' : ''}
       <li><span class="bead t"></span>Today</li>
       <li><span class="bead" style="background:var(--accent);width:9px;height:9px"></span>Notes / symptoms</li>
     </ul>`;
@@ -646,7 +722,7 @@ function tracker(sub) {
   main.innerHTML = `
   <section class="page">
     ${demoBanner()}
-    <div class="page-head"><div><p class="eyebrow">${ICONS.tracker.replace('<svg ', '<svg width="18" height="18" ')}Tracker</p><h1>${say('Your calendar', 'Her calendar')}</h1><p>${say('Tap any day to log, edit or delete it.', 'Tap any day to log, edit or delete her entry.')}</p></div>
+    <div class="page-head"><div><p class="eyebrow">${ICONS.tracker.replace('<svg ', '<svg width="18" height="18" ')}Tracker</p><h1>${say('Your calendar', 'Her calendar')}</h1><p>${say('Tap a past day to log it or say your period started then; tap a future day to set the date you expect it.', 'Tap a past day to log it or say her period started then; tap a future day to set the date she expects it.')}</p></div>
       <div data-cal-mate style="width:84px">${mate({ idle: true })}</div></div>
     ${trackerTabs(false)}
     ${st.kind !== 'empty' ? `<div class="card journey-card">${journeyBar(st, todayIso())}</div>` : ''}
@@ -1062,7 +1138,7 @@ async function withTransition(apply, el) {
 
 /* ================= events ================= */
 document.addEventListener('click', async (ev) => {
-  const el = ev.target.closest('[data-log],[data-range],[data-day],[data-month],[data-goto],[data-delp],[data-ended],[data-demo],[data-clear-demo],[data-poke],[data-theme],[data-export],[data-wipe],[data-jump],[data-quiz],[data-quiz-next],[data-quiz-reset],[data-read],[data-replay-intro],[data-expect-clear],[data-sound-test],[data-nickname],[data-moodpick]');
+  const el = ev.target.closest('[data-log],[data-range],[data-day],[data-month],[data-goto],[data-delp],[data-ended],[data-demo],[data-clear-demo],[data-poke],[data-theme],[data-export],[data-wipe],[data-jump],[data-quiz],[data-quiz-next],[data-quiz-reset],[data-read],[data-replay-intro],[data-expect-clear],[data-expect-confirm],[data-sound-test],[data-nickname],[data-moodpick]');
   if (!el) return;
   const d = el.dataset;
   if (d.moodpick) {
@@ -1071,6 +1147,7 @@ document.addEventListener('click', async (ev) => {
     if (out) out.innerHTML = moodPicksHTML(d.moodpick);
     return;
   }
+  if (d.expectConfirm) return setExpectedDate(d.expectConfirm, { guess: true });
   if (d.log) return openDay(d.log);
   if ('range' in d) return openRange();
   if (d.day) {
@@ -1079,7 +1156,7 @@ document.addEventListener('click', async (ev) => {
     if (sd.getMonth() !== calMonth.getMonth()) { calMonth = new Date(sd.getFullYear(), sd.getMonth(), 1, 12); }
     $$('.day.selected').forEach((x) => x.classList.remove('selected'));
     el.classList.add('selected');
-    return openDay(d.day);
+    return d.day > todayIso() ? openFutureDay(d.day) : openDay(d.day);
   }
   if (d.month !== undefined) {
     const n = Number(d.month);
@@ -1191,17 +1268,49 @@ document.addEventListener('click', async (ev) => {
 });
 
 document.addEventListener('submit', (ev) => {
+  const setup = ev.target.closest('[data-setup-form]');
+  if (setup) { ev.preventDefault(); saveSetup(setup); return; }
   const f = ev.target.closest('[data-expect-form]');
   if (!f) return;
   ev.preventDefault();
   const date = new FormData(f).get('date');
-  if (!date) return;
-  store.setExpected(date);
-  syncReminder(); // heads-ups for the week before it
-  const days = diffDays(parse(todayIso()), parse(date));
-  toast(`Got it! Expecting it around ${niceDate(date, { month: 'short', day: 'numeric' })}${days > 0 ? ` — in ${days} day${days === 1 ? '' : 's'}` : ''}. Your plan is in Insights.`, { e: 'happy', ms: 5000 });
-  route();
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayIso()) { toast('Please pick today or a later date.', { e: 'idle', kind: 'nod' }); return; }
+  setExpectedDate(date);
 });
+
+/* "When did your last two periods start?" (1.0.5). Each start becomes a period with Day 1 marked, her usual length
+   long (never past today), so the estimate has its one full cycle. Checks the gap is a real cycle (15–90 days). */
+function saveSetup(form) {
+  const f = new FormData(form);
+  const iso = todayIso();
+  const periods = getPeriods();
+  const one = periods.length === 1;
+  const last = one ? periods[0].start : f.get('last');
+  const prev = f.get('prev') || '';
+  const len = Number(f.get('len')) || usualLength();
+  const msg = $('[data-setup-msg]', form);
+  const warn = (t) => { msg.textContent = t; sfx('warn'); };
+  const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '1900-01-01';
+  if (!ok(last)) { warn(say('Please pick the day your last period started.', 'Please pick the day her last period started.')); return; }
+  if (last > iso) { warn('That date is in the future. For a future date, use “the date you expect it” below.'); return; }
+  if (one && !ok(prev)) { warn('Please pick the day the one before started.'); return; }
+  if (prev) {
+    if (!ok(prev)) { warn('Please pick a real date for the one before.'); return; }
+    const gap = diffDays(parse(prev), parse(last));
+    if (gap < 15) { warn(`Those starts are only ${Math.max(gap, 0)} day${gap === 1 ? '' : 's'} apart — the one before should be earlier (most cycles are about 21–35 days).`); return; }
+    if (gap > 90) { warn(`Those starts are ${gap} days apart. That’s long for one cycle — if a period was missed in between, add that one instead, or just set the date you expect.`); return; }
+  }
+  if (prev) store.addPastPeriod(prev, len);
+  if (!one) store.addPastPeriod(last, len);
+  const res = store.resolveExpectation();
+  syncReminder();
+  if (!store.lastSaveOk) { route(); return; }
+  sfx('save');
+  const est = estimate();
+  toast(est ? `Saved! My guess for the next one: around ${niceDate(est.center, { month: 'short', day: 'numeric' })}. Tap “Looks right” to confirm it.` : say('Saved! Add the one before too and I can guess your next period.', 'Saved! Add the one before too and I can guess her next period.'), { e: 'happy', ms: 5600 });
+  if (res) setTimeout(() => toast(expectLine(res), { e: 'happy', ms: 5200 }), 900);
+  route();
+}
 
 document.addEventListener('change', async (ev) => {
   const el = ev.target;

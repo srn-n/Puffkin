@@ -88,6 +88,7 @@ for (let n = 0; n <= 120; n++) {
     expect(await page.isVisible('text=Full insights unlocked'), 'insights unlock at 3 periods');
     expect((await page.locator('.patterns li').count()) >= 2, 'patterns found from real logs');
     // the user sets an expected date for the next period: day 88
+    if (await page.isVisible('.expect-other summary')) await page.click('.expect-other summary'); // 1.0.5: tucked under "Pick another date" once there's a guess
     await page.fill('#expect-date', iso(new Date(start.getTime() + 88 * 864e5)));
     await page.click('[data-expect-form] button[type=submit]');
     await page.waitForTimeout(200);

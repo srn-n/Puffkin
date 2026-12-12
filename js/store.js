@@ -97,7 +97,7 @@ function sanitize(raw) {
     kinds: Array.isArray(f.kinds) ? f.kinds.filter(word).slice(0, 6) : [],
     area: str(f.area, 40), message: str(f.message, 2000), contact: str(f.contact, 120), at: validIso(str(f.at, 10)) ? f.at.slice(0, 30) : new Date().toISOString(),
   })) : [];
-  out.expected = isObj(raw.expected) && validIso(raw.expected.date) ? { date: raw.expected.date, setOn: validIso(raw.expected.setOn) ? raw.expected.setOn : raw.expected.date } : null;
+  out.expected = isObj(raw.expected) && validIso(raw.expected.date) ? { date: raw.expected.date, setOn: validIso(raw.expected.setOn) ? raw.expected.setOn : raw.expected.date, ...(raw.expected.guess === true ? { guess: true } : {}) } : null;
   out.expectHistory = Array.isArray(raw.expectHistory) ? raw.expectHistory.filter((h) => isObj(h) && validIso(h.expected) && validIso(h.actual) && Number.isFinite(h.diff)).slice(-24).map((h) => ({ expected: h.expected, actual: h.actual, diff: Math.round(num(h.diff, -400, 400)) })) : [];
   out.demo = raw.demo === true;
   const nt = isObj(raw.notify) ? raw.notify : {};
@@ -193,7 +193,13 @@ export const store = {
     }
     save();
   },
+  /**
+   * Log a past period as one block (1.0.5 rewrite). Days already logged as period days keep their flow.
+   * The block is joined to a period right before or after it (≤ 2 days apart, the same rule getPeriods uses), so
+   * adding the first days of the current period no longer splits it in two; Day 1 is marked on the real first day.
+   */
   logRange(startIso, endIso, flow = 'medium') {
+    if (!validIso(startIso) || !validIso(endIso) || endIso < startIso) return 0;
     let d = parse(startIso);
     const end = parse(endIso);
     let n = 0;
@@ -201,10 +207,23 @@ export const store = {
       const iso = fmt(d);
       const prev = state.days[iso] || { symptoms: [], note: '', mood: null };
       state.days[iso] = { ...prev, flow: PERIOD_FLOWS.includes(prev.flow) ? prev.flow : flow };
+      delete state.days[iso].start;
       d = addDays(d, 1); n++;
     }
+    const last = fmt(addDays(d, -1));
+    fixStarts(startIso, last);
     save();
     return n;
+  },
+  /** "My period started on this day" for a past day: logs `length` days (flow not logged), never past today. */
+  addPastPeriod(startIso, length = usualLength()) {
+    const today = todayIso();
+    if (!validIso(startIso) || startIso > today) return null;
+    const len = Math.max(1, Math.min(10, Math.round(length) || 5));
+    let endIso = fmt(addDays(parse(startIso), len - 1));
+    if (endIso > today) endIso = today;
+    const n = this.logRange(startIso, endIso, 'unlogged');
+    return { start: startIso, end: endIso, n };
   },
   deletePeriod(p) {
     let d = parse(p.start);
@@ -213,7 +232,7 @@ export const store = {
       const iso = fmt(d);
       const e = state.days[iso];
       if (e) {
-        if (e.symptoms.length || e.mood || e.note) state.days[iso] = { ...e, flow: null };
+        if (e.symptoms.length || e.mood || e.note) { state.days[iso] = { ...e, flow: null }; delete state.days[iso].start; }
         else delete state.days[iso];
       }
       d = addDays(d, 1);
@@ -232,13 +251,16 @@ export const store = {
   markRead(id) { if (!state.play.read.includes(id)) { state.play.read.push(id); save(); } },
   addFed() { state.play.fed += 1; save(); },
   touch() { save(); },
-  setExpected(date) { state.expected = date ? { date, setOn: todayIso() } : null; save(); },
+  /** Her expected start date. guess = she confirmed Puffkin's estimate rather than typing her own. */
+  setExpected(date, { guess = false } = {}) { state.expected = validIso(date) ? { date, setOn: todayIso(), ...(guess ? { guess: true } : {}) } : null; save(); },
   /** After logging, see whether a new period answers the user's expected date. */
   resolveExpectation() {
     const ex = state.expected;
     if (!ex) return null;
     const periods = getPeriods();
-    const hit = periods.find((p) => p.start >= fmt(addDays(parse(ex.setOn), -3)) && Math.abs(diffDays(parse(ex.date), parse(p.start))) <= 45);
+    // Only a period that began around or after the day she set it answers it (1.0.5: logging an older,
+    // forgotten period used to "resolve" it as weeks early and wipe her date). Up to 14 days early, 45 late.
+    const hit = periods.find((p) => p.start >= fmt(addDays(parse(ex.setOn), -3)) && p.start >= fmt(addDays(parse(ex.date), -14)) && diffDays(parse(ex.date), parse(p.start)) <= 45);
     if (!hit) return null;
     const rec = { expected: ex.date, actual: hit.start, diff: diffDays(parse(ex.date), parse(hit.start)) };
     state.expectHistory = [...state.expectHistory.filter((h) => h.actual !== rec.actual), rec].slice(-24);
@@ -293,6 +315,25 @@ export const store = {
     return { kept: Object.keys(state.days).length, total, ok };
   },
 };
+
+/* Day 1 marks around a block of period days just written (startIso..endIso):
+   - a period that starts right after the block (1–2 days later) is the same period → its Day 1 mark goes;
+   - the block's own first day is Day 1 unless a period ends right before it (then it continues that one). */
+function fixStarts(startIso, endIso) {
+  for (let k = 1; k <= 2; k++) {
+    const iso = fmt(addDays(parse(endIso), k));
+    const e = state.days[iso];
+    if (e && PERIOD_FLOWS.includes(e.flow)) { delete e.start; break; }
+  }
+  const before = [1, 2].some((k) => isPeriodDay(state.days[fmt(addDays(parse(startIso), -k))]));
+  if (!before) state.days[startIso].start = true;
+}
+
+/** Her usual period length: the average of what she logged, or 5 days. */
+export function usualLength() {
+  const lens = getPeriods().slice(-6).map((p) => p.length).filter((n) => n >= 2 && n <= 10);
+  return lens.length ? Math.round(mean(lens)) : 5;
+}
 
 /* ---------------- dates ---------------- */
 export const pad = (n) => String(n).padStart(2, '0');

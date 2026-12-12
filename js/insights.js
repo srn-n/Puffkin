@@ -152,25 +152,68 @@ export function analyse() {
 }
 
 /* ---------------- rendering ---------------- */
+/** A small inline "pick a date" form (kept as #expect-date / data-expect-form, which the tests drive). */
+function expectForm(iso, value, label = 'Set date') {
+  return `<form class="expect-form" data-expect-form>
+        <label for="expect-date" class="sr-only">Expected start date</label>
+        <input type="date" id="expect-date" name="date" min="${iso}" value="${value}" required>
+        <button class="btn small" type="submit">${label}</button>
+      </form>`;
+}
+const inDays = (n) => (n > 0 ? `in ${n} day${n === 1 ? '' : 's'}` : n === 0 ? 'today' : `${-n} day${n === -1 ? '' : 's'} ago`);
+
+/**
+ * "Next period" (1.0.5 rework, owner: "don't ask the same thing again and again"). One card, three states:
+ *  1. her date is set → show it (★). Never ask again; she can change or clear it.
+ *  2. no date, but two periods are logged → show Puffkin's guess (☆, lighter) with "Looks right" to confirm it.
+ *  3. neither → ask once for the start of her last two periods (that's all the estimate needs), or the date she expects.
+ */
 export function expectCardHTML() {
   const ex = store.get().expected;
   const iso = todayIso();
-  const until = ex ? diffDays(parse(iso), parse(ex.date)) : null;
-  const status = ex ? (until > 0 ? `in ${until} day${until === 1 ? '' : 's'}` : until === 0 ? 'today' : `${-until} day${until === -1 ? '' : 's'} ago`) : '';
+  const periods = getPeriods();
+  const est = estimate(periods);
+  if (ex) {
+    const until = diffDays(parse(iso), parse(ex.date));
+    const differs = est && Math.abs(diffDays(parse(ex.date), parse(est.center))) >= 3;
+    return `
+  <div class="card expect-card next-card" data-nx="own">
+    <h2>🗓️ ${say('Your next period', 'Her next period')}</h2>
+    <p class="expect-now"><span class="nx-star own" aria-hidden="true">★</span><strong>Expected around ${short(ex.date)}</strong> <span class="chip">${inDays(until)}</span></p>
+    <p class="small muted">${ex.guess ? 'Puffkin’s guess, confirmed by you.' : 'The date you set.'} ${differs ? `From the periods you logged I’d guess around ${short(est.center)}.` : ''} ${until < 0 ? 'Not here yet? That’s common — timing shifts for lots of reasons. When it arrives, log the first day and I’ll note how it compared.' : 'When it arrives, log the first day — I’ll note whether it came on time, earlier or later.'}</p>
+    <div class="btn-row"><button class="btn small" data-log="${iso}">It started today</button><button class="btn ghost small" data-expect-clear>Clear date</button></div>
+    <details class="expect-other"><summary>Change the date</summary>${expectForm(iso, ex.date >= iso ? ex.date : fmt(addDays(parse(iso), 7)), 'Save date')}</details>
+  </div>`;
+  }
+  if (est) {
+    const until = diffDays(parse(iso), parse(est.center));
+    const n = periods.length;
+    return `
+  <div class="card expect-card next-card" data-nx="guess">
+    <h2>🗓️ ${say('Your next period', 'Her next period')}</h2>
+    <p class="expect-now"><span class="nx-star guess" aria-hidden="true">☆</span><strong>Around ${short(est.center)}</strong> <span class="chip guess-chip">Puffkin’s guess · ${inDays(until)}</span></p>
+    <p class="small muted">Worked out from the ${n} period${n === 1 ? '' : 's'} you logged (${est.confidence}, give or take ${est.spread} day${est.spread === 1 ? '' : 's'}). ${until < 0 ? 'It’s past the guess — late periods are common. When it comes, log the first day.' : 'Does it look right?'}</p>
+    ${until >= 0 ? `<div class="btn-row"><button class="btn small" data-expect-confirm="${est.center}">${ICONS.check}Looks right</button></div>` : ''}
+    <details class="expect-other"><summary>Pick another date</summary>${expectForm(iso, est.center >= iso ? est.center : fmt(addDays(parse(iso), 7)), 'Save date')}</details>
+  </div>`;
+  }
+  const one = periods.length === 1;
+  const before = one ? fmt(addDays(parse(periods[0].start), -15)) : iso;
   return `
-  <div class="card expect-card">
-    <h2>🗓️ Expecting ${W.your} period?</h2>
-    ${ex ? `
-      <p class="expect-now"><strong>Expected around ${short(ex.date)}</strong> <span class="chip">${status}</span></p>
-      <p class="small muted">${until < 0 ? 'Not here yet? That’s common — timing shifts for lots of reasons. When it arrives, just log the first day and I’ll note how it compared.' : 'When it arrives, log the first day — I’ll note whether it came on time, earlier or later.'}</p>
-      <div class="btn-row"><button class="btn small" data-log="${iso}">It started today</button><button class="btn ghost small" data-expect-clear>Clear expected date</button></div>`
-    : `
-      <p class="small muted">${say('Not on your period right now? Add the date you think it might start. You don’t need any history for this.', 'Not on her period right now? Add the date she thinks it might start. You don’t need any history for this.')}</p>
-      <form class="expect-form" data-expect-form>
-        <label for="expect-date" class="sr-only">Expected start date</label>
-        <input type="date" id="expect-date" name="date" min="${iso}" value="${fmt(addDays(parse(iso), 14))}" required>
-        <button class="btn small" type="submit">Set date</button>
-      </form>`}
+  <div class="card expect-card next-card" data-nx="setup">
+    <h2>🗓️ ${one ? 'One more date' : say('Let’s find your next period', 'Let’s find her next period')}</h2>
+    <p class="small muted">${one
+      ? `I know ${say('your', 'her')} period that started ${short(periods[0].start)}. When did the one before it start? Then I can guess the next one.`
+      : say('When did your last two periods start? That’s all I need to guess the next one. Not sure about the one before? Leave it empty.', 'When did her last two periods start? That’s all I need to guess the next one. Not sure about the one before? Leave it empty.')}</p>
+    <form class="setup-form" data-setup-form novalidate>
+      ${one ? '' : `<div class="field"><label for="su-last">${say('Last period started', 'Her last period started')}</label><input type="date" id="su-last" name="last" max="${iso}" required></div>`}
+      <div class="field"><label for="su-prev">${one ? 'The one before started' : 'The one before started'} ${one ? '' : '<span class="muted small">(optional)</span>'}</label><input type="date" id="su-prev" name="prev" max="${before}" ${one ? 'required' : ''}></div>
+      ${one ? '' : `<div class="field"><label for="su-len">Usually lasts</label><select id="su-len" name="len">${[3, 4, 5, 6, 7, 8].map((d) => `<option value="${d}" ${d === 5 ? 'selected' : ''}>${d} days</option>`).join('')}</select></div>`}
+      <p class="small" data-setup-msg role="alert"></p>
+      <button class="btn small" type="submit">${ICONS.check}Save</button>
+    </form>
+    <p class="small muted or-line">${say('Or, if you just know when you expect the next one:', 'Or, if she just knows when she expects the next one:')}</p>
+    ${expectForm(iso, fmt(addDays(parse(iso), 14)))}
   </div>`;
 }
 

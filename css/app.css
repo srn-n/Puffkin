@@ -960,6 +960,29 @@ html:is([data-vibe="engaging"], [data-vibe="funny"]) .j-toy { animation: toy-bob
 .day.expected { box-shadow: inset 0 0 0 2px var(--primary); }
 .day.expected .tilde { color: var(--primary); font-size: .8rem; }
 .star-key { color: var(--primary); font-weight: 900; }
+/* 1.0.5 Next period: her date ★ (solid) vs Puffkin's guess ☆ (lighter, dashed) — and the two-dates setup */
+.day.guess { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.day.guess .guess-star, .star-key.guess-star { color: color-mix(in srgb, var(--primary) 70%, var(--ink)); font-weight: 700; }
+.nx-star { font-size: 1.2rem; line-height: 1; }
+.nx-star.own { color: var(--primary); }
+.nx-star.guess { color: color-mix(in srgb, var(--primary) 65%, var(--ink)); }
+.guess-chip { background: color-mix(in srgb, var(--primary) 10%, var(--surface)); border: 1.5px dashed color-mix(in srgb, var(--primary) 45%, transparent); }
+.next-card[data-nx="guess"] .expect-now strong { color: color-mix(in srgb, var(--ink) 80%, var(--primary)); }
+.expect-other { margin-top: 8px; }
+.expect-other summary { cursor: pointer; font-weight: 700; font-size: .9rem; color: var(--primary-ink, var(--primary)); padding: 6px 0; min-height: 32px; }
+.expect-other[open] summary { margin-bottom: 6px; }
+.setup-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+.setup-form .field { margin: 0; }
+.setup-form input, .setup-form select { width: 100%; }
+.setup-form [data-setup-msg]:empty { display: none; }
+.setup-form [data-setup-msg] { grid-column: 1 / -1; margin: 0; color: var(--danger, #b3261e); }
+.setup-form button[type=submit] { justify-self: start; }
+.or-line { margin: 12px 0 6px; }
+.quick-start { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface2); }
+.quick-start .btn { width: 100%; justify-content: center; }
+.quick-start .hint { margin: 6px 0 0; }
+.sp-earlier { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.sp-earlier input { flex: 1; min-width: 150px; }
 @media (min-width: 900px) { .today .today-log, .today .insight-peek, .today .expect-card { grid-column: span 1; } }
 
 /* ---------- Insights ---------- */

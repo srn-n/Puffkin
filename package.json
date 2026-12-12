@@ -1,6 +1,6 @@
 {
   "name": "puffkin-web",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "description": "Puffkin \u2014 a cute, kind period companion (website + Android app).",
@@ -10,18 +10,19 @@
     "test:smoke": "node tests/smoke.mjs http://127.0.0.1:8765/",
     "test:attack": "node tests/attack.mjs http://127.0.0.1:8765/",
     "test:journey": "node tests/journey.mjs http://127.0.0.1:8765/",
-    "test:all": "node tests/contrast-check.mjs && node tests/smoke.mjs http://127.0.0.1:8765/ && node tests/attack.mjs http://127.0.0.1:8765/ && node tests/journey.mjs http://127.0.0.1:8765/ && node tests/endpoint.mjs http://127.0.0.1:8765/ web && node tests/reminders.mjs",
+    "test:all": "node tests/contrast-check.mjs && node tests/smoke.mjs http://127.0.0.1:8765/ && node tests/attack.mjs http://127.0.0.1:8765/ && node tests/journey.mjs http://127.0.0.1:8765/ && node tests/endpoint.mjs http://127.0.0.1:8765/ web && node tests/reminders.mjs && node tests/dates.mjs http://127.0.0.1:8765/",
     "build:web": "node scripts/build-web.mjs",
     "android:sync": "npm run build:web && npx cap sync android",
     "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease assembleRelease",
     "start:app": "npm run build:web && python serve.py --dir dist --port 8766",
     "test:endpoint": "node tests/endpoint.mjs http://127.0.0.1:8765/ web",
-    "test:app": "node tests/endpoint.mjs http://127.0.0.1:8766/ app && node tests/native.mjs http://127.0.0.1:8766/ && node tests/attack.mjs http://127.0.0.1:8766/ && node tests/journey.mjs http://127.0.0.1:8766/",
+    "test:app": "node tests/endpoint.mjs http://127.0.0.1:8766/ app && node tests/native.mjs http://127.0.0.1:8766/ && node tests/attack.mjs http://127.0.0.1:8766/ && node tests/journey.mjs http://127.0.0.1:8766/ && node tests/dates.mjs http://127.0.0.1:8766/",
     "android:icons": "node scripts/make-android-icons.mjs",
     "test:native": "node tests/native.mjs http://127.0.0.1:8766/",
     "store:art": "node scripts/make-store-art.mjs http://127.0.0.1:8766/",
-    "test:reminders": "node tests/reminders.mjs"
+    "test:reminders": "node tests/reminders.mjs",
+    "test:dates": "node tests/dates.mjs http://127.0.0.1:8765/"
   },
   "engines": {
     "node": ">=22"
