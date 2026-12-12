@@ -1,6 +1,6 @@
 # 2026-11-26 — Gentle notifications (and About page tidy)
 
-No version change: the app stays **1.0.0 / versionCode 1** until the first Play upload (rule 13 in AGENTS §2).
+No version change: the app stays **1.0.0 / versionCode 1** until the first Play upload (rule 13 in the project notes §2).
 Nothing has been uploaded yet, so the signed AAB is rebuilt and re-signed after this push.
 
 ## Asked (owner, 25 Nov 2026)
@@ -57,4 +57,4 @@ delete, "My period has ended", gender change, and each time the app is opened or
 - `js/reminders.js` (rewritten), `js/store.js` (`notify`, `markSeen`, `markEnded`, `setEduAnchor`, ended in `status`),
   `js/app.js` (wiring, Settings text), `js/howto.js`, `js/legal.js`, `js/config.js`
 - New: `android/app/src/main/res/drawable-nodpi/mate_*.png` (7), `scripts/make-notify-icons.mjs`
-- `tests/reminders.mjs`, `sw.js` (CACHE → `puffkin-v21`), `README.md`, local `AGENTS.md`
+- `tests/reminders.mjs`, `sw.js` (CACHE → `puffkin-v21`), `README.md`, local `PROJECT_NOTES.md`

@@ -1,6 +1,6 @@
 # Builds the Android app (AAB for Google Play + APK for testing) on GitHub's servers, UNSIGNED, the same way as
 # Bouncy Calculator. The upload key never goes to GitHub: the files are signed afterwards on the owner's PC with the
-# key in C:\Working Projects\PuffkinApp\keys (AGENTS.md §15).
+# key in C:\Working Projects\PuffkinApp\keys (PROJECT_NOTES.md §15).
 # Runs on every push to main that touches the app or the website, or by hand (Actions tab → Run workflow).
 # Result: Actions → latest "Android app" run → Artifacts → puffkin-android (kept 14 days):
 #   app-release.aab, app-release-unsigned.apk, apksigner.jar (to sign the APK), SHA256SUMS.txt

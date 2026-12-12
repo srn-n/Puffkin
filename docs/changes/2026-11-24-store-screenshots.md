@@ -27,7 +27,7 @@ No version change (the app stays 1.0.0 / versionCode 1 until the first Play uplo
 ## Files
 - `scripts/make-store-art.mjs`, `release/store/screenshots*/`, `release/store/LISTING.md`
 - `js/app.js` (Tracker button label), `tests/smoke.mjs`
-- `README.md`, local `AGENTS.md`; copies in `PuffkinApp\store\`
+- `README.md`, local `PROJECT_NOTES.md`; copies in `PuffkinApp\store\`
 
 ## 25 Nov 2026 — store listing rewritten around the key features
 The owner set the order of Puffkin's key features: 1) the cute interactive mate, 2) a real tracker, 3) estimates of the

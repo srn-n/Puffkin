@@ -1,5 +1,4 @@
 // Be a Good Mate — everyday period situations with three answers (Notion games task, Dec 2026).
-// The idea came from a brainstorm with ChatGPT; the scenes are written in Puffkin's voice.
 // Two sets, like the rest of the app (see voice.js): a girl practises looking after herself and
 // her friends; a guy practises supporting his partner. Each answer is scored 2 (kindest),
 // 1 (okay) or 0 (oops), and the mate explains why. Health honesty: the "see a doctor" scenes say

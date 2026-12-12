@@ -12,7 +12,7 @@ On the closed-testing build (1.0.0, code 2) the app kept jumping to Android's **
 ## Fix
 - Every notification is now scheduled with `isExactNotification: false`. Android delivers it with a normal, battery-friendly alarm; it may arrive a few minutes after the planned time, which is fine for gentle reminders. The plugin never opens the settings page for these.
 - `syncReminder()` never runs twice at the same time: calls that arrive during a run are folded into one follow-up run.
-- Rule added to AGENTS.md: never schedule exact alarms or add the exact-alarm permissions.
+- Rule added to PROJECT_NOTES.md: never schedule exact alarms or add the exact-alarm permissions.
 
 ## Version
 `versionCode 3`, `versionName "1.0.0"` (unchanged until first published).

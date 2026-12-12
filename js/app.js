@@ -717,7 +717,7 @@ function playProgress() {
   </div>`;
 }
 
-/* Play: "How are you feeling?" picks (Notion games task, Dec 2026 — idea from a ChatGPT brainstorm).
+/* Play: "How are you feeling?" picks (Notion games task, Dec 2026).
    Three moods, each pointing at a few activities or games. No data saved; it only suggests. */
 const PLAY_MOODS = [
   { id: 'comfort', label: '🫶 Need comfort', line: 'Gentle and slow. Pick one:', picks: ['breathe', 'cozy', 'mood'] },

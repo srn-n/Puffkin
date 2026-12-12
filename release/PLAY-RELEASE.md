@@ -13,7 +13,7 @@ lose it, Play support can reset it, but that takes days, so back it up.
 **Done 14 Nov 2026:** `C:\Working Projects\PuffkinApp\keys\puffkin-upload.jks` + `keystore.properties` (alias
 `upload`, upload cert SHA-256 `20:72:FD:…:42:29`). It was made on your PC and has never left it.
 
-- It **stays in that folder**: never copy it into the repo or to GitHub, never send it to anyone (AGENTS.md §2 rule 11).
+- It **stays in that folder**: never copy it into the repo or to GitHub, never send it to anyone (PROJECT_NOTES.md §2 rule 11).
 - Back it up in two places (a USB stick and a password manager).
 - For a fresh key (only if Play support resets it): `keytool -genkeypair -keystore puffkin-upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000`
   (`keytool` ships with Android Studio: `"C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`).
@@ -26,8 +26,8 @@ Builds come out **unsigned** everywhere. Signing happens only on your PC, readin
 `PuffkinApp\Puffkin-<version>.aab` (for Play), `Puffkin-<version>.apk` (for your phone) and `SHA256SUMS.txt`.
 
 **From GitHub:** every push to main runs **Actions → Android app**. Artifact `puffkin-android` (14 days):
-`app-release.aab`, `app-release-unsigned.apk`, `apksigner.jar`, `SHA256SUMS.txt`. Ask Claude to "sign the build": it
-checks the checksums and signs them on your PC with the key read in place (steps in AGENTS.md §15). The workflow
+`app-release.aab`, `app-release-unsigned.apk`, `apksigner.jar`, `SHA256SUMS.txt`. Download it, check the checksums
+and sign the files on your PC with the key read in place (steps in PROJECT_NOTES.md §15). The workflow
 fails if the INTERNET permission ever creeps back in. No GitHub secrets are needed.
 
 ## 3. Check before uploading
@@ -63,7 +63,7 @@ fails if the INTERNET permission ever creeps back in. No GitHub secrets are need
 - [ ] Change the app (website code), run the tests (`npm run test:all`, `npm run test:app`).
 - [ ] Raise `versionCode` by 1 in `android/app/build.gradle` (Play rejects a code it has seen). Keep `versionName` equal
       to `js/config.js` and `package.json`.
-- [ ] Write `docs/releases/<version>.md` (from `_TEMPLATE.md`), update AGENTS.md and README.
-- [ ] Push, then `build-release.cmd` (or ask Claude to sign the CI build) → update `PuffkinApp\PLAY-STORE-UPLOAD.md`, delete the previous version's files → upload the new .aab with the release notes from the record.
+- [ ] Write `docs/releases/<version>.md` (from `_TEMPLATE.md`), update PROJECT_NOTES.md and README.
+- [ ] Push, then `build-release.cmd` (or sign the CI build on the PC) → update `PuffkinApp\PLAY-STORE-UPLOAD.md`, delete the previous version's files → upload the new .aab with the release notes from the record.
 - [ ] Target SDK: Play raises the minimum every year (36 for 2026). Google announces the next one each spring; bump
       `targetSdkVersion` in `android/variables.gradle` then.

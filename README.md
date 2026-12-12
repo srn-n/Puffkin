@@ -308,7 +308,7 @@ Step-by-step (upload key, signing, phone checks, Play Console, closed test): **[
 - **NN/g on Liquid Glass** ([article](https://www.nngroup.com/articles/liquid-glass/)): transparency hurts legibility, so it should stay optional.
 - **Juicy design** ([DiGRA framework, Candy Crush analysis](https://dl.digra.org/index.php/dl/article/download/936/936/933), [Yu-kai Chou](https://yukaichou.com/gamification-study/game-mechanics-research-candy-crush-addicting/)): satisfaction comes from immediate, exaggerated, clear feedback and visible progress.
 - **Virtual-pet engagement** ([r/gamedesign](https://www.reddit.com/r/gamedesign/comments/bqk4fk/why_virtual_pet_games_are_so_engaging/)): characters respond to touch often and visibly.
-- **AI-design tells** ([avoid-ai-design](https://github.com/funboy322/avoid-ai-design), [prg.sh](https://prg.sh/ramblings/Why-Your-AI-Keeps-Building-the-Same-Purple-Gradient-Website)): purple→blue gradients, Inter everywhere, a centred hero above three icon cards, glass everywhere, a stock section order, tracked all-caps eyebrows.
+- **Generic-template tells**: purple→blue gradients, Inter everywhere, a centred hero above three icon cards, glass everywhere, a stock section order, tracked all-caps eyebrows.
 
 **Recommendations (mine) → what was built:**
 - No predicted end date to fight with: a period simply ends on the last logged day, and "My period has ended" explains this.
@@ -339,7 +339,7 @@ npm run android:debug   # builds android/app/build/outputs/apk/debug/app-debug.a
 build-release.cmd       # Windows: build + sign with ..\PuffkinApp\keys → ..\PuffkinApp\Puffkin-<version>.aab + .apk
 ```
 
-**No Android Studio?** Push to GitHub: `.github/workflows/android.yml` builds the app on GitHub's servers. Open the repo → **Actions → Android app → latest run → Artifacts → puffkin-android**. Those files are unsigned; to install one on a phone, ask Claude to sign it on your PC (or run `build-release.cmd` once Android Studio is installed).
+**No Android Studio?** Push to GitHub: `.github/workflows/android.yml` builds the app on GitHub's servers. Open the repo → **Actions → Android app → latest run → Artifacts → puffkin-android**. Those files are unsigned; to install one on a phone, sign it on your PC first (or run `build-release.cmd` once Android Studio is installed).
 
 **Signed release for Google Play:** see [release/PLAY-RELEASE.md](release/PLAY-RELEASE.md). GitHub builds unsigned files (`puffkin-android` artifact); they're signed on your PC with the key in `C:\Working Projects\PuffkinApp\keys`, read in place. **Never commit or upload the key.** Every version gets a record in `docs/releases/`.
 

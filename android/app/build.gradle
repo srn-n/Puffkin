@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
 // Release builds come out UNSIGNED, like Bouncy Calculator. They are signed afterwards on the owner's PC with the
-// upload key in C:\Working Projects\PuffkinApp\keys (the key never enters this repo or GitHub). See AGENTS.md §15.
+// upload key in C:\Working Projects\PuffkinApp\keys (the key never enters this repo or GitHub). See PROJECT_NOTES.md §15.
 
 android {
     namespace = "com.simplymadestudio.puffkin"
@@ -11,7 +11,7 @@ android {
         applicationId "com.simplymadestudio.puffkin"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // versionName: 1.0.<versionCode> — 1.0.4 = code 4, then 1.0.5 = code 5 … (owner rule 13, AGENTS.md; also js/config.js + package.json). versionCode must go up by 1
+        // versionName: 1.0.<versionCode> — 1.0.4 = code 4, then 1.0.5 = code 5 … (owner rule 13, PROJECT_NOTES.md; also js/config.js + package.json). versionCode must go up by 1
         // for every AAB uploaded to Play, even an unreleased one: Play never accepts the same code twice.
         // Code 1 = the 25 Nov upload (before notifications); code 2 = notifications (closed test 26 Nov);
         // code 3 = fix: no "Alarms & reminders" loop (27 Nov); code 4 = 1.0.4 (Dec 2026). versionName is what people see (= js/config.js, package.json).

@@ -23,7 +23,7 @@
 - ...
 - `android/app/build.gradle` (X.Y.Z, code N), `package.json`, `js/config.js`
 - `sw.js` CACHE → `puffkin-vNN`
-- `docs/releases/X.Y.Z.md`, `AGENTS.md` (§1 current state, §14 update log, §15 release history), `README.md`
+- `docs/releases/X.Y.Z.md`, `PROJECT_NOTES.md` (§1 current state, §14 update log, §15 release history), `README.md`
 
 ## Play Console release notes
 ```

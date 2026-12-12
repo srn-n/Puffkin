@@ -51,7 +51,7 @@ One Puffkin task marked **Up next** in Notion (17 Nov 2026).
 - `attack.mjs` 27/27 web + app. The loading-screen scenario now also checks that the hero, letters and bar start on
   the same frame, that the page underneath is paused while the splash shows, and that it is unpaused afterwards.
 - `reminders.mjs` 7/7 · `endpoint.mjs` 28/28 web, 30/30 app
-- `journey.mjs`: the same two known Snack Stack fake-clock failures (AGENTS §12)
+- `journey.mjs`: the same two known Snack Stack fake-clock failures (project notes §12)
 - Filmstrip of the app opening: mint → today's colours while the mate pops in, then letters, tagline, family, credit
 
 ## Files touched
@@ -61,7 +61,7 @@ One Puffkin task marked **Up next** in Notion (17 Nov 2026).
 - `tests/smoke.mjs`, `tests/native.mjs`, `tests/attack.mjs`
 - Version reset to **1.0.0 / code 1**: `android/app/build.gradle`, `package.json`, `package-lock.json`, `js/config.js`
 - `sw.js` CACHE → `puffkin-v20`
-- this file, `README.md`, and the local `AGENTS.md`
+- this file, `README.md`, and the local `PROJECT_NOTES.md`
 
 ## Play Console notes
 - Not uploaded yet. This build becomes the **first upload** (1.0.0, code 1). Permissions: VIBRATE, POST_NOTIFICATIONS,

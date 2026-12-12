@@ -16,16 +16,16 @@ flow for Puffkin. The secrets were never added to GitHub.
 - `PuffkinApp\keys\GITHUB-SECRETS.txt` was emptied (it held the key as base64). Delete the file.
 - New record files, as in Bouncy Calculator: `docs/releases/<version>.md` for every app update (from
   `_TEMPLATE.md`), `docs/changes/YYYY-MM-DD-<topic>.md` for changes without a version bump.
-- `AGENTS.md`: house rules for releases, §1 current state, §15 Releasing + release history.
+- `PROJECT_NOTES.md`: house rules for releases, §1 current state, §15 Releasing + release history.
 - `PuffkinApp\PLAY-STORE-UPLOAD.md` added (version, code, checksums, what to paste in Play Console).
 
 ## How a release works now
 1. Bump `versionCode` (+1) and `versionName` in `android/app/build.gradle` (+ `package.json`, `js/config.js`).
-2. Write `docs/releases/<version>.md`, update AGENTS.md and README. Tests pass.
+2. Write `docs/releases/<version>.md`, update PROJECT_NOTES.md and README. Tests pass.
 3. Owner pushes. Vercel deploys the site; GitHub Actions builds the unsigned files.
 4. Signing on the owner's PC, either:
    - `build-release.cmd` (builds and signs locally), or
-   - Claude downloads the `puffkin-android` artifact, checks `SHA256SUMS.txt`, and signs it on the PC with the key
+   - download the `puffkin-android` artifact, check `SHA256SUMS.txt`, and sign it on the PC with the key
      read in place (AAB: JAR signature with SHA-256; APK: `apksigner.jar`).
 5. Put `Puffkin-<version>.aab/.apk` in `PuffkinApp`, update `PLAY-STORE-UPLOAD.md`, delete the previous version's
    files and any temporary copies. Upload the AAB in Play Console.
