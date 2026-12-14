@@ -15,7 +15,7 @@ next period after a few logs, 4) a guide for her *and* for partners, 5) simple g
 Puffkin is a cute, gentle period tracker you'll actually want to open. A little mate keeps you company, the tracker does the real work, the guide speaks to both you and the people around you, and there are calm mini games for when you need a break.
 
 🐼 A cute mate who reacts to you
-Seven mates take turns visiting, one for each day of the week, and the whole app changes colour with them: Mochi the panda, Pudding the cat, Bingsu the puppy, Macaron the deer, Dango the teddy bear, Mallow the bunny and Yuzu the fox. Tap their ears, nose, cheeks, paws or tummy and they react, each with their own sounds and a little buzz. Your mate sits in the bottom bar to chat with you, and you can pin a favourite.
+Seven mates take turns visiting, one for each day of the week, and the whole app changes colour with them: Mochi the panda, Taffy the cat, Waffle the puppy, Truffle the deer, Fudge the teddy bear, Sweetpea the bunny and Sunny the fox. Tap their ears, nose, cheeks, paws or tummy and they react, each with their own sounds and a little buzz. Your mate sits in the bottom bar to chat with you, and you can pin a favourite.
 
 📅 A real period tracker
 • Log flow (spotting, light, medium, heavy), symptoms, mood and a private note in a couple of taps

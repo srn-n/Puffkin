@@ -50,6 +50,32 @@ store.clearData(); store.addPastPeriod(d(-40), 5); store.addPastPeriod(d(-12), 5
 const saved = JSON.parse(mem['puffkin.v1']);
 check('starts and a confirmed guess survive a reload', saved.days[d(-40)].start === true && saved.expected.guess === true);
 
+/* ---------------- 1.0.6: "Period ended", daily questions, mate names ---------------- */
+store.clearData(); store.addPastPeriod(d(-4), 5);
+store.endPeriodOn(d(-2));
+check('"Period ended" on Day 3 makes it the last day', getPeriods()[0].end === d(-2) && !store.get().days[d(-1)] && store.get().notify.ended === d(-4), P());
+store.clearData(); store.addPastPeriod(d(-8), 4); const ok2 = store.endPeriodOn(d(-3));
+check('"Period ended" the day after a period marks that period ended', ok2 === d(-8) && getPeriods()[0].end === d(-5));
+store.clearData(); check('"Period ended" with no period nearby does nothing', store.endPeriodOn(d(-3)) === null);
+
+const { dailyAsk, DAILY_ASKS } = await import('../js/lines.js');
+const at = (h, plusMin = 0) => { const x = new Date(); x.setHours(h, plusMin, 0, 0); return x.getTime(); };
+const night = dailyAsk({ now: at(23) });
+check('at 11 pm the mate asks a night question', DAILY_ASKS.night.some((a) => a.q === night.q), night.q);
+const morning = dailyAsk({ next: true, now: at(8) });
+check('at 8 am a morning question', DAILY_ASKS.morning.some((a) => a.q === morning.q), morning.q);
+const seenQ = new Set([morning.q]);
+for (let k = 0; k < 5; k++) seenQ.add(dailyAsk({ next: true, now: at(8, k + 1) }).q);
+check('six refreshes in a morning ask six different questions', seenQ.size === 6, String(seenQ.size));
+const total = Object.values(DAILY_ASKS).reduce((n, l) => n + l.length, 0);
+check(`at least 20 daily questions (${total}), each with three answers`, total >= 20 && Object.values(DAILY_ASKS).flat().every((a) => a.replies.length === 3));
+mem['puffkin.ask'] = JSON.stringify({ t: at(8) - 49 * 3600e3, seen: { morning: [0, 1, 2, 3, 4] } });
+const again = dailyAsk({ next: true, now: at(8) });
+check('after 48 hours the list starts over', again.q === DAILY_ASKS.morning[0].q, again.q);
+const { THEMES } = await import('../js/themes.js');
+const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+check('each mate’s name starts with its weekday’s letter', THEMES.every((t) => t.mate[0] === letters[t.day]), THEMES.map((t) => `${t.day}:${t.mate}`).join(' '));
+
 /* ---------------- part 2: screens ---------------- */
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/';
 const pw = createRequire(import.meta.url)('playwright');
@@ -63,7 +89,7 @@ for (const g of ['female', 'male']) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((gg) => { sessionStorage.setItem('puffkin.splash', '1'); if (!localStorage.getItem('puffkin.v1')) localStorage.setItem('puffkin.v1', JSON.stringify({ settings: { onboarded: true, gender: gg, sound: { on: false } } })); }, g);
   const data = () => page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')));
-  await page.goto(BASE + '#/today'); await page.waitForTimeout(700);
+  await page.goto(BASE + '#/tracker'); await page.waitForTimeout(700); // 1.0.6: dates live on Tracker
 
   check(`(${g}) first visit asks for the last two period starts`, await page.isVisible('[data-nx="setup"] #su-last') && await page.isVisible('#su-prev'));
   await page.fill('#su-last', d(-10)); await page.fill('#su-prev', d(-12));
@@ -98,8 +124,8 @@ for (const g of ['female', 'male']) {
   s = await data();
   check(`(${g}) …and saves it as a period with Day 1`, s.days[past]?.start === true && s.days[d(-62)]?.flow === 'unlogged');
 
-  await page.goto(BASE + '#/today'); await page.waitForTimeout(300);
-  await page.click('.today-actions [data-range]'); await page.waitForSelector('#r-start');
+  await page.goto(BASE + '#/tracker'); await page.waitForTimeout(300);
+  await page.click('.cal-quick [data-range]'); await page.waitForSelector('#r-start');
   const rs = await page.inputValue('#r-start'), re = await page.inputValue('#r-end');
   check(`(${g}) "Log past dates" no longer defaults the last day to today`, re < T && rs < re, `${rs} → ${re}`);
   await page.fill('#r-start', d(-120)); await page.dispatchEvent('#r-start', 'change');
@@ -108,17 +134,76 @@ for (const g of ['female', 'male']) {
 
   await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('puffkin.v1')); x.days = {}; x.expected = null; localStorage.setItem('puffkin.v1', JSON.stringify(x)); });
   await page.reload(); await page.waitForTimeout(500);
-  await page.click('.today-actions [data-log]'); await page.waitForSelector('dialog[open]');
+  await page.goto(BASE + '#/tracker'); await page.waitForTimeout(400);
+  await page.click('.cal-quick [data-log]'); await page.waitForSelector('dialog[open]');
   await page.click('dialog[open] label.choice:has-text("Medium")');
   await page.fill('#sp-other', d(-6)); await page.dispatchEvent('#sp-other', 'change');
   await page.click('dialog[open] button[type=submit]'); await page.waitForTimeout(500);
   s = await data();
-  check(`(${g}) a start more than 3 days back can be picked (today = Day 7)`, s.days[d(-6)]?.start === true && /Day 7/.test(await page.textContent('.status-card')));
+  check(`(${g}) a start more than 3 days back can be picked (today = Day 7)`, s.days[d(-6)]?.start === true && /Day 7/.test(await page.textContent('main')));
   check(`(${g}) during a first period it asks only for the one before`, await page.isVisible('[data-nx="setup"] #su-prev') && !(await page.isVisible('#su-last')));
 
+  // 1.0.6: Today is the mate's page
+  await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('puffkin.v1')); x.days = {}; x.expected = null; localStorage.setItem('puffkin.v1', JSON.stringify(x)); });
+  await page.goto(BASE + '#/today'); await page.reload(); await page.waitForTimeout(600);
+  check(`(${g}) Today has no date form, only a way to Tracker`, !(await page.isVisible('#su-last')) && !(await page.isVisible('#expect-date')) && await page.isVisible('[data-to-tracker]'));
+  check(`(${g}) Today's mate asks a question with three answers`, await page.isVisible('[data-bubble][data-ask]') && (await page.$$('[data-ask-reply]')).length === 3);
+  const q1 = await page.textContent('[data-bubble]');
+  await page.click('[data-ask-reply="0"]'); await page.waitForTimeout(250);
+  check(`(${g}) the mate answers back`, (await page.textContent('[data-bubble]')) !== q1 && await page.isVisible('[data-ask-next]'));
+  await page.reload(); await page.waitForTimeout(600);
+  check(`(${g}) a refresh asks a different question`, (await page.textContent('[data-bubble]')) !== q1);
+  await page.click('[data-to-tracker]'); await page.waitForSelector('dialog[open]');
+  check(`(${g}) "Period here or on its way? Log it" opens the log on Tracker`, (await page.evaluate(() => location.hash)) === '#/tracker');
+  check(`(${g}) the flow choices have no "None"`, !(await page.isVisible('dialog[open] input[name=flow][value=none]')));
+  await page.click('dialog[open] [data-cancel]');
+  await page.evaluate((x) => { const s = JSON.parse(localStorage.getItem('puffkin.v1')); s.days = x; localStorage.setItem('puffkin.v1', JSON.stringify(s)); }, mk(-2, 3));
+  await page.goto(BASE + '#/tracker'); await page.reload(); await page.waitForTimeout(500);
+  await page.click(`[data-day="${d(-1)}"]`); await page.waitForSelector('dialog[open] input[value=ended]');
+  await page.click('dialog[open] .ended-choice'); await page.click('dialog[open] button[type=submit]'); await page.waitForTimeout(400);
+  s = await data();
+  check(`(${g}) "Period ended" on Day 2 removes Day 3 and marks it ended`, !s.days[T] && s.days[d(-1)] && s.notify?.ended === d(-2));
+  await page.evaluate((x) => { const s = JSON.parse(localStorage.getItem('puffkin.v1')); s.days = x.days; s.expected = { date: x.ex, setOn: x.on }; localStorage.setItem('puffkin.v1', JSON.stringify(s)); }, { days: { ...mk(-40), ...mk(-12) }, ex: d(3), on: T });
+  await page.reload(); await page.waitForTimeout(500);
+  if (!(await page.isVisible(`[data-day="${d(3)}"]`))) { await page.click('[data-month="1"]'); await page.waitForTimeout(200); }
+  check(`(${g}) the expected date is tagged "due" (no star)`, (await page.textContent(`[data-day="${d(3)}"] .dtag`)) === 'due' && !(await page.textContent('.cal-grid')).includes('★'));
   const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(`(${g}) no sideways overflow at 360 px`, ov <= 0, String(ov));
   check(`(${g}) no page errors`, !errors.length, errors.slice(0, 2).join(' | '));
+  await ctx.close();
+}
+for (const pick of ['two', 'skip', 'notsure']) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); });
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(800);
+  for (let i = 0; i < 10; i++) {
+    if (await page.isVisible('[data-done]')) { await page.click('[data-done]'); break; }
+    if (await page.isVisible('[data-gender="female"]')) await page.click('[data-gender="female"]'); else if (await page.isVisible('[data-next]')) await page.click('[data-next]');
+    await page.waitForTimeout(450);
+  }
+  // the app asks about reminders first
+  await page.waitForSelector('dialog[open] button:has-text("Not now"), [data-past-form]', { timeout: 6000 }).catch(() => {});
+  if (await page.isVisible('dialog[open] button:has-text("Not now")')) await page.click('dialog[open] button:has-text("Not now")');
+  await page.waitForSelector('[data-past-form]', { timeout: 6000 }).catch(() => {});
+  const asked = await page.isVisible('#pp-last') && await page.isVisible('#pp-prev');
+  if (pick === 'two') {
+    await page.fill('#pp-last', d(-9)); await page.fill('#pp-prev', d(-37)); await page.click('[data-past-form] button[type=submit]'); await page.waitForTimeout(500);
+    const st = await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')));
+    check('first run: after the welcome it asks for the last two periods and saves both', asked && st.days[d(-9)]?.start === true && st.days[d(-37)]?.start === true);
+  } else {
+    await page.click('[data-pp-skip]'); await page.waitForTimeout(500);
+    const latestOnly = await page.isVisible('#pp-last') && !(await page.isVisible('#pp-prev'));
+    if (pick === 'skip') {
+      await page.fill('#pp-last', d(-5)); await page.click('[data-past-form] button[type=submit]'); await page.waitForTimeout(500);
+      const st = await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')));
+      check('first run: Skip asks only for the latest period and saves it', latestOnly && st.days[d(-5)]?.start === true);
+    } else {
+      await page.click('[data-pp-skip]'); await page.waitForTimeout(400);
+      const st = await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')));
+      check('first run: "Not sure" closes it and saves nothing', !(await page.isVisible('dialog[open]')) && !Object.keys(st.days || {}).length);
+    }
+  }
   await ctx.close();
 }
 await browser.close();

@@ -158,6 +158,33 @@ export const store = {
   setSetting(k, v) { state.settings[k] = v; save(); },
   /** The app was opened or came back to the front (notifications plan from this). */
   markSeen(at = Date.now()) { state.notify.seen = at; save(); },
+  /**
+   * "Period ended" on a day (1.0.6, replaces "None" in the day sheet). If the day is inside a period, it becomes that
+   * period's last day: period days logged after it are taken off (moods, symptoms and notes stay). If it is 1–3 days
+   * after a period, that period simply ended before it. Either way the period is marked ended (no more "has it
+   * ended?" notes). Returns the period's first day, or null when there is no period to end.
+   */
+  endPeriodOn(iso) {
+    if (!validIso(iso)) return null;
+    const periods = getPeriods();
+    let p = periods.find((x) => x.start <= iso && x.end >= iso);
+    if (p) {
+      let d = addDays(parse(iso), 1);
+      while (fmt(d) <= p.end) {
+        const k = fmt(d), e = state.days[k];
+        if (e && PERIOD_FLOWS.includes(e.flow)) {
+          if (e.symptoms.length || e.mood || e.note) { state.days[k] = { ...e, flow: null }; delete state.days[k].start; } else delete state.days[k];
+        }
+        d = addDays(d, 1);
+      }
+    } else {
+      p = [...periods].reverse().find((x) => x.end < iso && diffDays(parse(x.end), parse(iso)) <= 3);
+    }
+    if (!p) return null;
+    state.notify.ended = p.start;
+    save();
+    return p.start;
+  },
   /** She says the period that started on startIso has ended: stop asking about it. */
   markEnded(startIso) { if (validIso(startIso)) { state.notify.ended = startIso; save(); } },
   /** First date the monthly partner-education note is anchored to (set once). */

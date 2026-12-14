@@ -189,6 +189,7 @@ export function bindHero(scene, { iso, theme, onMood }) {
 
   /* ---------- bubble: tap for another line ---------- */
   on(bubble, 'click', () => {
+    if (bubble.dataset.ask) return; // 1.0.6: a daily question is showing; app.js asks the next one
     const pool = vibe() === 'funny' ? theme.funny : theme.hello;
     let next = pick(pool);
     if (pool.length > 1) while (next === bubble.textContent) next = pick(pool);

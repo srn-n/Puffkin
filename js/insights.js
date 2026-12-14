@@ -179,7 +179,7 @@ export function expectCardHTML() {
     return `
   <div class="card expect-card next-card" data-nx="own">
     <h2>🗓️ ${say('Your next period', 'Her next period')}</h2>
-    <p class="expect-now"><span class="nx-star own" aria-hidden="true">★</span><strong>Expected around ${short(ex.date)}</strong> <span class="chip">${inDays(until)}</span></p>
+    <p class="expect-now"><span class="nx-tag due" aria-hidden="true">due</span><strong>Expected around ${short(ex.date)}</strong> <span class="chip">${inDays(until)}</span></p>
     <p class="small muted">${ex.guess ? 'Puffkin’s guess, confirmed by you.' : 'The date you set.'} ${differs ? `From the periods you logged I’d guess around ${short(est.center)}.` : ''} ${until < 0 ? 'Not here yet? That’s common — timing shifts for lots of reasons. When it arrives, log the first day and I’ll note how it compared.' : 'When it arrives, log the first day — I’ll note whether it came on time, earlier or later.'}</p>
     <div class="btn-row"><button class="btn small" data-log="${iso}">It started today</button><button class="btn ghost small" data-expect-clear>Clear date</button></div>
     <details class="expect-other"><summary>Change the date</summary>${expectForm(iso, ex.date >= iso ? ex.date : fmt(addDays(parse(iso), 7)), 'Save date')}</details>
@@ -191,7 +191,7 @@ export function expectCardHTML() {
     return `
   <div class="card expect-card next-card" data-nx="guess">
     <h2>🗓️ ${say('Your next period', 'Her next period')}</h2>
-    <p class="expect-now"><span class="nx-star guess" aria-hidden="true">☆</span><strong>Around ${short(est.center)}</strong> <span class="chip guess-chip">Puffkin’s guess · ${inDays(until)}</span></p>
+    <p class="expect-now"><span class="nx-tag guess" aria-hidden="true">guess</span><strong>Around ${short(est.center)}</strong> <span class="chip guess-chip">Puffkin’s guess · ${inDays(until)}</span></p>
     <p class="small muted">Worked out from the ${n} period${n === 1 ? '' : 's'} you logged (${est.confidence}, give or take ${est.spread} day${est.spread === 1 ? '' : 's'}). ${until < 0 ? 'It’s past the guess — late periods are common. When it comes, log the first day.' : 'Does it look right?'}</p>
     ${until >= 0 ? `<div class="btn-row"><button class="btn small" data-expect-confirm="${est.center}">${ICONS.check}Looks right</button></div>` : ''}
     <details class="expect-other"><summary>Pick another date</summary>${expectForm(iso, est.center >= iso ? est.center : fmt(addDays(parse(iso), 7)), 'Save date')}</details>

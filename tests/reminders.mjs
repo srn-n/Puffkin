@@ -112,7 +112,7 @@ const hhmm = (d) => `${fmt(d)} ${String(d.getHours()).padStart(2, '0')}:${String
   const all = plan(now, s, getPeriods(s.days));
   check('Every notification has a mate picture', all.every((x) => /^(mochi|pudding|bingsu|macaron|dango|mallow|yuzu)$/.test(x.mate)));
   const wed = all.find((x) => x.at.getDay() === 6);
-  check('Picture and name are the mate "on" the day it arrives', all.every((x) => x.title.includes({ 1: 'Mochi', 2: 'Pudding', 3: 'Bingsu', 4: 'Macaron', 5: 'Dango', 6: 'Mallow', 0: 'Yuzu' }[x.at.getDay()])), wed && wed.title);
+  check('Picture and name are the mate "on" the day it arrives', all.every((x) => x.title.includes({ 1: 'Mochi', 2: 'Taffy', 3: 'Waffle', 4: 'Truffle', 5: 'Fudge', 6: 'Sweetpea', 0: 'Sunny' }[x.at.getDay()])), wed && wed.title);
   check('Nothing ever lands in quiet hours (9 pm–9 am)', all.every((x) => x.at.getHours() >= 9 && x.at.getHours() < 21), all.map((x) => x.at.getHours()).join(','));
   check('Ids unique', new Set(all.map((x) => x.id)).size === all.length && all.every((x) => x.id >= IDS.period && x.id < IDS.edu + 10));
 }

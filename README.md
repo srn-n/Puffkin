@@ -78,12 +78,12 @@ tests/                contrast check, Playwright smoke test (screenshots go to t
 | Day | Mate | Theme | Personality | Signature move |
 |---|---|---|---|---|
 | Mon | Mochi 🐼 panda | Bamboo Morning (mint) | calm, unhurried | sway + slow blink |
-| Tue | Pudding 🐱 cat | Peach Parlour (peach) | curious, cheeky | head-tilt + tail flick |
-| Wed | Bingsu 🐶 puppy | Snow-Cone Sky (ice blue) | bouncy, encouraging | ear-flop wiggle |
-| Thu | Macaron 🦌 deer | Rose Meadow (rose-lilac) | gentle, shy | antler flowers bloom |
-| Fri | Dango 🧸 teddy bear | Honey Picnic (honey gingham) | warm hugger | big squishy hug |
-| Sat | Mallow 🐰 bunny | Cloud Garden (lavender) | dreamy | ear twitch |
-| Sun | Yuzu 🦊 fox | Citrus Grove (aqua + orange) | brave, warm | tail swish |
+| Tue | Taffy 🐱 cat | Peach Parlour (peach) | curious, cheeky | head-tilt + tail flick |
+| Wed | Waffle 🐶 puppy | Snow-Cone Sky (ice blue) | bouncy, encouraging | ear-flop wiggle |
+| Thu | Truffle 🦌 deer | Rose Meadow (rose-lilac) | gentle, shy | antler flowers bloom |
+| Fri | Fudge 🧸 teddy bear | Honey Picnic (honey gingham) | warm hugger | big squishy hug |
+| Sat | Sweetpea 🐰 bunny | Cloud Garden (lavender) | dreamy | ear twitch |
+| Sun | Sunny 🦊 fox | Citrus Grove (aqua + orange) | brave, warm | tail swish |
 
 - **Time-aware mates.** The Today scene's window changes for morning, afternoon, evening and night. Greetings know the time and the period day ("Day 2 — often one of the heavier days…"). The page refreshes itself when the hour band or day changes.
 - **First-visit vibe picker.** The choice changes the whole interface:
@@ -198,6 +198,15 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.0.6 — 14 Dec 2026
+
+- **Today is your mate's page:** when you're not on your period, your mate asks a little question that fits the time of day and answers back — a new one every time you open Puffkin. **Period here or on its way? Log it** opens the Tracker.
+- **First run** asks when your last two periods started (Skip → just the latest; Not sure → nothing).
+- **Period ended** replaces "None" when logging a day: that day becomes the period's last day.
+- **Clearer calendar:** your expected date has stripes and a **due** tag; Puffkin's guess has dots and a **guess** tag.
+- **Mates match their weekday:** Mochi, Taffy, Waffle, Truffle, Fudge, Sweetpea, Sunny.
+- Details: `docs/releases/1.0.6.md`.
+
 ## 1.0.5 — 13 Dec 2026
 
 - **Fixed: past dates are kept.** Adding the first days of your current period no longer splits it in two or restarts the day count, and logging an older period no longer wipes your expected date.
@@ -302,7 +311,7 @@ Step-by-step (upload key, signing, phone checks, Play Console, closed test): **[
 ## v1.2 — touchable mates, sounds & vibration
 
 - **Touch any body part** of the mate on Today, like a Talking Tom-style pet: nose (boop), mouth, eyes, cheeks, head (pat), ears or antlers, arms (high five), belly (tickle), feet (stomp) and tail. Only that part reacts (left or right where it applies), the mate answers in its own words, and **poking 7 times in quick succession makes it dizzy**. Stroke side to side to pet it. Keyboard Enter/Space keeps the random move. Hit areas live in `partAt()` in `js/characters.js`.
-- **7 sound families, one per mate** (`MATE_SOUND` in `js/sound.js`): Mochi deep and slow, Pudding mews, Bingsu bouncy yaps, Macaron chimes, Dango warm rumbles, Mallow tiny squeaks, Yuzu bright yips. Every body part has its own sound shape, played in that mate's voice.
+- **7 sound families, one per mate** (`MATE_SOUND` in `js/sound.js`): Mochi deep and slow, Taffy mews, Waffle bouncy yaps, Truffle chimes, Fudge warm rumbles, Sweetpea tiny squeaks, Sunny bright yips. Every body part has its own sound shape, played in that mate's voice.
 - **7 vibration rhythms** (`MATE_BUZZ`): each mate buzzes in its own pattern when touched, petted, or when you pick a mood. Uses the Vibration API, which works on Android phones and in the Android app (`VIBRATE` permission added); iPhones don't allow websites to vibrate.
 - **Sound and vibration are on by default.** Settings → Sounds & vibration has its own Vibration switch, and *Test sounds & vibration* plays today's mate.
 

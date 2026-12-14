@@ -39,7 +39,10 @@ await page.waitForSelector('#ob-name');
 await page.fill('#ob-name', 'Ayesha');
 await page.click('[data-done]');
 await page.waitForTimeout(300);
-expect(await page.isVisible('text=Nothing logged yet'), 'fresh user sees empty state');
+expect(await page.isVisible('text=Let’s find your next period'), 'fresh user sees empty state');
+// 1.0.6: first run asks for the last two periods — this journey logs them as they come, so: Skip, then Not sure
+await page.waitForSelector('[data-pp-skip]', { timeout: 6000 }).catch(() => {});
+if (await page.isVisible('[data-pp-skip]')) { await page.click('[data-pp-skip]'); await page.waitForTimeout(400); await page.click('[data-pp-skip]'); await page.waitForTimeout(300); }
 
 // Period plan: starts on these day offsets, lengths, a late 4th period.
 const periods = [{ at: 2, len: 5 }, { at: 30, len: 6 }, { at: 59, len: 5 }];
@@ -61,6 +64,7 @@ async function logToday({ flow, mood, sym = [] }) {
   await page.click('dialog button[type=submit]');
   await page.waitForTimeout(250);
   await page.locator('.moment-close').click({ timeout: 500 }).catch(() => {});
+  await page.goto(BASE + '#/today'); await page.waitForSelector('main h1'); // 1.0.6: logging happens on Tracker
 }
 
 for (let n = 0; n <= 120; n++) {
@@ -99,7 +103,7 @@ for (let n = 0; n <= 120; n++) {
     await page.goto(BASE + '#/tracker/insights'); await page.waitForSelector('main h1');
     expect(await page.isVisible('.phase.now:has-text("Get ready")'), 'plan marks "Get ready" 3 days before');
   }
-  if (n === 89) expect(await page.isVisible('text=day ago') || await page.isVisible('text=past'), 'late period acknowledged kindly');
+  if (n === 89) { await page.goto(BASE + '#/tracker'); await page.waitForSelector('main h1'); expect(await page.isVisible('text=day ago') || await page.isVisible('text=past'), 'late period acknowledged kindly'); }
   if (n === 91) {
     const d = await data();
     const h = d.expectHistory.at(-1);

@@ -957,12 +957,43 @@ html:is([data-vibe="engaging"], [data-vibe="funny"]) .j-toy { animation: toy-bob
 .expect-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .expect-form input { flex: 1; min-width: 150px; }
 .expect-now { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.day.expected { box-shadow: inset 0 0 0 2px var(--primary); }
-.day.expected .tilde { color: var(--primary); font-size: .8rem; }
 .star-key { color: var(--primary); font-weight: 900; }
-/* 1.0.5 Next period: her date ★ (solid) vs Puffkin's guess ☆ (lighter, dashed) — and the two-dates setup */
-.day.guess { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); background: color-mix(in srgb, var(--primary) 8%, transparent); }
-.day.guess .guess-star, .star-key.guess-star { color: color-mix(in srgb, var(--primary) 70%, var(--ink)); font-weight: 700; }
+/* 1.0.6 calendar marks (owner: "make the expected date and Puffkin's guess clearly different from logged days;
+   no tiny star"). Logged days keep their solid flow fill. Her expected date: diagonal hatch layer, a solid ring and a
+   "due" tag, with a slow pulse. Puffkin's guess: a dotted ring over a dot-grid layer and a "guess" tag, softly
+   breathing. Patterns are layers over the cell, so they read without colour too. */
+.day.expected:not(.period) {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, transparent) 0 3px, transparent 3px 8px);
+  box-shadow: inset 0 0 0 2.5px var(--primary);
+}
+.day.guess:not(.period) {
+  background-image: radial-gradient(color-mix(in srgb, var(--primary) 45%, transparent) 1.2px, transparent 1.6px);
+  background-size: 7px 7px;
+  outline: 2.5px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); outline-offset: -4px;
+}
+.day.expected:not(.period)::after, .day.guess:not(.period)::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  border: 2px solid var(--primary); opacity: 0; animation: mark-pulse 2.6s ease-in-out infinite;
+}
+.day.guess:not(.period)::after { border-style: dotted; animation-duration: 3.4s; }
+@keyframes mark-pulse { 0%, 100% { opacity: 0; transform: scale(1); } 50% { opacity: .7; transform: scale(1.06); } }
+html[data-motion-resolved="minimal"] .day::after, html[data-vibe="simple"] .day::after { animation: none !important; opacity: 0 !important; }
+.day .dtag {
+  position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); z-index: 2;
+  font: 800 .52rem/1 var(--display); letter-spacing: .02em; padding: 2px 4px; border-radius: 999px; white-space: nowrap;
+}
+.dtag.due { background: var(--primary); color: var(--on-primary, #fff); }
+.dtag.guess { background: var(--surface); color: var(--ink); border: 1.5px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); }
+.day.expected .num, .day.guess .num { font-weight: 900; line-height: 1; }
+.day.expected:not(.period), .day.guess:not(.period) { justify-content: flex-start; padding-top: 5px; }
+.day.expected:not(.period) .marks, .day.guess:not(.period) .marks { display: none; }
+.lg-cell { position: relative; display: inline-block; width: 26px; height: 20px; border-radius: 6px; margin-right: 6px; vertical-align: middle; }
+.lg-cell .dtag { bottom: -7px; font-size: .5rem; }
+.lg-cell.expected { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, transparent) 0 3px, transparent 3px 8px); box-shadow: inset 0 0 0 2px var(--primary); }
+.lg-cell.guess { background-image: radial-gradient(color-mix(in srgb, var(--primary) 45%, transparent) 1.2px, transparent 1.6px); background-size: 6px 6px; outline: 2px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); outline-offset: -3px; }
+.nx-tag { display: inline-block; font: 800 .7rem/1 var(--display); padding: 4px 8px; border-radius: 999px; vertical-align: 2px; margin-right: 4px; }
+.nx-tag.due { background: var(--primary); color: var(--on-primary); }
+.nx-tag.guess { background: var(--surface); color: var(--ink); border: 1.5px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); }
 .nx-star { font-size: 1.2rem; line-height: 1; }
 .nx-star.own { color: var(--primary); }
 .nx-star.guess { color: color-mix(in srgb, var(--primary) 65%, var(--ink)); }
@@ -2107,3 +2138,18 @@ html.splashing #main *, html.splashing #main *::before, html.splashing #main *::
 .aftercare li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; font-size: .92rem; line-height: 1.4; }
 .aftercare .ac-em { font-size: 1.15rem; line-height: 1.3; }
 .aftercare p { margin: 8px 0 0; }
+
+/* ===== 1.0.6 — Today is the mate's page: daily question chips, a single "period?" button ===== */
+.ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.ask-chip {
+  font: 700 .86rem/1.2 var(--display); padding: 8px 12px; min-height: 40px; border-radius: 999px; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 2px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--primary) 30%, transparent); transition: transform .15s var(--ease-bounce), background-color .15s;
+}
+.ask-chip:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.ask-chip:active { transform: translateY(1px); }
+.ask-chip.ghost { border-style: dashed; box-shadow: none; font-weight: 600; }
+.period-cta { display: grid; gap: 8px; }
+.period-cta .btn.big { white-space: normal; text-align: center; }
+.flows .ended-choice { border-style: dashed; }
+.flow-emoji { font-size: 1.2rem; line-height: 1; }

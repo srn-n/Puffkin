@@ -213,7 +213,7 @@ await scenario('Clock: midnight rollover switches mate; leap day; New Year', asy
 });
 
 await scenario('Range logging edge cases (future, reversed, >15 days, 1990, DST)', async (page, ctx, notes) => {
-  await page.goto(BASE + '#/today');
+  await page.goto(BASE + '#/tracker'); // 1.0.6: past dates live on Tracker
   const tryRange = async (s, e) => { await page.click('[data-range]'); await page.waitForSelector('dialog[open]'); await page.fill('#r-start', s); await page.fill('#r-end', e); await page.click('dialog button[type=submit]'); await page.waitForTimeout(300); const msg = await page.textContent('[data-range-msg]').catch(() => null); if (await page.isVisible('dialog[open]')) await page.click('dialog [data-cancel]'); return msg; };
   const fut = iso(new Date(Date.now() + 5 * 864e5));
   if (!(await tryRange(fut, fut))) notes.push('future range accepted');

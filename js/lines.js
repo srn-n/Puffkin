@@ -77,23 +77,22 @@ export function greeting({ theme, st, vibe, logged, nudge }) {
   if (st.kind === 'cycle' && st.afterDays) return afterLine(st.afterDays, vibe);
   if (forHer()) {
     if (st.kind === 'period' || st.kind === 'period-maybe') return partnerDayLine(st.periodDay, vibe);
-    if (vibe === 'simple') return logged || !nudge ? `${TOD[tod].word}.` : `${TOD[tod].word}. Nothing logged for her today yet.`;
+    if (vibe === 'simple') return `${TOD[tod].word}.`;
     if (st.kind === 'empty') return `I’m ${theme.mate}, today’s mate! Let’s learn how to look after her together. 💛`;
     if (st.kind === 'late') return 'No period logged for her yet. That’s common: bodies aren’t clocks. Stay calm and on her side. 🕰️';
     if (st.kind === 'window') return 'Her period might show up soon. Stock up on pads, snacks and her comfort things. 🎒';
-    const tip = pick(PARTNER_TIPS);
-    return nudge && !logged ? `${tip} Want to log her day?` : tip;
+    return pick(PARTNER_TIPS);
   }
   if (vibe === 'simple') {
     if (st.kind === 'period' || st.kind === 'period-maybe') return periodDayLine(st.periodDay, vibe);
-    return logged || !nudge ? `${TOD[tod].word}.` : `${TOD[tod].word}. Nothing logged today yet.`;
+    return `${TOD[tod].word}.`;
   }
   if (st.kind === 'empty') return `I’m ${theme.mate}, today’s mate! ${theme.hello[0]}`;
   if (st.kind === 'period' || st.kind === 'period-maybe') return periodDayLine(st.periodDay, vibe);
   if (st.kind === 'late') return 'No period logged yet — totally okay. Bodies aren’t clocks. 🕰️';
   if (st.kind === 'window') return 'Your period might show up soon — maybe pack a little kit? 🎒';
   const base = vibe === 'funny' ? pick([TOD[tod].funny, ...theme.funny]) : pick([TOD[tod].line, ...theme.hello]);
-  return nudge && !logged ? `${base} Want to log today?` : base;
+  return base;
 }
 
 /* ---------------- reactions after logging ---------------- */
@@ -189,4 +188,76 @@ export function buddyLine(theme, vibe) {
   if (forHer()) return `${theme.mate} is ${b.doing}. ${pick(PARTNER_TIPS)}`;
   if (vibe === 'funny') return `I’m ${b.doing}. Very important business. ${pick(theme.funny)}`;
   return `${theme.mate} is ${b.doing}. ${TOD[tod].line}`;
+}
+
+/* ---------------- daily questions (1.0.6, owner: "a daily companion, not only a period tracker") ----------------
+   When nobody is on a period, Today's mate asks a little question instead of nudging to log. Questions fit the time
+   of day (no "how was breakfast?" at midnight). Each refresh of the app asks a different one; nothing repeats until
+   every question for that time of day has been asked, and the whole list starts over every 48 hours.
+   Each question has three one-tap answers; the mate answers back with [line, expression]. */
+const A = (q, replies) => ({ q, replies });
+export const DAILY_ASKS = {
+  morning: [
+    A('Good morning! How did you sleep?', [['😴 Like a log', 'Yay! A rested you is my favourite you. ☀️', 'love'], ['🙂 Okay-ish', 'Okay-ish is a fine start. Slow and steady today. 🍵', 'happy'], ['🥱 Not great', 'Aw. Go gentle on yourself today — maybe an early night? 🌙', 'care']]),
+    A('Had some breakfast yet?', [['🥞 Yes!', 'Yum! Fuel for a good day. 💪', 'happy'], ['☕ Just a drink', 'A sip counts! Maybe grab a snack later? 🍌', 'wink'], ['⏳ Not yet', 'Little reminder from me: something small, when you can. 🥐', 'care']]),
+    A('What’s one thing you’re looking forward to today?', [['🎉 Something fun', 'Ooh, I love that for you! 🥳', 'love'], ['📚 Getting stuff done', 'Go get it! I’m cheering from here. 📣', 'happy'], ['🤷 Not sure yet', 'Then let’s find a tiny nice thing on the way. 🌼', 'wink']]),
+    A('Big glass of water to start the day?', [['💧 Done!', 'Hydration hero! 🏆', 'love'], ['👍 On it', 'I’ll wait… *sip sip* 💦', 'happy'], ['🙈 Later', 'Deal — but I’ll remind you with my eyes. 👀', 'wink']]),
+    A('Morning stretch with me? Reach up high!', [['🙆 Did it!', 'Ahh, that felt good, right? 🌤️', 'love'], ['🙂 A tiny one', 'Tiny stretches still count! 🐾', 'happy'], ['😅 Too sleepy', 'Fair. Yawning is a stretch too. 🥱', 'sleepy']]),
+    A('How’s your mood this morning?', [['🌞 Sunny', 'Sunny you, sunny me! ☀️', 'love'], ['⛅ A bit cloudy', 'Clouds pass. I’m here either way. 💛', 'care'], ['🌧️ Rainy', 'Rainy mornings are allowed. Want to breathe with me later? 🫶', 'care']]),
+  ],
+  afternoon: [
+    A('How’s your day going so far?', [['😄 Great!', 'Yesss! Tell me your secret! ✨', 'love'], ['😐 It’s okay', 'Okay is perfectly fine. Halfway there! 🌗', 'happy'], ['😮‍💨 Long one', 'Sending you a big squishy hug. 🤗', 'care']]),
+    A('Did you eat something yummy for lunch?', [['🍜 So yummy', 'Now I’m hungry too! 😋', 'love'], ['🥪 Just okay', 'Food is food — good job looking after you. 👍', 'happy'], ['⏳ Not yet', 'Little nudge: snack o’clock! 🍎', 'care']]),
+    A('Quick check: drunk some water today?', [['💧 Lots', 'Look at you, glowing! ✨', 'love'], ['🙂 A bit', 'One more glass and you’re a legend. 🥤', 'happy'], ['🙈 Oops', 'No stress — grab one now, I’ll wait! ⏳', 'wink']]),
+    A('Want a one-minute breathing break with me?', [['🫶 Yes please', 'In… and out… you can find me in Play → Breathe. 🌬️', 'love'], ['👀 Maybe later', 'I’ll be here when you need it. 💛', 'happy'], ['💪 I’m good', 'Love that energy! ⚡', 'wow']]),
+    A('Did something make you smile today?', [['😊 Yes!', 'Yay! Hold onto that one. 💛', 'love'], ['🤔 Let me think', 'Take your time — even a nice cloud counts. ☁️', 'happy'], ['😶 Not yet', 'Then here’s one from me: you’re doing great. 🌷', 'care']]),
+    A('Energy check — sparkly or sleepy?', [['✨ Sparkly', 'Zoom zoom! Let’s go! 🚀', 'wow'], ['😌 In between', 'Steady wins the day. 🐢', 'happy'], ['😴 Sleepy', 'A short walk or some fresh air might help. 🍃', 'sleepy']]),
+  ],
+  evening: [
+    A('How was your day?', [['🌟 Lovely', 'I’m so happy to hear that! 💛', 'love'], ['🙂 Fine', 'Fine days are the backbone of good weeks. 🧱', 'happy'], ['😣 Tough', 'Tough days end too. You made it through. 🫂', 'care']]),
+    A('What’s for dinner tonight?', [['🍝 Something cosy', 'Cosy dinners are the best dinners. 🕯️', 'love'], ['🍕 Treat night!', 'Ooh, save me a bite! 😋', 'wink'], ['🤷 No idea yet', 'Something warm and easy sounds perfect. 🍲', 'happy']]),
+    A('Got a little win from today to celebrate?', [['🏆 Yes!', 'Woohoo! Confetti for you! 🎉', 'love'], ['🙂 A small one', 'Small wins are still wins! 🌱', 'happy'], ['😕 Not really', 'Getting through the day IS a win. I mean it. 💛', 'care']]),
+    A('Time to unwind — what sounds nice?', [['📺 A show', 'Snacks and a show, perfect plan. 🍿', 'happy'], ['🛁 Bath or shower', 'Warm water fixes a lot. 🫧', 'love'], ['🎮 A game with me', 'Yay! Find me in Play. 🎮', 'wow']]),
+    A('Anything on your mind you want to let go of?', [['🎈 Letting it go', 'Bye-bye, worry! Off it floats. 🎈', 'love'], ['💭 A little', 'Want to write it in today’s note? It stays on your phone. 📝', 'care'], ['😌 All good', 'Love a calm mind. 🍃', 'happy']]),
+    A('Who made you smile today?', [['💞 Someone special', 'Aww, that’s the best feeling. 💛', 'love'], ['🐾 A furry friend', 'A fellow fluffball! 🐶', 'wow'], ['🤳 Myself', 'Proud of you! 🌟', 'happy']]),
+  ],
+  night: [
+    A('Still awake? How are you feeling?', [['😌 Calm', 'Calm is lovely. Sleep will find you soon. 🌙', 'happy'], ['🌀 Busy mind', 'Try breathing slowly with me: in 4, out 6. 🌬️', 'care'], ['🥱 Sleepy', 'Then off to bed, sleepyhead! 💤', 'sleepy']]),
+    A('What would make tomorrow lovely?', [['☀️ Sleeping in', 'Fingers crossed! 🤞', 'happy'], ['🎯 A good plan', 'Future you says thank you. 📋', 'love'], ['🧁 A treat', 'Noted! A treat it is. 🍰', 'wink']]),
+    A('Phone down soon? Your eyes deserve a rest.', [['📵 Okay!', 'Good night-night! I’ll be right here. 🌙', 'sleepy'], ['🙂 Five more minutes', 'Five. I’m counting. 😴', 'wink'], ['📖 Reading first', 'Ooh, a bedtime story. Cosy! 📚', 'happy']]),
+    A('One kind thing you did for yourself today?', [['💛 Got one', 'Love that. Do it again tomorrow! 🌷', 'love'], ['🤔 Hmm…', 'Resting right now counts. 🛌', 'care'], ['😅 Not today', 'Then here’s a kind thing: you showed up. 💛', 'care']]),
+    A('Night-time snack or straight to sleep?', [['🍪 A little snack', 'A tiny bedtime treat — I approve. 🍪', 'wink'], ['💤 Straight to sleep', 'Sweet dreams! 🌙', 'sleepy'], ['🍵 Warm drink', 'Something warm and cosy, perfect. ☕', 'happy']]),
+    A('Thank you for spending today with me. Was it a good one?', [['💛 It was', 'Then I’m the happiest mate ever. 🥰', 'love'], ['🙂 It was okay', 'Okay days still deserve a good night. 🌙', 'happy'], ['😔 Not really', 'Tomorrow’s a fresh page. I’ll be here. 🫂', 'care']]),
+  ],
+};
+// Guys get a few questions about looking after her mixed in (still kind, still daily-life).
+const PARTNER_ASKS = {
+  morning: A('Sent her a good-morning message yet?', [['💌 Yep', 'Smooth! That’s how you start a day right. 😎', 'love'], ['⏳ About to', 'Go on, I’ll wait. 💛', 'happy'], ['🤔 Should I?', 'Always yes. Short and sweet works. ☀️', 'wink']]),
+  afternoon: A('Checked in on her today?', [['👍 Yes', 'Great partner energy! 💪', 'love'], ['📱 Will do', 'A quick “how’s your day?” goes far. 💛', 'happy'], ['🙈 Forgot', 'No stress — now’s a perfect time. 📲', 'wink']]),
+  evening: A('Anything nice you could do for her tonight?', [['🍫 A treat', 'Snack delivery! You legend. 🍫', 'love'], ['🛋️ Cosy time', 'Blanket and a film — perfect. 🎬', 'happy'], ['🤔 Ideas?', 'Ask what she’d like. Listening is the best gift. 💛', 'care']]),
+  night: A('Said good night to her?', [['🌙 Yes', 'Sweet! Now get some sleep too. 💤', 'sleepy'], ['📱 Doing it now', 'Aww. 🥰', 'love'], ['😴 She’s asleep', 'Then tomorrow’s good-morning is yours. ☀️', 'happy']]),
+};
+
+const ASK_KEY = 'puffkin.ask';
+const ASK_RESET = 48 * 3600e3;
+let asked = null; // one question per app load (each refresh asks a new one)
+/** The question for this app load, for the time of day. Pass `next` for another one (tap on the bubble). */
+export function dailyAsk({ next = false, now = Date.now() } = {}) {
+  const slot = timeOfDay(new Date(now));
+  if (asked && asked.slot === slot && !next) return asked;
+  const pool = [...DAILY_ASKS[slot], ...(forHer() ? [PARTNER_ASKS[slot]] : [])];
+  let mem = {};
+  try { mem = JSON.parse(localStorage.getItem(ASK_KEY) || '{}') || {}; } catch (e) { mem = {}; }
+  const fresh = typeof mem.t !== 'number' || !(now - mem.t < ASK_RESET) || now < mem.t;
+  if (fresh) mem = { t: now, seen: {} };
+  if (typeof mem.seen !== 'object' || !mem.seen || Array.isArray(mem.seen)) mem.seen = {};
+  const seen = (Array.isArray(mem.seen[slot]) ? mem.seen[slot] : []).filter((i) => Number.isInteger(i) && i >= 0 && i < pool.length);
+  let left = pool.map((_, i) => i).filter((i) => !seen.includes(i));
+  if (!left.length) { seen.length = 0; left = pool.map((_, i) => i).filter((i) => i !== asked?.i); }
+  const i = left[0];
+  seen.push(i);
+  mem.seen[slot] = seen;
+  try { localStorage.setItem(ASK_KEY, JSON.stringify(mem)); } catch (e) { /* private mode: still works for this visit */ }
+  asked = { slot, i, ...pool[i] };
+  return asked;
 }

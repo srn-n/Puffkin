@@ -8,20 +8,22 @@ const where = IS_APP ? 'inside the app on this phone' : 'in this browser on this
 // [id, emoji, title, one-line summary, steps[], extra note?]
 const TOPICS = [
   ['start', '👋', 'Getting started', 'No account, no sign-up. Open it and it works.', [
-    'The welcome asks for a vibe, a name (optional) and your most recent period (optional). You can skip anything.',
+    'The welcome asks for a vibe and a name (optional). Then Puffkin asks when your <strong>last two periods</strong> started, so it can guess the next one straight away. <strong>Skip</strong> asks only for the latest one; <strong>Not sure</strong> skips it completely.',
     `Everything you enter is saved ${where}. Nothing is sent to a server.`,
     'Want to look around first? Settings → <strong>Load sample data</strong> fills the app with pretend entries. A banner reminds you, and <strong>Clear sample data</strong> removes them.',
     'Settings → <strong>Replay welcome</strong> shows the welcome again at any time.',
   ]],
-  ['today', '☀️', 'Today', 'Where you are in your cycle, and the quickest way to log.', [
+  ['today', '☀️', 'Today', 'Your mate’s page: a little chat every day, and your period when it’s here.', [
+    'When you’re not on your period, your mate asks a little question that fits the time of day — tap an answer and it replies. Each time you open Puffkin it asks something new.',
+    'Period here or on its way? Tap <strong>Log it</strong> and the Tracker opens with the log ready.',
     'The big card says what today is: a period day, a quiet day, or when your next period might come.',
     'During a period, the <strong>journey bar</strong> shows Day 1, Day 2, Day 3… with your mate hopping along.',
-    'Tap a mood face to save how you feel in one tap, or press <strong>Log today</strong> for the full form.',
+    'Tap a mood face to save how you feel in one tap. During a period, <strong>Log today</strong> opens the full form.',
     '<strong>Today’s log</strong> shows what you saved. Tap it to change it.',
-    'If nothing is logged yet, your mate may ask “log today?”. Turn that off in Settings → <strong>Gentle “log today?” nudge</strong>.',
   ]],
   ['log', '📝', 'Logging a day', 'Bleeding, symptoms, mood and a private note.', [
-    '<strong>Bleeding</strong>: none, spotting, light, medium or heavy. Light, medium and heavy are period days. Spotting is saved, but doesn’t start a period.',
+    '<strong>Bleeding</strong>: spotting, light, medium or heavy. Light, medium and heavy are period days. Spotting is saved, but doesn’t start a period. Nothing ticked means no bleeding; tap a ticked one again to untick it.',
+    'On a period day (or the days just after), <strong>Period ended</strong> makes that day the last day of the period.',
     '<strong>Anything else</strong>: cramps, headache, tiredness and other symptoms. Pick as many as fit.',
     '<strong>Mood</strong> and a <strong>note</strong> are optional. Notes stay on your device like everything else.',
     'Press <strong>Save</strong>. To remove a day, open it and press <strong>Delete</strong>.',
@@ -49,7 +51,7 @@ const TOPICS = [
   ]],
   ['estimate', '🔮', 'Estimates and insights', 'Rough guesses from your own entries, never a promise.', [
     'New here? The <strong>Next period</strong> card asks once for the start of your last two periods. That’s all Puffkin needs for a first guess.',
-    'Puffkin’s guess shows as ☆ in a lighter colour. Tap <strong>Looks right</strong> to make it your expected date (★); you won’t be asked again. Prefer your own date? Pick another.',
+    'On the calendar, Puffkin’s guess has a dotted ring and a <strong>guess</strong> tag; your own expected date has stripes and a <strong>due</strong> tag. Tap <strong>Looks right</strong> to turn the guess into your date; you won’t be asked again. Prefer your own date? Pick another.',
     'After two logged periods, <strong>Looking ahead</strong> shows your average cycle, average period length and the “wiggle room” between them.',
     'Expected dates are shown as a window, not a single day, because cycles naturally vary.',
     'Tracker → <strong>Insights</strong> tells <strong>your cycle story</strong> (charts, and symptom and mood patterns around your periods) and <strong>your plan, phase by phase</strong>. Patterns appear after a few cycles of logging.',

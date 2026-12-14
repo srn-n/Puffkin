@@ -71,12 +71,12 @@ const C = [523.25, 659.25, 783.99, 1046.5, 1318.5]; // C major sparkle
    it in their own voice: pitch, waveform, tempo and a signature layer.        */
 export const MATE_SOUND = {
   panda: { base: 220, wave: 'triangle', rate: 1.25, layer: 'hum' },   // Mochi: deep, slow and soft
-  cat:   { base: 620, wave: 'triangle', rate: 1,    layer: 'meow' },  // Pudding: curious mews
-  puppy: { base: 700, wave: 'square',   rate: 0.85, layer: 'arf', g: 0.45 }, // Bingsu: bouncy yaps
-  deer:  { base: 1180, wave: 'sine',    rate: 1.1,  layer: 'bell' },  // Macaron: gentle chimes
-  teddy: { base: 165, wave: 'triangle', rate: 1.3,  layer: 'sub' },   // Dango: big warm rumbles
-  bunny: { base: 1400, wave: 'sine',    rate: 0.7,  layer: 'squeak' },// Mallow: tiny quick squeaks
-  fox:   { base: 880, wave: 'triangle', rate: 0.95, layer: 'yip' },   // Yuzu: bright yips
+  cat:   { base: 620, wave: 'triangle', rate: 1,    layer: 'meow' },  // Taffy: curious mews
+  puppy: { base: 700, wave: 'square',   rate: 0.85, layer: 'arf', g: 0.45 }, // Waffle: bouncy yaps
+  deer:  { base: 1180, wave: 'sine',    rate: 1.1,  layer: 'bell' },  // Truffle: gentle chimes
+  teddy: { base: 165, wave: 'triangle', rate: 1.3,  layer: 'sub' },   // Fudge: big warm rumbles
+  bunny: { base: 1400, wave: 'sine',    rate: 0.7,  layer: 'squeak' },// Sweetpea: tiny quick squeaks
+  fox:   { base: 880, wave: 'triangle', rate: 0.95, layer: 'yip' },   // Sunny: bright yips
 };
 const layer = (t, p, at = 0) => {
   const b = p.base;
@@ -107,8 +107,8 @@ const PART_SOUND = {
 };
 
 /* ---------- vibration: each mate has their own rhythm ---------- */
-// [buzz ms, gap ms] — Mochi slow & soft, Pudding purry, Bingsu bouncy, Macaron delicate,
-// Dango big hugs, Mallow quick taps, Yuzu swishy.
+// [buzz ms, gap ms] — Mochi slow & soft, Taffy purry, Waffle bouncy, Truffle delicate,
+// Fudge big hugs, Sweetpea quick taps, Sunny swishy.
 export const MATE_BUZZ = {
   panda: [35, 70], cat: [12, 18], puppy: [25, 35], deer: [10, 60], teddy: [60, 60], bunny: [8, 25], fox: [20, 30],
 };

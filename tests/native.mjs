@@ -221,7 +221,7 @@ for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/mor
   await page.goto(BASE + '#/today'); await page.waitForTimeout(900);
   await page.click('[data-demo]'); await page.waitForTimeout(900);
   const main = await page.evaluate(() => document.querySelector('main').innerText);
-  check('Guy: Today says “Log her day” and “How’s she feeling?”', main.includes('Log her day') && main.includes('How’s she feeling?'));
+  check('Guy: Today says “Her period here or on its way?” and “How’s she feeling?”', main.includes('Her period here or on its way?') && main.includes('How’s she feeling?'));
   check('Guy: no “your period” / “Log today” on Today', !/your period|Log today|My period/i.test(main));
   await page.click('[data-qmood="sore"]'); await page.waitForTimeout(700);
   const bub = await page.textContent('[data-bubble]');
@@ -238,7 +238,7 @@ for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/mor
   const { ctx, page } = await open();
   await page.goto(BASE + '#/today'); await page.waitForTimeout(900);
   const main = await page.evaluate(() => document.querySelector('main').innerText);
-  check('Girl: Today still says “Log today” and “How’s today?”', main.includes('Log today') && main.includes('How’s today?') && !main.includes('Log her day'));
+  check('Girl: Today says “Period here or on its way?” and “How’s today?”', main.includes('Period here or on its way?') && main.includes('How’s today?') && !main.includes('Her period here'));
   await ctx.close();
 }
 /* ---------- welcome: a centred card where every step fits a small phone without scrolling ---------- */

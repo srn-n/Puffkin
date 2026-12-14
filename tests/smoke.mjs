@@ -109,7 +109,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.goto(BASE);
   await page.waitForSelector('.scene');
   await page.waitForTimeout(800);
-  check('Today opens with empty state', await page.isVisible('text=Nothing logged yet'));
+  check('Today opens with the mate’s page and a pointer to Tracker', await page.isVisible('text=Let’s find your next period') && await page.isVisible('[data-ask-chips]'));
   check('No journey bar before first entry', !(await page.isVisible('.journey')));
   check('Corner buddy visible', await page.isVisible('#buddy .buddy-btn'));
   await page.click('#buddy .buddy-btn');
@@ -131,11 +131,13 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
   await page.click('label.tog:has-text("Happy")');
   await page.click('dialog button[type=submit]');
   await page.waitForTimeout(500);
-  check('Mood-only log shows on Today (no "Nothing logged yet")', !(await page.isVisible('text=Nothing logged yet')) && await page.isVisible('.today-log:has-text("Happy")'));
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(500); // 1.0.6: logging happens on Tracker
+  check('Mood-only log shows on Today', await page.isVisible('.today-log:has-text("Happy")'));
   await page.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); d.days = {}; localStorage.setItem(k, JSON.stringify(d)); }, KEY);
   await page.reload(); await page.waitForTimeout(500);
 
-  // expected date
+  // expected date (1.0.6: set on the Tracker)
+  await page.goto(BASE + '#/tracker'); await page.waitForTimeout(400);
   await page.fill('#expect-date', iso(new Date(Date.now() + 5 * 864e5)));
   await page.click('[data-expect-form] button[type=submit]');
   await page.waitForTimeout(400);
