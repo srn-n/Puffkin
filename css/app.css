@@ -958,42 +958,6 @@ html:is([data-vibe="engaging"], [data-vibe="funny"]) .j-toy { animation: toy-bob
 .expect-form input { flex: 1; min-width: 150px; }
 .expect-now { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .star-key { color: var(--primary); font-weight: 900; }
-/* 1.0.6 calendar marks (owner: "make the expected date and Puffkin's guess clearly different from logged days;
-   no tiny star"). Logged days keep their solid flow fill. Her expected date: diagonal hatch layer, a solid ring and a
-   "due" tag, with a slow pulse. Puffkin's guess: a dotted ring over a dot-grid layer and a "guess" tag, softly
-   breathing. Patterns are layers over the cell, so they read without colour too. */
-.day.expected:not(.period) {
-  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, transparent) 0 3px, transparent 3px 8px);
-  box-shadow: inset 0 0 0 2.5px var(--primary);
-}
-.day.guess:not(.period) {
-  background-image: radial-gradient(color-mix(in srgb, var(--primary) 45%, transparent) 1.2px, transparent 1.6px);
-  background-size: 7px 7px;
-  outline: 2.5px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); outline-offset: -4px;
-}
-.day.expected:not(.period)::after, .day.guess:not(.period)::after {
-  content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
-  border: 2px solid var(--primary); opacity: 0; animation: mark-pulse 2.6s ease-in-out infinite;
-}
-.day.guess:not(.period)::after { border-style: dotted; animation-duration: 3.4s; }
-@keyframes mark-pulse { 0%, 100% { opacity: 0; transform: scale(1); } 50% { opacity: .7; transform: scale(1.06); } }
-html[data-motion-resolved="minimal"] .day::after, html[data-vibe="simple"] .day::after { animation: none !important; opacity: 0 !important; }
-.day .dtag {
-  position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); z-index: 2;
-  font: 800 .52rem/1 var(--display); letter-spacing: .02em; padding: 2px 4px; border-radius: 999px; white-space: nowrap;
-}
-.dtag.due { background: var(--primary); color: var(--on-primary, #fff); }
-.dtag.guess { background: var(--surface); color: var(--ink); border: 1.5px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); }
-.day.expected .num, .day.guess .num { font-weight: 900; line-height: 1; }
-.day.expected:not(.period), .day.guess:not(.period) { justify-content: flex-start; padding-top: 5px; }
-.day.expected:not(.period) .marks, .day.guess:not(.period) .marks { display: none; }
-.lg-cell { position: relative; display: inline-block; width: 26px; height: 20px; border-radius: 6px; margin-right: 6px; vertical-align: middle; }
-.lg-cell .dtag { bottom: -7px; font-size: .5rem; }
-.lg-cell.expected { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 26%, transparent) 0 3px, transparent 3px 8px); box-shadow: inset 0 0 0 2px var(--primary); }
-.lg-cell.guess { background-image: radial-gradient(color-mix(in srgb, var(--primary) 45%, transparent) 1.2px, transparent 1.6px); background-size: 6px 6px; outline: 2px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); outline-offset: -3px; }
-.nx-tag { display: inline-block; font: 800 .7rem/1 var(--display); padding: 4px 8px; border-radius: 999px; vertical-align: 2px; margin-right: 4px; }
-.nx-tag.due { background: var(--primary); color: var(--on-primary); }
-.nx-tag.guess { background: var(--surface); color: var(--ink); border: 1.5px dotted color-mix(in srgb, var(--primary) 80%, var(--ink)); }
 .nx-star { font-size: 1.2rem; line-height: 1; }
 .nx-star.own { color: var(--primary); }
 .nx-star.guess { color: color-mix(in srgb, var(--primary) 65%, var(--ink)); }
@@ -2153,3 +2117,62 @@ html.splashing #main *, html.splashing #main *::before, html.splashing #main *::
 .period-cta .btn.big { white-space: normal; text-align: center; }
 .flows .ended-choice { border-style: dashed; }
 .flow-emoji { font-size: 1.2rem; line-height: 1; }
+
+
+/* ===== 1.0.7 — the period calendar speaks one colour: red =====
+   Owner: green/blue "due"/"guess" tags clashed with the red period days. Every calendar mark now comes from the
+   mate's own period red (--period), in shades: logged days = solid fill (unchanged); "could start" range = a soft
+   tint; Puffkin's guess = the tint + an outlined drop; her expected date = a deeper tint + ring + a filled drop;
+   today = a deep wine ring. The drop shape, not only the colour, tells them apart. */
+html {
+  --p-tint: color-mix(in srgb, var(--period) 11%, var(--surface));
+  --p-tint2: color-mix(in srgb, var(--period) 20%, var(--surface));
+  --p-mid: color-mix(in srgb, var(--period) 58%, var(--surface));
+  --p-deep: color-mix(in srgb, var(--period) 70%, #1a070d);
+}
+.day.maybe, .day.today.maybe { border: 0; background: var(--p-tint); }
+.day.guess:not(.period) { background: var(--p-tint); box-shadow: inset 0 0 0 2px var(--p-mid); }
+.day.expected:not(.period) { background: var(--p-tint2); box-shadow: inset 0 0 0 2.5px var(--period); }
+.day.expected:not(.period) .num, .day.guess:not(.period) .num { color: var(--p-deep); font-weight: 900; }
+.day .marks { display: flex; justify-content: center; min-height: 10px; }
+.day .dmark { width: 9px; height: 11px; display: block; }
+.dmark path { stroke-width: 1.6; stroke-linejoin: round; }
+.dmark.full path { fill: var(--period); stroke: var(--period); }
+.dmark.line path { fill: var(--surface); stroke: var(--period); }
+/* today: a deep wine ring instead of the theme colour */
+.day.today { outline-color: var(--p-deep); }
+.day.today.selected, .day.selected { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5.5px var(--p-deep); }
+.day .note-dot, .day.period .note-dot { background: var(--p-mid); border-color: var(--surface); }
+.day[data-flow="heavy"] .note-dot { background: var(--on-period); border-color: var(--period); }
+/* a soft, slow breath on the two "next period" days — opacity only, no layout */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion-resolved="minimal"]):not([data-vibe="simple"]) .day.expected:not(.period) .dmark,
+  html:not([data-motion-resolved="minimal"]):not([data-vibe="simple"]) .day.guess:not(.period) .dmark { animation: drop-breathe 2.8s ease-in-out infinite; }
+}
+@keyframes drop-breathe { 0%, 100% { opacity: 1; transform: translateY(0); } 50% { opacity: .55; transform: translateY(-1px); } }
+/* legend keys match the cells */
+.legend .lg-day { position: relative; width: 22px; height: 20px; border-radius: 7px; display: inline-grid; place-items: end center; padding-bottom: 2px; background: var(--surface2); flex: none; }
+.legend .lg-day.maybe { background: var(--p-tint); }
+.legend .lg-day.guess { background: var(--p-tint); box-shadow: inset 0 0 0 2px var(--p-mid); }
+.legend .lg-day.expected { background: var(--p-tint2); box-shadow: inset 0 0 0 2px var(--period); }
+.legend .lg-day.today { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--p-deep); }
+.legend .lg-day .dmark { width: 8px; height: 10px; }
+.legend .lg-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--p-mid); flex: none; }
+/* the cycle bar above the calendar: same tint and wine ring */
+.j-seg.w { border: 1.5px solid var(--p-tint2); background: var(--p-tint); }
+.j-seg.t { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--p-deep); }
+.bead.t { border-color: var(--p-deep) !important; }
+.bead.w { background: var(--p-tint) !important; border: 1.5px solid var(--p-tint2) !important; }
+/* Next period card: a date tile with the same drop, red buttons */
+.next-card h2 { margin-bottom: 10px; }
+.nx-main { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+.nx-tile { position: relative; flex: none; width: 64px; padding: 6px 0 8px; border-radius: 14px; display: grid; justify-items: center; gap: 1px; background: var(--p-tint); box-shadow: inset 0 0 0 2px var(--p-mid); color: var(--p-deep); }
+.nx-tile.own { background: var(--p-tint2); box-shadow: inset 0 0 0 2.5px var(--period); }
+.nx-mon { font: 800 .72rem/1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.nx-day { font: 800 1.6rem/1 var(--display); }
+.nx-tile .dmark { width: 10px; height: 12px; }
+.nx-text { min-width: 0; }
+.nx-text .expect-now { margin: 0; }
+.nx-kind { margin: 2px 0 0; font-weight: 700; font-size: .9rem; color: var(--p-deep); }
+.btn.period { --b: var(--period); --t: var(--on-period); --p: var(--p-deep); background: var(--period); color: var(--on-period); border-color: var(--period); }
+.expect-other summary { color: var(--p-deep); }

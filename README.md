@@ -198,6 +198,13 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.0.7 — 17 Dec 2026
+
+- **Calendar in shades of red only:** logged days fill by flow; a soft pink shows when the next period could start; an outlined drop marks Puffkin's guess and a filled drop your own expected date; today has a deep wine ring. No more green/blue tags or stars.
+- **Your next period** card: a date tile that matches the calendar, red buttons.
+- **Smarter date entry:** dates in either order, the same date twice, a period typed as two starts, a date years ahead and very late periods are all handled kindly.
+- Details: `docs/releases/1.0.7.md`.
+
 ## 1.0.6 — 14 Dec 2026
 
 - **Today is your mate's page:** when you're not on your period, your mate asks a little question that fits the time of day and answers back — a new one every time you open Puffkin. **Period here or on its way? Log it** opens the Tracker.

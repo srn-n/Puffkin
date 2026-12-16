@@ -51,7 +51,7 @@ const TOPICS = [
   ]],
   ['estimate', '🔮', 'Estimates and insights', 'Rough guesses from your own entries, never a promise.', [
     'New here? The <strong>Next period</strong> card asks once for the start of your last two periods. That’s all Puffkin needs for a first guess.',
-    'On the calendar, Puffkin’s guess has a dotted ring and a <strong>guess</strong> tag; your own expected date has stripes and a <strong>due</strong> tag. Tap <strong>Looks right</strong> to turn the guess into your date; you won’t be asked again. Prefer your own date? Pick another.',
+    'On the calendar everything about periods is red: logged days fill up by flow, a soft pink shows when it could start, an <strong>outlined drop</strong> marks Puffkin’s guess and a <strong>filled drop</strong> marks your own expected date. Tap <strong>Yes, that looks right</strong> to turn the guess into your date; you won’t be asked again. Prefer your own date? Pick another.',
     'After two logged periods, <strong>Looking ahead</strong> shows your average cycle, average period length and the “wiggle room” between them.',
     'Expected dates are shown as a window, not a single day, because cycles naturally vary.',
     'Tracker → <strong>Insights</strong> tells <strong>your cycle story</strong> (charts, and symptom and mood patterns around your periods) and <strong>your plan, phase by phase</strong>. Patterns appear after a few cycles of logging.',

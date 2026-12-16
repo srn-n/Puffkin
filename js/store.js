@@ -287,7 +287,9 @@ export const store = {
     const periods = getPeriods();
     // Only a period that began around or after the day she set it answers it (1.0.5: logging an older,
     // forgotten period used to "resolve" it as weeks early and wipe her date). Up to 14 days early, 45 late.
-    const hit = periods.find((p) => p.start >= fmt(addDays(parse(ex.setOn), -3)) && p.start >= fmt(addDays(parse(ex.date), -14)) && diffDays(parse(ex.date), parse(p.start)) <= 45);
+    // 1.0.7: a period that starts after she set the date answers it even when it is very late (up to 120 days);
+    // before, a period more than 45 days late left the old date "overdue" for ever.
+    const hit = periods.find((p) => p.start >= fmt(addDays(parse(ex.setOn), -3)) && p.start >= fmt(addDays(parse(ex.date), -14)) && diffDays(parse(ex.date), parse(p.start)) <= (p.start >= ex.setOn ? 120 : 45));
     if (!hit) return null;
     const rec = { expected: ex.date, actual: hit.start, diff: diffDays(parse(ex.date), parse(hit.start)) };
     state.expectHistory = [...state.expectHistory.filter((h) => h.actual !== rec.actual), rec].slice(-24);

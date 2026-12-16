@@ -76,6 +76,11 @@ const { THEMES } = await import('../js/themes.js');
 const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 check('each mate’s name starts with its weekday’s letter', THEMES.every((t) => t.mate[0] === letters[t.day]), THEMES.map((t) => `${t.day}:${t.mate}`).join(' '));
 
+/* ---------------- 1.0.7: scenario review ---------------- */
+store.clearData(); store.setExpected(d(-60)); store.get().expected.setOn = d(-90); store.saveDay(T, { ...blank });
+const late = store.resolveExpectation();
+check('a period that comes 60 days after the expected date still answers it', late && late.diff === 60 && store.get().expected === null, JSON.stringify(late));
+
 /* ---------------- part 2: screens ---------------- */
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/';
 const pw = createRequire(import.meta.url)('playwright');
@@ -166,7 +171,34 @@ for (const g of ['female', 'male']) {
   await page.evaluate((x) => { const s = JSON.parse(localStorage.getItem('puffkin.v1')); s.days = x.days; s.expected = { date: x.ex, setOn: x.on }; localStorage.setItem('puffkin.v1', JSON.stringify(s)); }, { days: { ...mk(-40), ...mk(-12) }, ex: d(3), on: T });
   await page.reload(); await page.waitForTimeout(500);
   if (!(await page.isVisible(`[data-day="${d(3)}"]`))) { await page.click('[data-month="1"]'); await page.waitForTimeout(200); }
-  check(`(${g}) the expected date is tagged "due" (no star)`, (await page.textContent(`[data-day="${d(3)}"] .dtag`)) === 'due' && !(await page.textContent('.cal-grid')).includes('★'));
+  // 1.0.7: calendar marks are all red (from the mate's period colour), told apart by a filled vs outlined drop
+  check(`(${g}) the expected date shows a filled drop`, await page.isVisible(`[data-day="${d(3)}"] .dmark.full`));
+  const marks = await page.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const prim = cs.getPropertyValue('--primary').trim().toLowerCase();
+    const ex = document.querySelector('.day.expected');
+    const rgb = (h) => { const n = parseInt(h.replace('#', ''), 16); return `rgb(${n >> 16 & 255}, ${n >> 8 & 255}, ${n & 255})`; };
+    return { prim: rgb(prim), shadow: ex ? getComputedStyle(ex).boxShadow : '', drop: ex ? getComputedStyle(ex.querySelector('.dmark path')).fill : '', period: rgb(cs.getPropertyValue('--period').trim()) };
+  });
+  check(`(${g}) calendar marks use the period red, not the theme colour`, marks.drop === marks.period && !marks.shadow.includes(marks.prim), JSON.stringify(marks));
+  check(`(${g}) no "due"/"guess" tags or stars left on the calendar`, !(await page.$('.cal-grid .dtag')) && !/[★☆]/.test(await page.textContent('.cal-grid')));
+  // 1.0.7 scenarios in the setup form: swapped order, same date twice, one long period, far-future expected date
+  await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('puffkin.v1')); x.days = {}; x.expected = null; localStorage.setItem('puffkin.v1', JSON.stringify(x)); });
+  await page.goto(BASE + '#/tracker'); await page.reload(); await page.waitForTimeout(500);
+  await page.fill('#su-last', d(-40)); await page.fill('#su-prev', d(-12)); await page.click('[data-setup-form] button[type=submit]'); await page.waitForTimeout(400);
+  s = await data();
+  check(`(${g}) dates typed the other way round are swapped, not refused`, s.days[d(-40)]?.start === true && s.days[d(-12)]?.start === true);
+  await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('puffkin.v1')); x.days = {}; localStorage.setItem('puffkin.v1', JSON.stringify(x)); });
+  await page.reload(); await page.waitForTimeout(500);
+  await page.fill('#su-last', d(-12)); await page.fill('#su-prev', d(-12)); await page.click('[data-setup-form] button[type=submit]'); await page.waitForTimeout(400);
+  s = await data();
+  check(`(${g}) the same date twice is saved as one period`, s.days[d(-12)]?.start === true && Object.values(s.days).filter((x) => x.start).length === 1);
+  await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('puffkin.v1')); x.days = {}; localStorage.setItem('puffkin.v1', JSON.stringify(x)); });
+  await page.reload(); await page.waitForTimeout(500);
+  await page.fill('#su-last', d(-10)); await page.fill('#su-prev', d(-24)); await page.click('[data-setup-form] button[type=submit]'); await page.waitForTimeout(300);
+  check(`(${g}) two starts 2 weeks apart explain the "one long period" case`, /one long period/.test(await page.textContent('[data-setup-msg]')));
+  await page.fill('#expect-date', d(200)); await page.click('[data-expect-form] button[type=submit]').catch(() => {}); await page.waitForTimeout(300);
+  check(`(${g}) an expected date more than 4 months away is not saved`, !(await data()).expected);
   const ov = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(`(${g}) no sideways overflow at 360 px`, ov <= 0, String(ov));
   check(`(${g}) no page errors`, !errors.length, errors.slice(0, 2).join(' | '));

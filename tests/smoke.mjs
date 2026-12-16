@@ -582,7 +582,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
       const c = document.querySelector(`.day:not(.out)[data-flow="${fl}"]`); if (!c) return [fl, null];
       return [fl, Math.round(c.querySelector('.fill').getBoundingClientRect().height / c.getBoundingClientRect().height * 100)];
     })));
-    check(`Calendar fills by flow (${JSON.stringify(ratios)})`, ratios.heavy >= 88 && ratios.medium > 55 && ratios.medium < 75 && ratios.light > 25 && ratios.light < 42 && ratios.spotting > 5 && ratios.spotting < 22 && !(await p3.$('.day .marks svg')));
+    check(`Calendar fills by flow (${JSON.stringify(ratios)})`, ratios.heavy >= 88 && ratios.medium > 55 && ratios.medium < 75 && ratios.light > 25 && ratios.light < 42 && ratios.spotting > 5 && ratios.spotting < 22 && !(await p3.$('.day[data-flow] .marks svg')));
     // Notion 15 Nov: Today's Day 1 / Day 2 bar fills period days by flow too (no drop icons)
     await p3.goto(BASE + '#/today'); await p3.waitForTimeout(700);
     const jb = await p3.evaluate(() => { const seg = document.querySelector('.j-seg[data-flow]'); return { fill: !!seg?.querySelector('.fill'), drops: document.querySelectorAll('.j-drops, .j-seg svg').length }; });

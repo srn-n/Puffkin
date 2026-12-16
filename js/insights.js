@@ -156,8 +156,8 @@ export function analyse() {
 function expectForm(iso, value, label = 'Set date') {
   return `<form class="expect-form" data-expect-form>
         <label for="expect-date" class="sr-only">Expected start date</label>
-        <input type="date" id="expect-date" name="date" min="${iso}" value="${value}" required>
-        <button class="btn small" type="submit">${label}</button>
+        <input type="date" id="expect-date" name="date" min="${iso}" max="${fmt(addDays(parse(iso), 120))}" value="${value}" required>
+        <button class="btn period small" type="submit">${label}</button>
       </form>`;
 }
 const inDays = (n) => (n > 0 ? `in ${n} day${n === 1 ? '' : 's'}` : n === 0 ? 'today' : `${-n} day${n === -1 ? '' : 's'} ago`);
@@ -168,6 +168,16 @@ const inDays = (n) => (n > 0 ? `in ${n} day${n === 1 ? '' : 's'}` : n === 0 ? 't
  *  2. no date, but two periods are logged → show Puffkin's guess (☆, lighter) with "Looks right" to confirm it.
  *  3. neither → ask once for the start of her last two periods (that's all the estimate needs), or the date she expects.
  */
+/* Drops for "her date" (filled) and "Puffkin's guess" (outline); the calendar uses the same ones (1.0.7). */
+const DROP_PATH = 'M6 1.2C6 1.2 1.6 6.4 1.6 9.2a4.4 4.4 0 0 0 8.8 0C10.4 6.4 6 1.2 6 1.2Z';
+export const DROP_FULL = `<svg class="dmark full" viewBox="0 0 12 14" aria-hidden="true"><path d="${DROP_PATH}"/></svg>`;
+export const DROP_LINE = `<svg class="dmark line" viewBox="0 0 12 14" aria-hidden="true"><path d="${DROP_PATH}"/></svg>`;
+const tile = (date, kind) => {
+  const d = parse(date);
+  return `<div class="nx-tile ${kind}" aria-hidden="true"><span class="nx-mon">${d.toLocaleDateString(undefined, { month: 'short' })}</span><span class="nx-day">${d.getDate()}</span>${kind === 'own' ? DROP_FULL : DROP_LINE}</div>`;
+};
+const lateNote = (daysLate) => (daysLate > 14 ? ' More than two weeks late? If a pregnancy is possible, a test can tell you; a doctor can help with any worry.' : '');
+
 export function expectCardHTML() {
   const ex = store.get().expected;
   const iso = todayIso();
@@ -178,10 +188,15 @@ export function expectCardHTML() {
     const differs = est && Math.abs(diffDays(parse(ex.date), parse(est.center))) >= 3;
     return `
   <div class="card expect-card next-card" data-nx="own">
-    <h2>🗓️ ${say('Your next period', 'Her next period')}</h2>
-    <p class="expect-now"><span class="nx-tag due" aria-hidden="true">due</span><strong>Expected around ${short(ex.date)}</strong> <span class="chip">${inDays(until)}</span></p>
-    <p class="small muted">${ex.guess ? 'Puffkin’s guess, confirmed by you.' : 'The date you set.'} ${differs ? `From the periods you logged I’d guess around ${short(est.center)}.` : ''} ${until < 0 ? 'Not here yet? That’s common — timing shifts for lots of reasons. When it arrives, log the first day and I’ll note how it compared.' : 'When it arrives, log the first day — I’ll note whether it came on time, earlier or later.'}</p>
-    <div class="btn-row"><button class="btn small" data-log="${iso}">It started today</button><button class="btn ghost small" data-expect-clear>Clear date</button></div>
+    <h2>${say('Your next period', 'Her next period')}</h2>
+    <div class="nx-main">${tile(ex.date, 'own')}
+      <div class="nx-text">
+        <p class="expect-now"><strong>Expected around ${short(ex.date)}</strong></p>
+        <p class="nx-kind">${ex.guess ? 'Puffkin’s guess, confirmed' : say('Your date', 'Her date')} · ${inDays(until)}</p>
+      </div>
+    </div>
+    <p class="small muted">${differs ? `From the periods you logged I’d guess around ${short(est.center)}. ` : ''}${until < 0 ? `Not here yet? That’s common — timing shifts for lots of reasons. When it arrives, log the first day.${lateNote(-until)}` : 'When it arrives, log the first day — I’ll note whether it came on time, earlier or later.'}</p>
+    <div class="btn-row"><button class="btn period small" data-log="${iso}">It started today</button><button class="btn ghost small" data-expect-clear>Clear date</button></div>
     <details class="expect-other"><summary>Change the date</summary>${expectForm(iso, ex.date >= iso ? ex.date : fmt(addDays(parse(iso), 7)), 'Save date')}</details>
   </div>`;
   }
@@ -190,10 +205,15 @@ export function expectCardHTML() {
     const n = periods.length;
     return `
   <div class="card expect-card next-card" data-nx="guess">
-    <h2>🗓️ ${say('Your next period', 'Her next period')}</h2>
-    <p class="expect-now"><span class="nx-tag guess" aria-hidden="true">guess</span><strong>Around ${short(est.center)}</strong> <span class="chip guess-chip">Puffkin’s guess · ${inDays(until)}</span></p>
-    <p class="small muted">Worked out from the ${n} period${n === 1 ? '' : 's'} you logged (${est.confidence}, give or take ${est.spread} day${est.spread === 1 ? '' : 's'}). ${until < 0 ? 'It’s past the guess — late periods are common. When it comes, log the first day.' : 'Does it look right?'}</p>
-    ${until >= 0 ? `<div class="btn-row"><button class="btn small" data-expect-confirm="${est.center}">${ICONS.check}Looks right</button></div>` : ''}
+    <h2>${say('Your next period', 'Her next period')}</h2>
+    <div class="nx-main">${tile(est.center, 'guess')}
+      <div class="nx-text">
+        <p class="expect-now"><strong>Around ${short(est.center)}</strong></p>
+        <p class="nx-kind">Puffkin’s guess · ${inDays(until)}</p>
+      </div>
+    </div>
+    <p class="small muted">From the ${n} period${n === 1 ? '' : 's'} you logged: could start ${short(est.from)} – ${short(est.to)} (${est.confidence}). ${until < 0 ? `It’s past the guess — late periods are common. When it comes, log the first day.${lateNote(-until)}` : 'Does it look right?'} Guesses can’t be used as contraception.</p>
+    ${until >= 0 ? `<div class="btn-row"><button class="btn period small" data-expect-confirm="${est.center}">Yes, that looks right</button></div>` : `<div class="btn-row"><button class="btn period small" data-log="${iso}">It started today</button></div>`}
     <details class="expect-other"><summary>Pick another date</summary>${expectForm(iso, est.center >= iso ? est.center : fmt(addDays(parse(iso), 7)), 'Save date')}</details>
   </div>`;
   }
@@ -201,16 +221,16 @@ export function expectCardHTML() {
   const before = one ? fmt(addDays(parse(periods[0].start), -15)) : iso;
   return `
   <div class="card expect-card next-card" data-nx="setup">
-    <h2>🗓️ ${one ? 'One more date' : say('Let’s find your next period', 'Let’s find her next period')}</h2>
+    <h2>${one ? 'One more date' : say('Let’s find your next period', 'Let’s find her next period')}</h2>
     <p class="small muted">${one
       ? `I know ${say('your', 'her')} period that started ${short(periods[0].start)}. When did the one before it start? Then I can guess the next one.`
       : say('When did your last two periods start? That’s all I need to guess the next one. Not sure about the one before? Leave it empty.', 'When did her last two periods start? That’s all I need to guess the next one. Not sure about the one before? Leave it empty.')}</p>
     <form class="setup-form" data-setup-form novalidate>
       ${one ? '' : `<div class="field"><label for="su-last">${say('Last period started', 'Her last period started')}</label><input type="date" id="su-last" name="last" max="${iso}" required></div>`}
-      <div class="field"><label for="su-prev">${one ? 'The one before started' : 'The one before started'} ${one ? '' : '<span class="muted small">(optional)</span>'}</label><input type="date" id="su-prev" name="prev" max="${before}" ${one ? 'required' : ''}></div>
+      <div class="field"><label for="su-prev">${one ? 'The one before started' : 'One before <span class="muted small">(optional)</span>'}</label><input type="date" id="su-prev" name="prev" max="${before}" ${one ? 'required' : ''}></div>
       ${one ? '' : `<div class="field"><label for="su-len">Usually lasts</label><select id="su-len" name="len">${[3, 4, 5, 6, 7, 8].map((d) => `<option value="${d}" ${d === 5 ? 'selected' : ''}>${d} days</option>`).join('')}</select></div>`}
       <p class="small" data-setup-msg role="alert"></p>
-      <button class="btn small" type="submit">${ICONS.check}Save</button>
+      <button class="btn period small" type="submit">Save</button>
     </form>
     <p class="small muted or-line">${say('Or, if you just know when you expect the next one:', 'Or, if she just knows when she expects the next one:')}</p>
     ${expectForm(iso, fmt(addDays(parse(iso), 14)))}

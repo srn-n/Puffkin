@@ -14,7 +14,7 @@ import { renderBuddy } from './buddy.js';
 import { startOnboarding, VIBES } from './onboarding.js';
 import { feedbackView } from './feedback.js';
 import { partnersHTML, bindAcademy, academyProgress } from './partners.js';
-import { insightsHTML, expectCardHTML, planState, analyse, PHASES, tipsFor } from './insights.js';
+import { insightsHTML, expectCardHTML, planState, analyse, PHASES, tipsFor, DROP_FULL, DROP_LINE } from './insights.js';
 import { productsView } from './products.js';
 import { aboutView, termsView, privacyView } from './legal.js';
 import { howtoView } from './howto.js';
@@ -616,7 +616,9 @@ function openFutureDay(iso) {
   });
 }
 
+const EXPECT_MAX_DAYS = 120; // a date further out is almost always a typo (1.0.7)
 function setExpectedDate(date, { guess = false } = {}) {
+  if (diffDays(parse(todayIso()), parse(date)) > EXPECT_MAX_DAYS) { toast('That’s more than 4 months away. Pick a date in the next 4 months — Puffkin keeps it to one cycle at a time.', { e: 'idle', kind: 'nod', ms: 5200 }); return; }
   store.setExpected(date, { guess: guess || estimate()?.center === date });
   syncReminder(); // heads-ups for the week before it
   const days = diffDays(parse(todayIso()), parse(date));
@@ -731,7 +733,7 @@ function calendarHTML() {
     ].filter(Boolean).join(', ');
     cells += `<button class="${cls}" data-day="${di}"${flow ? ` data-flow="${flow}"` : ''} aria-label="${label}">
       ${flow ? `<span class="fill" aria-hidden="true"></span><span class="fill-num" aria-hidden="true"><span>${d.getDate()}</span><span class="marks"></span></span>` : ''}<span class="num" aria-hidden="true">${d.getDate()}</span>
-      <span class="marks" aria-hidden="true">${maybe && !guess && di !== exp ? '<span class="tilde">~</span>' : ''}</span>${di === exp && !period ? '<span class="dtag due" aria-hidden="true">due</span>' : guess ? '<span class="dtag guess" aria-hidden="true">guess</span>' : ''}
+      <span class="marks" aria-hidden="true">${di === exp && !period ? DROP_FULL : guess ? DROP_LINE : ''}</span>
       ${extra ? '<span class="note-dot" aria-hidden="true"></span>' : ''}
     </button>`;
   }
@@ -748,11 +750,11 @@ function calendarHTML() {
     <ul class="legend" style="margin-top:12px">
       <li class="fill-key"><span class="fk" data-flow="spotting"></span><span class="fk" data-flow="light"></span><span class="fk" data-flow="medium"></span><span class="fk" data-flow="heavy"></span>Filled by flow: spotting → heavy</li>
       ${Object.values(store.get().days).some((x) => x.flow === 'unlogged') ? '<li class="fill-key"><span class="fk" data-flow="unlogged"></span>Period day, flow not logged</li>' : ''}
-      <li><span class="bead w"></span>Possible start ~</li>
-      <li><span class="lg-cell expected" aria-hidden="true"><span class="dtag due">due</span></span>${say('Your expected date', 'Her expected date')}</li>
-      ${est ? '<li><span class="lg-cell guess" aria-hidden="true"><span class="dtag guess">guess</span></span>Puffkin’s guess (tap to confirm)</li>' : ''}
-      <li><span class="bead t"></span>Today</li>
-      <li><span class="bead" style="background:var(--accent);width:9px;height:9px"></span>Notes / symptoms</li>
+      ${est ? '<li><span class="lg-day maybe" aria-hidden="true"></span>Could start (Puffkin’s range)</li>' : ''}
+      ${est ? `<li><span class="lg-day guess" aria-hidden="true">${DROP_LINE}</span>Puffkin’s guess — tap it to confirm</li>` : ''}
+      <li><span class="lg-day expected" aria-hidden="true">${DROP_FULL}</span>${say('Your expected date', 'Her expected date')}</li>
+      <li><span class="lg-day today" aria-hidden="true"></span>Today</li>
+      <li><span class="lg-dot" aria-hidden="true"></span>Notes / symptoms</li>
     </ul>`;
 }
 
@@ -786,7 +788,7 @@ function tracker(sub) {
       <div class="card">
         ${calendarHTML()}
         <div class="cal-quick">
-          <button class="btn" data-log="${todayIso()}">${ICONS.plus}${logShort(!!store.getDay(todayIso()))}</button>
+          <button class="btn period" data-log="${todayIso()}">${ICONS.plus}${logShort(!!store.getDay(todayIso()))}</button>
           <button class="btn ghost" data-range>${ICONS.edit}${pastLabel()}</button>
           ${st.kind === 'period' || st.kind === 'period-maybe' ? `<button class="btn ghost" data-ended style="grid-column:1/-1">${say('My period has ended', 'Her period has ended')}</button>` : ''}
           <button class="btn ghost small" data-month="0" style="grid-column:1/-1">Jump to this month</button>
@@ -1335,6 +1337,26 @@ document.addEventListener('submit', (ev) => {
   setExpectedDate(date);
 });
 
+/* Checks the two start dates people type (1.0.7, from the scenario review): accepts them in either order, treats
+   the same date twice as one, refuses future dates and gaps that can't be one cycle (with a reason that also
+   covers "that was one long period"). Returns { last, prev } or { msg }. */
+function checkStarts(last, prev, who = 'your') {
+  const iso = todayIso();
+  const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= '1900-01-01';
+  if (!ok(last) && ok(prev)) { last = prev; prev = ''; }
+  if (!ok(last)) return { msg: `Please pick the day ${who === 'her' ? 'her' : 'your'} last period started.` };
+  if (prev && !ok(prev)) return { msg: 'Please pick a real date for the one before, or leave it empty.' };
+  if (prev && prev > last) [last, prev] = [prev, last];
+  if (last > iso) return { msg: 'That date is in the future. A period that hasn’t started yet goes in “the date you expect it” instead.' };
+  if (prev === last) prev = '';
+  if (prev) {
+    const gap = diffDays(parse(prev), parse(last));
+    if (gap < 15) return { msg: `Those two starts are only ${gap} day${gap === 1 ? '' : 's'} apart. If it was one long period, enter just its first day. Otherwise the one before should be earlier — most cycles are about 21–35 days.` };
+    if (gap > 90) return { msg: `Those are ${gap} days apart — too long for one cycle. If a period came in between, enter that one; or leave “the one before” empty.` };
+  }
+  return { last, prev };
+}
+
 /* "When did your last two periods start?" (1.0.5). Each start becomes a period with Day 1 marked, her usual length
    long (never past today), so the estimate has its one full cycle. Checks the gap is a real cycle (15–90 days). */
 function saveSetup(form) {
@@ -1342,23 +1364,16 @@ function saveSetup(form) {
   const iso = todayIso();
   const periods = getPeriods();
   const one = periods.length === 1;
-  const last = one ? periods[0].start : f.get('last');
-  const prev = f.get('prev') || '';
   const len = Number(f.get('len')) || usualLength();
   const msg = $('[data-setup-msg]', form);
   const warn = (t) => { msg.textContent = t; sfx('warn'); };
-  const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= '1900-01-01';
-  if (!ok(last)) { warn(say('Please pick the day your last period started.', 'Please pick the day her last period started.')); return; }
-  if (last > iso) { warn('That date is in the future. For a future date, use “the date you expect it” below.'); return; }
-  if (one && !ok(prev)) { warn('Please pick the day the one before started.'); return; }
-  if (prev) {
-    if (!ok(prev)) { warn('Please pick a real date for the one before.'); return; }
-    const gap = diffDays(parse(prev), parse(last));
-    if (gap < 15) { warn(`Those starts are only ${Math.max(gap, 0)} day${gap === 1 ? '' : 's'} apart — the one before should be earlier (most cycles are about 21–35 days).`); return; }
-    if (gap > 90) { warn(`Those starts are ${gap} days apart. That’s long for one cycle — if a period was missed in between, add that one instead, or just set the date you expect.`); return; }
-  }
-  if (prev) store.addPastPeriod(prev, len);
-  if (!one) store.addPastPeriod(last, len);
+  if (one && !f.get('prev')) { warn('Please pick the day the one before started.'); return; }
+  // with one period known, the new date may be older (the one before) or newer (a later period she forgot)
+  const c = checkStarts(one ? periods[0].start : f.get('last'), f.get('prev') || '', forHer() ? 'her' : 'your');
+  if (c.msg) { warn(c.msg); return; }
+  const known = one ? periods[0].start : null;
+  if (c.prev && c.prev !== known) store.addPastPeriod(c.prev, len);
+  if (c.last !== known) store.addPastPeriod(c.last, len);
   const res = store.resolveExpectation();
   syncReminder();
   if (!store.lastSaveOk) { route(); return; }
@@ -1512,17 +1527,10 @@ function askPastPeriods() {
     $('[data-past-form]', dlg).addEventListener('submit', (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
-      const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && v >= '1900-01-01' && v <= iso;
-      const last = f.get('last'), prev = f.get('prev') || '';
-      if (!ok(last)) { msg.textContent = 'Please pick the day it started (today or earlier).'; sfx('warn'); return; }
-      if (prev) {
-        if (!ok(prev)) { msg.textContent = 'Please pick a real date for the one before.'; sfx('warn'); return; }
-        const gap = diffDays(parse(prev), parse(last));
-        if (gap < 15) { msg.textContent = `Those starts are only ${Math.max(gap, 0)} day${gap === 1 ? '' : 's'} apart — the one before should be earlier (most cycles are about 21–35 days).`; sfx('warn'); return; }
-        if (gap > 90) { msg.textContent = `Those are ${gap} days apart — that’s long for one cycle. Leave the one before empty if you’re not sure.`; sfx('warn'); return; }
-        store.addPastPeriod(prev, 5);
-      }
-      store.addPastPeriod(last, 5);
+      const c = checkStarts(f.get('last'), f.get('prev') || '', forHer() ? 'her' : 'your');
+      if (c.msg) { msg.textContent = c.msg; sfx('warn'); return; }
+      if (c.prev) store.addPastPeriod(c.prev, 5);
+      store.addPastPeriod(c.last, 5);
       syncReminder();
       dlg.close();
       if (!store.lastSaveOk) return;
