@@ -198,6 +198,13 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.0.8 — 24 Dec 2026
+- **Full test before production.** No new features: 24 bugs fixed, most with their own check in the new `tests/bugs.mjs`.
+- Your own entries are safer: sample data can't replace them, and importing a backup asks first.
+- Snack Stack and Mate Says keep going after you switch apps, and "Log today" is always today.
+- "Delete all my data" also cancels the app's waiting notifications.
+- Details: `docs/releases/1.0.8.md`.
+
 ## 1.0.7 — 17 Dec 2026
 
 - **Calendar in shades of red only:** logged days fill by flow; a soft pink shows when the next period could start; an outlined drop marks Puffkin's guess and a filled drop your own expected date; today has a deep wine ring. No more green/blue tags or stars.

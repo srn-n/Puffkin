@@ -205,16 +205,18 @@ function journeyBar(st, iso, { compact = false } = {}) {
     title = `Cycle day ${cur}`;
     sub = st.est ? `Next period might start around ${niceDate(st.est.from, { month: 'short', day: 'numeric' })} – ${niceDate(st.est.to, { month: 'short', day: 'numeric' })}.` : 'Log one more period and a rough estimate will appear here.';
   }
-  const segs = Array.from({ length: n }, (_, i) => {
+  const off = Math.max(0, cur - n); // a very long gap: the bar shows the latest days, so today stays on it (1.0.8)
+  const segs = Array.from({ length: n }, (_, k) => {
+    const i = k + off;
     const d = fmt(addDays(start, i));
     const e = days[d];
     const p = isPeriodDay(e);
     const cls = [p ? 'p' : '', i + 1 === cur ? 't' : '', d > iso ? 'f' : '', !inPeriod && st.est && d >= st.est.from && d <= st.est.to && d > iso ? 'w' : ''].join(' ');
-    const label = inPeriod || i === 0 || i + 1 === cur || (i + 1) % 7 === 0 ? `<small>${inPeriod ? `Day ${i + 1}` : i + 1}</small>` : '';
+    const label = inPeriod || k === 0 || i + 1 === cur || (i + 1) % 7 === 0 ? `<small>${inPeriod ? `Day ${i + 1}` : i + 1}</small>` : '';
     // a period day fills up by its flow (heavy full … light a third), same as the calendar — no drop icons
-    return `<li class="j-seg ${cls}"${p ? ` data-flow="${e.flow}"` : ''} style="--i:${i}">${p ? '<span class="fill" aria-hidden="true"></span>' : ''}${label}</li>`;
+    return `<li class="j-seg ${cls}"${p ? ` data-flow="${e.flow}"` : ''} style="--i:${k}">${p ? '<span class="fill" aria-hidden="true"></span>' : ''}${label}</li>`;
   }).join('');
-  const pct = ((cur - 0.5) / n) * 100;
+  const pct = ((cur - off - 0.5) / n) * 100;
   const logged = store.getDay(iso);
   const tag = inPeriod ? `Day ${cur}!` : vibe() === 'funny' ? 'Me!' : 'Today';
   return `
@@ -403,7 +405,7 @@ function today() {
       const card = $('[data-today-card] .today-log');
       if (card) card.outerHTML = todayLogHTML(iso);
       const btn = $('.today-actions [data-log]');
-      if (btn) btn.innerHTML = `${ICONS.plus}${logLabel(!!store.getDay(iso))}`;
+      if (btn && onPeriod) btn.innerHTML = `${ICONS.plus}${logLabel(!!store.getDay(iso))}`; // otherwise it's the "Period here?" button
     },
   });
 }
@@ -478,6 +480,7 @@ function openDay(iso) {
     if (!picker) return;
     const flow = $('input[name=flow]:checked', dlg)?.value;
     picker.hidden = !PERIOD_FLOWS.includes(flow);
+    picker.disabled = picker.hidden; // a hidden, half-typed date must not block Save (1.0.8)
     const other = $('input[name=pstart_other]', dlg)?.value;
     const st = other || $('input[name=pstart]:checked', dlg)?.value;
     const who = iso === todayIso() ? 'Today' : 'This day';
@@ -601,7 +604,7 @@ function openFutureDay(iso) {
     <form method="dialog" data-future-form>
       <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'wink', label: '' })}</div>
         <div><h2 id="sheet-title">${niceDate(iso, { weekday: 'long', month: 'long', day: 'numeric' })}</h2><span class="chip">in ${diffDays(parse(todayIso()), parse(iso))} day${diffDays(parse(todayIso()), parse(iso)) === 1 ? '' : 's'}</span></div></div>
-      <p class="small">${isEx ? `This is ${W.your} expected date (marked “due”).` : isGuess ? `This is my guess for ${W.your} next period (marked “guess”), from the periods you logged.` : `This day hasn’t happened yet, so it can’t be logged. ${ex ? `${W.Your} expected date is ${niceDate(ex.date, { month: 'short', day: 'numeric' })}.` : est ? `My guess for the next period is ${niceDate(est.center, { month: 'short', day: 'numeric' })}.` : ''}`}</p>
+      <p class="small">${isEx ? `This is ${W.your} expected date (the filled drop on the calendar).` : isGuess ? `This is my guess for ${W.your} next period (the outlined drop on the calendar), from the periods you logged.` : `This day hasn’t happened yet, so it can’t be logged. ${ex ? `${W.Your} expected date is ${niceDate(ex.date, { month: 'short', day: 'numeric' })}.` : est ? `My guess for the next period is ${niceDate(est.center, { month: 'short', day: 'numeric' })}.` : ''}`}</p>
       <div class="sheet-actions"><span></span><div class="btn-row">
         <button type="button" class="btn ghost" data-cancel>Close</button>
         ${isEx ? `<button type="button" class="btn ghost" data-fx="clear">Clear expected date</button>`
@@ -635,12 +638,14 @@ function afterSave(iso, entry, t) {
   const script = reactionScript(entry, vibe(), t);
   const d = parse(iso);
   if (location.hash.startsWith('#/tracker')) { calMonth = new Date(d.getFullYear(), d.getMonth(), 1, 12); selected = iso; }
+  // before drawing the page, so an answered expected date is gone from it straight away (1.0.8)
+  const res = store.lastSaveOk && !empty ? store.resolveExpectation() : null;
+  if (res) syncReminder();
   route();
   const cell = $(`[data-day="${iso}"]`);
   if (cell) cell.classList.add('just-saved');
   if (!store.lastSaveOk) return; // the storage warning explains what happened
   if (empty) { toast('Saved — nothing logged for that day.', { e: 'idle', kind: 'nod' }); return; }
-  const res = store.resolveExpectation();
   sfx(script.gentle ? 'gentle' : 'save');
   const lines = res ? [...script.lines, expectLine(res)] : script.lines;
   moment({ lines, e: script.e, exprs: script.exprs, kind: script.kind, fx: script.fx, gentle: script.gentle });
@@ -727,7 +732,7 @@ function calendarHTML() {
       di === iso ? 'today' : '',
       period ? (e.flow === 'unlogged' ? 'period day, flow not logged' : `period day, ${e.flow} flow`) : e && e.flow === 'spotting' ? 'spotting' : '',
       maybe ? 'possible period start (estimate)' : '',
-      di === exp ? 'your expected start date' : '',
+      di === exp ? `${W.your} expected start date` : '',
       guess ? 'Puffkin’s guess for the next period' : '',
       extra ? 'has notes or symptoms' : '',
     ].filter(Boolean).join(', ');
@@ -790,7 +795,7 @@ function tracker(sub) {
         <div class="cal-quick">
           <button class="btn period" data-log="${todayIso()}">${ICONS.plus}${logShort(!!store.getDay(todayIso()))}</button>
           <button class="btn ghost" data-range>${ICONS.edit}${pastLabel()}</button>
-          ${st.kind === 'period' || st.kind === 'period-maybe' ? `<button class="btn ghost" data-ended style="grid-column:1/-1">${say('My period has ended', 'Her period has ended')}</button>` : ''}
+          ${(st.kind === 'period' || st.kind === 'period-maybe') && store.get().notify?.ended !== st.last.start ? `<button class="btn ghost" data-ended style="grid-column:1/-1">${say('My period has ended', 'Her period has ended')}</button>` : ''}
           <button class="btn ghost small" data-month="0" style="grid-column:1/-1">Jump to this month</button>
         </div>
       </div>
@@ -931,7 +936,8 @@ function srcList(keys) {
 }
 
 const QUIZ_LEN = 7;
-let quizIdx = 0, quizScore = 0, quizStreak = 0, quizSet = null;
+let quizIdx = 0, quizScore = 0, quizStreak = 0, quizSet = null, quizAnswered = false;
+const quizAdvance = () => { quizAnswered = false; quizIdx++; if (quizIdx >= QUIZ_LEN) store.setBest('quiz', quizScore); };
 const quizQs = () => (quizSet ||= [...QUIZ].sort(() => Math.random() - 0.5).slice(0, QUIZ_LEN));
 function quizHTML() {
   if (quizIdx >= QUIZ_LEN) {
@@ -967,6 +973,7 @@ function guide(sub) {
     if (sub === 'academy') setTimeout(() => $('#topic-academy')?.scrollIntoView({ block: 'start', behavior: motionOn() ? 'smooth' : 'auto' }), 60);
     return;
   }
+  if (quizAnswered) quizAdvance(); // she left after answering: go on, so a question never counts twice (1.0.8)
   main.innerHTML = `
   <section class="page">
     <div class="page-head"><div><p class="eyebrow">${ICONS.guide.replace('<svg ', '<svg width="18" height="18" ')}Health guide</p><h1>Gentle, honest info</h1>
@@ -1023,6 +1030,8 @@ function guide(sub) {
 }
 
 function answerQuiz(ans) {
+  if (quizAnswered) return;
+  quizAnswered = true;
   const q = quizQs()[quizIdx];
   const right = (ans === 'fact') === q.fact;
   if (right) { quizScore++; quizStreak++; } else quizStreak = 0;
@@ -1206,7 +1215,7 @@ document.addEventListener('click', async (ev) => {
   }
   if (d.expectConfirm) return setExpectedDate(d.expectConfirm, { guess: true });
   if (d.askReply !== undefined) return answerAsk(Number(d.askReply));
-  if (d.log && 'toTracker' in d) { const day = d.log; location.hash = '#/tracker'; setTimeout(() => openDay(day), 120); return; }
+  if (d.log && 'toTracker' in d) { const day = d.log; location.hash = '#/tracker'; setTimeout(() => { if (!document.querySelector('dialog[open]')) openDay(day); }, 120); return; }
   if (d.log) return openDay(d.log);
   if ('range' in d) return openRange();
   if (d.day) {
@@ -1223,13 +1232,14 @@ document.addEventListener('click', async (ev) => {
     tracker();
     const m = $('[data-cal-mate] .mate');
     if (m && n !== 0) react(m, 'nod');
+    $(`[data-month="${n}"]`)?.focus({ preventScroll: true }); // the page was redrawn: keep the keyboard where it was
     return;
   }
   if (d.goto) { const g = parse(d.goto); calMonth = new Date(g.getFullYear(), g.getMonth(), 1, 12); selected = d.goto; tracker(); window.scrollTo({ top: 0 }); toast('Tap any day of that period to change its flow, or delete it.', { e: 'idle', kind: 'nod' }); return; }
   if (d.delp) {
     const p = getPeriods().find((x) => x.start === d.delp);
     if (p && await confirmDialog({ title: 'Delete this period?', body: `This removes the bleeding entries from ${niceDate(p.start)} to ${niceDate(p.end)}. Notes and symptoms on those days are kept.`, ok: 'Delete period', danger: true })) {
-      store.deletePeriod(p); toast('Period deleted.', { e: 'idle', kind: 'nod' }); tracker();
+      store.deletePeriod(p); syncReminder(); toast('Period deleted.', { e: 'idle', kind: 'nod' }); tracker();
     }
     return;
   }
@@ -1239,9 +1249,12 @@ document.addEventListener('click', async (ev) => {
     toast(`Got it. ${W.Your} period ends on the last day you logged (${niceDate(last.end, { month: 'short', day: 'numeric' })}). ${afterLine(1, store.get().settings.vibe)}`, { e: 'happy', ms: 6000 });
     return;
   }
-  if ('demo' in d) { store.loadDemo(); toast('Sample data loaded — four made-up periods. Clear it any time.', { e: 'wink', ms: 4200 }); route(); return; }
+  if ('demo' in d) {
+    if (!store.loadDemo()) { toast('You already have your own entries, so I kept them. Sample data only works on an empty calendar.', { e: 'care', kind: 'nod', ms: 5200 }); return; }
+    syncReminder(); toast('Sample data loaded — four made-up periods. Clear it any time.', { e: 'wink', ms: 4200 }); route(); return;
+  }
   if ('clearDemo' in d) {
-    if (await confirmDialog({ title: 'Clear sample data?', body: 'This removes the sample entries. Your settings and stickers stay.', ok: 'Clear it', e: 'idle' })) { store.clearData(); toast('Sample data cleared. Fresh start!'); route(); }
+    if (await confirmDialog({ title: 'Clear sample data?', body: 'This removes the sample entries. Anything you logged yourself stays, and so do your settings and stickers.', ok: 'Clear it', e: 'idle' })) { store.clearDemo(); syncReminder(); toast('Sample data cleared. Fresh start!'); route(); }
     return;
   }
   if ('poke' in d && !el.closest('.stage')) {
@@ -1281,20 +1294,19 @@ document.addEventListener('click', async (ev) => {
   }
   if ('wipe' in d) {
     if (await confirmDialog({ title: 'Delete everything?', body: 'This permanently deletes all entries, stickers and settings stored by Puffkin in this browser. It can’t be undone unless you have a backup file.', ok: 'Delete everything', danger: true })) {
-      store.clearData({ keepSettings: false }); applyTheme(); renderNav(); toast('All Puffkin data deleted from this browser.', { e: 'care', kind: 'nod' }); route();
+      store.clearData({ keepSettings: false }); syncReminder(); applyTheme(); renderNav(); toast('All Puffkin data deleted from this browser.', { e: 'care', kind: 'nod' }); route();
     }
     return;
   }
   if (d.jump && location.hash === `#/guide/${d.jump}`) { ev.preventDefault(); guide(d.jump); }
   if (d.quiz) return answerQuiz(d.quiz);
   if ('quizNext' in d) {
-    quizIdx++;
-    if (quizIdx >= QUIZ_LEN) store.setBest('quiz', quizScore);
+    quizAdvance();
     $('[data-quiz-box]').innerHTML = quizHTML(); expr($('.quiz-mate .mate'), quizIdx >= QUIZ_LEN ? 'cheer' : 'wow');
     if (quizIdx >= QUIZ_LEN && quizScore >= QUIZ_LEN - 1) confetti();
     return;
   }
-  if ('quizReset' in d) { quizIdx = 0; quizScore = 0; quizStreak = 0; quizSet = null; $('[data-quiz-box]').innerHTML = quizHTML(); return; }
+  if ('quizReset' in d) { quizIdx = 0; quizScore = 0; quizStreak = 0; quizSet = null; quizAnswered = false; $('[data-quiz-box]').innerHTML = quizHTML(); return; }
   if (d.read) {
     store.markRead(d.read);
     el.classList.add('on'); el.setAttribute('aria-pressed', 'true'); el.textContent = '✓ Read';
@@ -1379,7 +1391,7 @@ function saveSetup(form) {
   if (!store.lastSaveOk) { route(); return; }
   sfx('save');
   const est = estimate();
-  toast(est ? `Saved! My guess for the next one: around ${niceDate(est.center, { month: 'short', day: 'numeric' })}. Tap “Looks right” to confirm it.` : say('Saved! Add the one before too and I can guess your next period.', 'Saved! Add the one before too and I can guess her next period.'), { e: 'happy', ms: 5600 });
+  toast(est ? `Saved! My guess for the next one: around ${niceDate(est.center, { month: 'short', day: 'numeric' })}. Tap “Yes, that looks right” to confirm it.` : say('Saved! Add the one before too and I can guess your next period.', 'Saved! Add the one before too and I can guess her next period.'), { e: 'happy', ms: 5600 });
   if (res) setTimeout(() => toast(expectLine(res), { e: 'happy', ms: 5200 }), 900);
   route();
 }
@@ -1392,7 +1404,12 @@ document.addEventListener('change', async (ev) => {
     if (!file) return;
     try {
       if (file.size > 15 * 1024 * 1024) throw new Error('That file is too big to be a Puffkin backup.');
-      const r = store.importJSON(await file.text());
+      const text = await file.text();
+      // a backup replaces everything here, so ask first when there are entries to lose (1.0.8)
+      const mine = store.hasOwnData() ? Object.keys(store.get().days).length : 0;
+      if (mine && !(await confirmDialog({ title: 'Replace your entries?', body: `This backup takes the place of everything in Puffkin now, including the ${mine} day${mine === 1 ? '' : 's'} you’ve logged. Export a backup first if you want to keep them.`, ok: 'Replace', danger: true }))) { el.value = ''; return; }
+      const r = store.importJSON(text);
+      syncReminder();
       applyTheme(); renderNav(); markNav('more'); settings();
       toast(r.kept < r.total ? `Backup imported: ${r.kept} of ${r.total} days kept (invalid or very old entries were skipped).` : `Backup imported: ${r.kept} day${r.kept === 1 ? '' : 's'}.`, { e: 'cheer', ms: 5000 });
     } catch (err) { toast(err.message || 'That file couldn’t be read.', { e: 'care', kind: 'nod' }); }
@@ -1508,7 +1525,7 @@ function askPastPeriods() {
       <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'happy', label: '' })}</div>
         <div><h2 id="sheet-title">${two ? say('Your last two periods', 'Her last two periods') : say('Just the latest one, then', 'Just her latest one, then')}</h2></div></div>
       <p class="small">${two
-        ? say('When did they start? With two dates I can guess your next period straight away. Everything stays on this phone.', 'When did they start? With two dates I can guess her next period straight away. Everything stays on this phone.')
+        ? say(`When did they start? With two dates I can guess your next period straight away. Everything stays on this ${IS_APP ? 'phone' : 'device'}.`, `When did they start? With two dates I can guess her next period straight away. Everything stays on this ${IS_APP ? 'phone' : 'device'}.`)
         : say('When did your last period start? Rough is fine — you can fix it on the Tracker later.', 'When did her last period start? Rough is fine — you can fix it on the Tracker later.')}</p>
       <div class="field"><label for="pp-last">${say('Last period started', 'Her last period started')}</label><input type="date" id="pp-last" name="last" max="${iso}"></div>
       ${two ? `<div class="field"><label for="pp-prev">The one before started</label><input type="date" id="pp-prev" name="prev" max="${iso}"></div>` : ''}
@@ -1561,17 +1578,23 @@ runSplash(currentTheme()).then(() => {
 });
 
 /* a new day brings a new mate (and the time of day changes the scene) */
-let lastDay = new Date().toDateString(), lastTod = timeOfDay();
-setInterval(() => {
-  const d = new Date().toDateString(), tod = timeOfDay();
-  if (d !== lastDay || tod !== lastTod) {
-    const newDay = d !== lastDay;
-    lastDay = d; lastTod = tod;
-    applyTheme(); renderNav();
-    if (!document.querySelector('dialog[open]') && !/^#\/play\/./.test(location.hash)) route();
-    if (newDay && store.get().settings.themeMode !== 'pinned') toast(`It’s a new day — say hi to ${currentTheme().mate}! 👋`, { e: 'cheer' });
-  }
-}, 60000);
+let lastDay = todayIso(), lastTod = timeOfDay();
+function checkDay() {
+  const day = todayIso(), tod = timeOfDay();
+  if (day === lastDay && tod === lastTod) return;
+  if (document.querySelector('dialog[open]')) return; // look again once the sheet is closed, so nothing changes under it
+  const newDay = day !== lastDay;
+  const old = parse(lastDay);
+  lastDay = day; lastTod = tod;
+  if (newDay && calMonth.getMonth() === old.getMonth() && calMonth.getFullYear() === old.getFullYear()) { const x = parse(day); calMonth = new Date(x.getFullYear(), x.getMonth(), 1, 12); }
+  applyTheme(); renderNav();
+  if (!/^#\/play\/./.test(location.hash)) route();
+  if (newDay && store.get().settings.themeMode !== 'pinned') toast(`It’s a new day — say hi to ${currentTheme().mate}! 👋`, { e: 'cheer' });
+}
+setInterval(checkDay, 60000);
+// phones pause that timer: check as soon as Puffkin is back on screen, or "Log today" could still mean yesterday (1.0.8)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+window.addEventListener('pageshow', checkDay);
 
 // The Android app ships its files inside the app, so it doesn't need (or want) a service worker.
 if (!IS_APP && 'serviceWorker' in navigator && location.protocol !== 'file:') {

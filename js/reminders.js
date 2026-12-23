@@ -112,27 +112,34 @@ export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.d
     // when she logged the last period day (16 h / 12 h are counted from it); otherwise that evening
     const base = log && log.iso === last.end ? log.at : at(last.end, 20).getTime();
     const first = quiet(new Date(base + 16 * H));
-    for (let n = lastDayN + 1, i = 0; n <= LAST_ASKED_DAY; n++, i++) {
-      const when = new Date(first.getTime() + i * DAY);
+    // 1.0.8: the day number comes from the date the nudge arrives (it was wrong when a day was logged late),
+    // and days are added on the calendar, so a clock change never moves a nudge into the quiet hours
+    for (let k = 0, i = 0; k <= LAST_ASKED_DAY; k++) {
+      const when = addDays(first, k);
+      const n = diffDays(parse(last.start), when) + 1;
+      if (n > LAST_ASKED_DAY) break;
+      if (n <= lastDayN) continue;
       const ask = n >= ASK_ENDED_FROM;
       make(IDS.period + i, 'period', when,
         ask ? `asks: has ${your} period ended?` : `asks: is today Day ${n}?`,
         ask ? `Day ${n} today. Tap “It’s ended” if it’s over, or log today if it’s still here. 🌸`
           : `If ${your} period’s still here, log Day ${n} in a tap. No rush. 🌸`,
         { ask, start: last.start, day: n });
+      i++;
     }
     // self-care tip, 12 h after logging a period day (only for the latest log, once)
-    if (log && log.iso === last.end && PERIOD_FLOWS.includes(s.days[log.iso]?.flow)) {
+    // not when she's filling in a day from the past
+    if (log && log.iso === last.end && diffDays(parse(log.iso), new Date(log.at)) <= 1 && PERIOD_FLOWS.includes(s.days[log.iso]?.flow)) {
       make(IDS.care, 'care', quiet(new Date(log.at + 12 * H)), male ? 'has a tip to help her' : 'has a little care tip', careTip(s.days[log.iso]));
     }
   }
 
   // 3: once a day for the week before the estimated next period (needs two logged periods; owner, Dec 2026:
   //    "just before 1 week, a reminder once a day to have a look")
-  // (also from the expected date she set herself, while there's no estimate yet)
+  // The date she set herself comes first (1.0.8; it used to be ignored once there was an estimate).
   const est0 = estimate(periods);
-  const ex = !est0 && s.expected?.date && /^\d{4}-\d{2}-\d{2}$/.test(s.expected.date) ? s.expected.date : null;
-  const est = est0 || (ex ? { center: ex, confidence: 'your expected date' } : null);
+  const ex = s.expected?.date && /^\d{4}-\d{2}-\d{2}$/.test(s.expected.date) && s.expected.date >= fmt(now) ? s.expected.date : null;
+  const est = ex && ex !== est0?.center ? { center: ex, confidence: `${your} expected date` } : est0;
   if (est) {
     for (let k = 7, i = 0; k >= 1; k--, i++) {
       const day = fmt(addDays(parse(est.center), -k));

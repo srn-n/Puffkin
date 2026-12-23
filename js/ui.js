@@ -86,6 +86,7 @@ export function confirmDialog({ title, body, ok = 'Yes', cancel = 'Keep it', dan
       dlg.close();
     });
     dlg.addEventListener('cancel', () => resolve(false));
+    dlg.addEventListener('close', () => resolve(false)); // closed any other way (a tap outside) = "no"; after a button this does nothing
   });
 }
 

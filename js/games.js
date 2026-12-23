@@ -46,10 +46,10 @@ function award(id, label) {
   }
 }
 
-/** Stop a game loop when leaving the page or hiding the tab. */
-function lifecycle(stop) {
+/** Stop a game loop when leaving the page, or pause it (stop(true)) while the tab or app is hidden; `back` runs on return. */
+function lifecycle(stop, back) {
   const onHash = () => { stop(); window.removeEventListener('hashchange', onHash); document.removeEventListener('visibilitychange', onVis); };
-  const onVis = () => { if (document.hidden) stop(true); };
+  const onVis = () => { if (document.hidden) stop(true); else back?.(); };
   window.addEventListener('hashchange', onHash);
   document.addEventListener('visibilitychange', onVis);
 }
@@ -535,9 +535,9 @@ function bubbles(root) {
     if (b.classList.contains('gold')) golden++;
     return 1;
   };
-  area.addEventListener('pointerdown', (ev) => {
+  const hit = (ev) => {
     const b = ev.target.closest('.soap');
-    if (!b || !running) return;
+    if (!b || !running || b.classList.contains('popped')) return;
     let n = 0;
     play(b.classList.contains('rainbow') || b.classList.contains('gold') ? 'sparkle' : 'pop');
     if (b.classList.contains('rainbow')) { $$('.soap', area).forEach((x) => (n += pop(x))); say(stage, `RAINBOW! ${n} bubbles at once! 🌈`); burst(svg, 'heart', 4); expr(svg, 'love'); }
@@ -555,7 +555,9 @@ function bubbles(root) {
       if (level % 5 === 0) confetti();
     }
     upd();
-  });
+  };
+  area.addEventListener('pointerdown', hit);
+  area.addEventListener('click', hit); // Enter / Space and screen readers (a popped bubble doesn't count twice)
   const stop = (msg = 'Paused! Come back any time.') => {
     running = false; clearTimeout(timer); $$('.soap', area).forEach((x) => x.remove());
     $('[data-start]', stage).hidden = false; $('[data-start]', stage).textContent = 'Start over'; $('[data-stop]', stage).hidden = true;
@@ -576,7 +578,7 @@ function bubbles(root) {
 const PADS = [['🌸', 'Flower'], ['⭐', 'Star'], ['💧', 'Drop'], ['🍀', 'Clover']];
 function simon(root) {
   const t = currentTheme();
-  let seq = [], pos = 0, busy = true, best = store.get().play.best.simon || 0, alive = true;
+  let seq = [], pos = 0, busy = true, best = store.get().play.best.simon || 0, turn = 0, active = false;
   root.innerHTML = `
   <section class="page activity">
     ${bar('Mate Says')}
@@ -597,24 +599,26 @@ function simon(root) {
   const flash = (i, ms = 420) => new Promise((r) => { play(`note${i}`); pads[i].classList.add('lit'); setTimeout(() => { pads[i].classList.remove('lit'); setTimeout(r, 120); }, ms); });
   // (named "show", not "play": a local "play" hid the sound player, so every note restarted the pattern)
   const show = async () => {
+    const mine = ++turn; // a newer turn, leaving the page or hiding the app cancels this one
     busy = true; pads.forEach((p) => (p.disabled = true));
     $('[data-round]', stage).textContent = seq.length;
     say(stage, `Round ${seq.length} — watch closely… 👀`);
     expr(svg, 'wow');
     await new Promise((r) => setTimeout(r, 500));
-    for (const i of seq) { if (!alive) return; await flash(i, Math.max(220, 460 - seq.length * 18)); }
+    for (const i of seq) { if (mine !== turn) return; await flash(i, Math.max(220, 460 - seq.length * 18)); }
+    if (mine !== turn) return;
     say(stage, 'Your turn! 🎵'); expr(svg, 'happy');
     pos = 0; busy = false; pads.forEach((p) => (p.disabled = false));
   };
-  const next = () => { seq.push(Math.floor(Math.random() * 4)); show(); };
+  const next = () => { if (!active) return; seq.push(Math.floor(Math.random() * 4)); if (!document.hidden) show(); };
   stage.addEventListener('click', async (ev) => {
-    if (ev.target.closest('[data-start]')) { ev.target.closest('[data-start]').hidden = true; seq = []; next(); return; }
+    if (ev.target.closest('[data-start]')) { ev.target.closest('[data-start]').hidden = true; seq = []; active = true; next(); return; }
     const p = ev.target.closest('[data-pad]');
     if (!p || busy) return;
     const i = Number(p.dataset.pad);
     flash(i, 200);
     if (i !== seq[pos]) {
-      busy = true; pads.forEach((x) => (x.disabled = true));
+      busy = true; active = false; pads.forEach((x) => (x.disabled = true));
       const score = seq.length - 1;
       if (store.setBest('simon', score)) { best = score; $('[data-best]', stage).textContent = best; }
       play('boing'); expr(svg, 'eep'); react(svg, 'flinch');
@@ -634,7 +638,8 @@ function simon(root) {
       setTimeout(next, 900);
     }
   });
-  lifecycle(() => { alive = false; });
+  // back in the app: show the pattern again (it used to stay frozen, 1.0.8)
+  lifecycle((hidden) => { turn++; if (!hidden) active = false; }, () => { if (active) show(); });
 }
 
 /* ===================== SNACK STACK — new! timing tower ===================== */
@@ -732,7 +737,8 @@ function stack(root) {
   });
   area.addEventListener('pointerdown', (e) => { e.preventDefault(); drop(); });
   area.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); drop(); } });
-  lifecycle(() => { running = false; cancelAnimationFrame(raf); });
+  // hidden: the browser pauses the animation itself, so the tower is still there on return (it used to freeze, 1.0.8)
+  lifecycle((hidden) => { if (hidden) return; running = false; cancelAnimationFrame(raf); });
 }
 
 /* ===================== GARDEN HOP — new! three-lane runner ===================== */

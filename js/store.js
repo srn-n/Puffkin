@@ -54,6 +54,7 @@ function cleanEntry(v) {
     note: str(v.note, 500),
   };
   if (v.start === true && PERIOD_FLOWS.includes(e.flow)) e.start = true;
+  if (v.sample === true) e.sample = true; // made-up entry from “Try it with sample data” (1.0.8)
   return e.flow || e.symptoms.length || e.mood || e.note ? e : null;
 }
 function sanitize(raw) {
@@ -199,6 +200,7 @@ export const store = {
     };
     const old = state.days[iso];
     if (old && old.start && PERIOD_FLOWS.includes(clean.flow)) clean.start = true; // keep her "Day 1" mark
+    if (old && old.sample) clean.sample = true; // a changed sample day is still a sample day
     if (!clean.flow && !clean.symptoms.length && !clean.mood && !clean.note) delete state.days[iso];
     else { state.days[iso] = clean; state.notify.log = { iso, at: Date.now() }; }
     save();
@@ -298,7 +300,11 @@ export const store = {
     return rec;
   },
   addFeedback(f) { state.feedback.push({ ...f, at: new Date().toISOString() }); state.feedback = state.feedback.slice(-50); save(); },
+  /** Has she logged (or planned) anything of her own? Sample data must never replace it (1.0.8). */
+  hasOwnData: () => !state.demo && (Object.keys(state.days).length > 0 || !!state.expected),
+  /** Fills in four made-up periods. Does nothing (returns false) when she has entries of her own. */
   loadDemo() {
+    if (this.hasOwnData()) return false;
     const today = parse(todayIso());
     const days = {};
     // four past periods, cycles 27–31 days, so estimates can be shown
@@ -321,8 +327,21 @@ export const store = {
       { expected: fmt(addDays(starts[2], -2)), actual: fmt(starts[2]), diff: 2 },
       { expected: fmt(addDays(starts[3], 1)), actual: fmt(starts[3]), diff: -1 },
     ];
+    Object.values(days).forEach((e) => { e.sample = true; });
     state.days = days;
     state.demo = true;
+    save();
+    return true;
+  },
+  /** Takes the sample entries away again. What she logged herself meanwhile stays, and so do stickers, hearts and feedback. */
+  clearDemo() {
+    const marked = Object.values(state.days).some((e) => e.sample); // sample data loaded before 1.0.8 has no marks
+    state.days = marked ? Object.fromEntries(Object.entries(state.days).filter(([, e]) => !e.sample)) : {};
+    state.expected = null;
+    state.expectHistory = [];
+    state.notify.ended = null;
+    if (state.notify.log && !state.days[state.notify.log.iso]) state.notify.log = null;
+    state.demo = false;
     save();
   },
   clearData({ keepSettings = true } = {}) {
@@ -331,6 +350,7 @@ export const store = {
     state = DEFAULT();
     state.notify.seen = seen;
     if (keepSettings) state.settings = s;
+    else try { localStorage.removeItem('puffkin.ask'); } catch { /* storage blocked */ }
     save();
   },
   exportJSON: () => JSON.stringify({ app: 'Puffkin', exported: new Date().toISOString(), ...state }, null, 2),

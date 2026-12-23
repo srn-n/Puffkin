@@ -53,6 +53,7 @@ function cozy(root) {
   const t = currentTheme();
   const done = new Set();
   const GOAL = 3;
+  let finished = false;
   root.innerHTML = `
   <section class="page activity">
     ${bar('Cozy Corner')}
@@ -98,8 +99,11 @@ function cozy(root) {
     b.setAttribute('aria-pressed', 'true');
     drawHearts();
     bubble(stage, c.say);
+    // decided now, not after the animation: quick taps used to jump past the goal and never finish (1.0.8)
+    const complete = !finished && done.size >= GOAL;
+    if (complete) finished = true;
     await cheer(svg, { e: 'happy', kind: c.kind, fx: c.fx, settle: done.size >= GOAL ? 'happy' : 'idle' });
-    if (done.size === GOAL) {
+    if (complete) {
       expr(svg, 'cheer');
       bubble(stage, `All cosy! Thank you for looking after me. You deserve the same kindness today.`);
       confetti();
