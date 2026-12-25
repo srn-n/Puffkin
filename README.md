@@ -198,6 +198,17 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.0.9 — 25 Dec 2026
+- **No more blue flash** when you tap a tab, the logo or a card, and no empty moment between sections.
+- **Puffkin's own calendar and lists** instead of the phone's stock pop-ups, in the day's colours. A phone in dark mode no longer changes how Puffkin looks.
+- The app asks about gentle reminders (its only permission) on the very first screen.
+- The Today scene no longer stretches on screens 360 px wide or less.
+- Details: `docs/releases/1.0.9.md`.
+
+## Website: install from the browser — 24 Dec 2026
+- An **Install** button (top bar, or beside the logo on wide screens) and a card at the end of Today. Chrome and Edge open their own install window; iPhone, iPad, Safari on Mac and Firefox show short steps.
+- Website only: the Android app has none of it. Details: `docs/changes/2026-12-24-install-from-browser.md`.
+
 ## 1.0.8 — 24 Dec 2026
 - **Full test before production.** No new features: 24 bugs fixed, most with their own check in the new `tests/bugs.mjs`.
 - Your own entries are safer: sample data can't replace them, and importing a backup asks first.
@@ -304,7 +315,7 @@ Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPh
 The Android app is now set up as a proper Play Store app, the same way as Islam Everyday and Bouncy Calculator.
 
 - **Name and ID:** "Puffkin: Cute Period Tracker", package `com.simplymadestudio.puffkin` (can't change after the first upload).
-- **No internet permission.** The app only asks for vibration. What you log can't leave the phone, and Play's Data safety form is simply "no data collected".
+- **No internet permission.** The app only asks to send notifications (optional); vibration needs no question. What you log can't leave the phone, and Play's Data safety form is simply "no data collected".
 - **Back button works like a real app:** it closes an open sheet first, goes from a game back to Play, from a guide page back to Guide, from Privacy back to Settings, from any tab back to Today, and on Today the app goes to the background.
 - **Edge-to-edge screens** (Android 15/16): the top bar, tab bar and sheets stay clear of the status bar and the gesture bar.
 - **Signed builds:** GitHub builds the app unsigned; it is signed only on your PC (`build-release.cmd`), so the upload key never leaves `PuffkinApp\keys` (changed in 1.5.0 to match Bouncy Calculator).

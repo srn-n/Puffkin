@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
-const PUBLIC = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'assets'];
+const PUBLIC = ['index.html', 'css', 'js', 'assets'];
+// Installing from the browser is for the website; the app is already installed. index.html marks its tags website-only.
+// (The service worker and manifest stay out too: the app has all its files built in.)
+const WEB_ONLY = ['js/install.js', 'css/install.css', 'assets/icon-maskable-192.png', 'assets/icon-maskable-512.png'];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -24,6 +27,8 @@ let html = readFileSync(idx, 'utf8');
 const before = html;
 html = html.replace(/<meta http-equiv="Content-Security-Policy" content="[^"]*">/, `<meta http-equiv="Content-Security-Policy" content="${APP_CSP}">\n  <meta name="puffkin-platform" content="app">`);
 if (html === before) throw new Error('index.html has no Content-Security-Policy meta to replace');
+html = html.replace(/[ \t]*<!-- website-only:start -->[\s\S]*?<!-- website-only:end -->\n/g, '');
+if (/install|manifest\.webmanifest|website-only/.test(html)) throw new Error('Website-only tags are still in the app’s index.html');
 writeFileSync(idx, html);
-rmSync(join(out, 'sw.js')); // the app has all files built in; no service worker needed
-console.log(`Built dist/ (app bundle) with: ${PUBLIC.filter((p) => p !== 'sw.js').join(', ')}`);
+for (const f of WEB_ONLY) rmSync(join(out, f)); // throws if one is missing, so this list can’t go stale
+console.log(`Built dist/ (app bundle) with: ${PUBLIC.join(', ')}`);

@@ -3,6 +3,7 @@ import { mateSVG, setExpression, react, burst } from './characters.js';
 import { themeById, activeThemeId } from './themes.js';
 import { store } from './store.js';
 import { play } from './sound.js';
+import { dressFields } from './pickers.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -62,6 +63,7 @@ export function openSheet(html, { onOpen, labelledBy = 'sheet-title' } = {}) {
   dlg.setAttribute('aria-labelledby', labelledBy);
   dlg.innerHTML = `<div class="sheet-body"><div class="sheet-grip" aria-hidden="true"></div>${html}</div>`;
   document.body.appendChild(dlg);
+  dressFields(dlg); // before it opens, so the first focus never lands on a stock date field
   dlg.addEventListener('close', () => { play('close'); setTimeout(() => dlg.remove(), 50); });
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close('cancel'); }); // tap backdrop
   dlg.showModal();

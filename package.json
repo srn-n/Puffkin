@@ -1,6 +1,6 @@
 {
   "name": "puffkin-web",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "private": true,
   "type": "module",
   "description": "Puffkin \u2014 a cute, kind period companion (website + Android app).",
@@ -10,7 +10,7 @@
     "test:smoke": "node tests/smoke.mjs http://127.0.0.1:8765/",
     "test:attack": "node tests/attack.mjs http://127.0.0.1:8765/",
     "test:journey": "node tests/journey.mjs http://127.0.0.1:8765/",
-    "test:all": "node tests/contrast-check.mjs && node tests/smoke.mjs http://127.0.0.1:8765/ && node tests/attack.mjs http://127.0.0.1:8765/ && node tests/journey.mjs http://127.0.0.1:8765/ && node tests/endpoint.mjs http://127.0.0.1:8765/ web && node tests/reminders.mjs && node tests/dates.mjs http://127.0.0.1:8765/ && node tests/bugs.mjs http://127.0.0.1:8765/",
+    "test:all": "node tests/contrast-check.mjs && node tests/smoke.mjs http://127.0.0.1:8765/ && node tests/attack.mjs http://127.0.0.1:8765/ && node tests/journey.mjs http://127.0.0.1:8765/ && node tests/endpoint.mjs http://127.0.0.1:8765/ web && node tests/reminders.mjs && node tests/dates.mjs http://127.0.0.1:8765/ && node tests/bugs.mjs http://127.0.0.1:8765/ && node tests/install.mjs http://127.0.0.1:8765/",
     "build:web": "node scripts/build-web.mjs",
     "android:sync": "npm run build:web && npx cap sync android",
     "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
@@ -23,7 +23,8 @@
     "store:art": "node scripts/make-store-art.mjs http://127.0.0.1:8766/",
     "test:reminders": "node tests/reminders.mjs",
     "test:dates": "node tests/dates.mjs http://127.0.0.1:8765/",
-    "test:bugs": "node tests/bugs.mjs http://127.0.0.1:8765/"
+    "test:bugs": "node tests/bugs.mjs http://127.0.0.1:8765/",
+    "test:install": "npm run build:web && node tests/install.mjs http://127.0.0.1:8765/"
   },
   "engines": {
     "node": ">=22"

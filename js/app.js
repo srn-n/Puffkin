@@ -26,7 +26,8 @@ import { progress, todaysChallenge, weekDots, UNLOCKS } from './progress.js';
 import { bindHero } from './hero.js';
 import { randomNickname } from './nicknames.js';
 import { initNative } from './native.js';
-import { syncReminder, initNotifications, askPermission } from './reminders.js';
+import { syncReminder, initNotifications, askPermission, hasPermission } from './reminders.js';
+import { watchPickers } from './pickers.js';
 import { forHer, say, W, logLabel, logShort, pastLabel } from './voice.js';
 
 const main = $('#main');
@@ -95,6 +96,7 @@ function renderNav() {
     ${topbarMates(t)}
     <span class="chip lock-chip" aria-label="Your entries stay on this device">${ICONS.lock.replace('<svg ', '<svg width="16" height="16" ')}<span>On this device</span></span>`;
   $('#tabbar').innerHTML = links;
+  document.dispatchEvent(new Event('puffkin:render')); // the website's install button listens (js/install.js)
 }
 
 /* Top bar, next to "Puffkin with …" (Notion, 15 Nov 2026):
@@ -170,6 +172,7 @@ function route() {
   markNav(UNDER_MORE.includes(section) ? 'more' : section, railId(v, sub));
   main.innerHTML = '';
   try { VIEWS[v](sub); } catch (err) { console.warn('Puffkin view error', err); main.innerHTML = '<section class="page"><h1>Oops — that page tripped over</h1><p>Your entries are safe. <a href="#/today">Back to Today</a></p></section>'; }
+  document.dispatchEvent(new Event('puffkin:render'));
   const page = main.querySelector(':scope > .page');
   if (enter && page) {
     // switching tabs inside a section: the header stays, the content slides in from the tab's side
@@ -1491,29 +1494,24 @@ store.onExternalChange(() => {
   if (!document.querySelector('dialog[open]') && !/^#\/play\/./.test(location.hash)) route();
 });
 
-/* ---------- right after the welcome: ask for notifications, girls and guys alike (owner, Dec 2026) ---------- */
-// A friendly card first says what the reminders are, then Android's own prompt. "Not now" turns them off
-// (Settings → Gentle notifications turns them back on), so Puffkin never asks again by itself.
-async function offerReminders() {
-  const yes = await confirmDialog({
-    title: say('Want gentle reminders from your mate? 🔔', 'Want tips from your mate? 🔔'),
-    body: say('A nudge to log period days, a little care tip, and a heads-up the week before your next period. Never between 9 pm and 9 am, hidden on a locked screen, made on this phone: nothing is sent anywhere.',
-      'A monthly tip on looking after her, and a heads-up the week before her period. Never between 9 pm and 9 am, hidden on a locked screen, made on this phone: nothing is sent anywhere.'),
+/* ---------- the very first screen of the app: the one permission Puffkin needs (owner, 25 Dec 2026) ---------- */
+// A friendly card says what the reminders are, then Android's own prompt. "Not now" turns them off (Settings →
+// Gentle notifications turns them back on), so Puffkin never asks again by itself. Asked before the welcome, so the
+// words fit girls and guys alike. Skipped if it was answered already and the welcome was left half-way.
+async function askFirst() {
+  if (!IS_APP || !store.get().settings.reminders || await hasPermission()) return;
+  const answer = confirmDialog({
+    title: 'First things first: gentle reminders? 🔔',
+    body: 'Your mate can nudge you to log period days, share a little care tip, and give a heads-up the week before the next period. Never between 9 pm and 9 am, hidden on a locked screen, made on this phone: nothing is sent anywhere. It’s the only permission Puffkin asks for, and you can change it any time in Settings.',
     ok: 'Yes, remind me', cancel: 'Not now', e: 'happy',
   });
-  if (!yes) { store.setSetting('reminders', false); syncReminder(); toast('No problem! Turn them on any time in Settings → Gentle notifications.', { e: 'idle', kind: 'nod', ms: 4200 }); return; }
-  store.setSetting('reminders', true);
-  const ok = await askPermission();
-  syncReminder();
-  toast(ok ? 'Reminders on! Your mate will check in kindly. 💛' : 'Okay! If you change your mind, allow notifications for Puffkin in your phone’s settings.', { e: ok ? 'happy' : 'idle', ms: 4200 });
-}
-/** First run: reminders (app only), then the last two periods (1.0.6). */
-async function firstRunAsks() {
-  if (IS_APP) await offerReminders();
-  setTimeout(askPastPeriods, IS_APP ? 900 : 0);
+  document.activeElement?.blur(); // no focus ring on either answer before she has touched anything
+  const yes = await answer;
+  store.setSetting('reminders', yes);
+  if (yes) await askPermission();
 }
 
-/* First run, after the welcome (and the reminders question in the app), 1.0.6 owner: ask for the last two
+/* First run, after the welcome, 1.0.6 owner: ask for the last two
    period starts, so the first guess is there from day one. Skip → just the latest one. Not sure → nothing.
    Each start is saved as a period (usual length 5 days, never past today) with Day 1 marked. */
 function askPastPeriods() {
@@ -1562,6 +1560,7 @@ function askPastPeriods() {
 
 /* ================= boot ================= */
 initNative(); // Android app: Back button order, html.native (does nothing on the website)
+watchPickers(); // Puffkin's own calendar and lists instead of the phone's stock ones
 applyTheme();
 renderNav();
 window.addEventListener('hashchange', route);
@@ -1573,8 +1572,10 @@ window.addEventListener('puffkin:arrive', () => {
   pg.classList.remove('enter', 'enter-tab'); void pg.offsetWidth; pg.classList.add('enter');
 });
 initNotifications(); // gentle notifications: remember the app was opened and rebuild the on-phone plan (app only)
-runSplash(currentTheme()).then(() => {
-  if (!store.get().settings.onboarded) startOnboarding(() => { applyTheme(); renderNav(); route(); setTimeout(firstRunAsks, 1400); });
+runSplash(currentTheme()).then(async () => {
+  if (store.get().settings.onboarded) return;
+  await askFirst();
+  startOnboarding(() => { applyTheme(); renderNav(); route(); syncReminder(); setTimeout(askPastPeriods, 1400); });
 });
 
 /* a new day brings a new mate (and the time of day changes the scene) */

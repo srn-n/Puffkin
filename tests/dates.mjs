@@ -209,14 +209,14 @@ for (const pick of ['two', 'skip', 'notsure']) {
   const page = await ctx.newPage();
   await page.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); });
   await page.goto(BASE + '#/today'); await page.waitForTimeout(800);
+  // the app asks about reminders first, before the welcome
+  await page.waitForSelector('dialog[open] button:has-text("Not now"), dialog.onboard[open]', { timeout: 6000 }).catch(() => {});
+  if (await page.isVisible('dialog[open] button:has-text("Not now")')) { await page.click('dialog[open] button:has-text("Not now")'); await page.waitForTimeout(500); }
   for (let i = 0; i < 10; i++) {
     if (await page.isVisible('[data-done]')) { await page.click('[data-done]'); break; }
     if (await page.isVisible('[data-gender="female"]')) await page.click('[data-gender="female"]'); else if (await page.isVisible('[data-next]')) await page.click('[data-next]');
     await page.waitForTimeout(450);
   }
-  // the app asks about reminders first
-  await page.waitForSelector('dialog[open] button:has-text("Not now"), [data-past-form]', { timeout: 6000 }).catch(() => {});
-  if (await page.isVisible('dialog[open] button:has-text("Not now")')) await page.click('dialog[open] button:has-text("Not now")');
   await page.waitForSelector('[data-past-form]', { timeout: 6000 }).catch(() => {});
   const asked = await page.isVisible('#pp-last') && await page.isVisible('#pp-prev');
   if (pick === 'two') {

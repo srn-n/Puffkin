@@ -228,6 +228,79 @@ if (APP) {
   });
 }
 
+// A phone 360 px wide or less (small, or with a larger Display size) stacked the Today scene: no window, mate under the words.
+await attempt('Today scene on narrow phones', async () => {
+  const bad = [];
+  for (const w of [280, 308, 320, 343, 359, 360, 361, 400]) for (const vibe of ['engaging', 'hybrid', 'simple']) for (const theme of w === 360 && vibe === 'engaging' ? ['mochi', 'pudding', 'bingsu', 'macaron', 'dango', 'mallow', 'yuzu'] : ['mallow']) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 760 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript((st) => { sessionStorage.setItem('puffkin.splash', '1'); localStorage.setItem('puffkin.v1', st); }, JSON.stringify({ settings: { onboarded: true, name: 'Mia', theme, vibe, themeMode: 'pinned' }, days: {} }));
+    await page.goto(BASE); await page.waitForSelector('.scene-art .mate');
+    const m = await page.evaluate(() => {
+      const r = (q) => document.querySelector(q).getBoundingClientRect();
+      const mate = r('.scene-art .mate'), copy = r('.scene-copy'), room = r('.room'), win = document.querySelector('.scene-art .window');
+      return { beside: mate.left >= copy.right - 2 && mate.right <= room.right + 1, level: mate.top < copy.bottom, win: getComputedStyle(win).display !== 'none', over: document.documentElement.scrollWidth - innerWidth };
+    });
+    if (!m.beside || !m.level || m.over > 0 || (vibe !== 'simple' && !m.win)) bad.push(`${w}/${vibe}/${theme} ${JSON.stringify(m)}`);
+    await ctx.close();
+  }
+  check('Today: the mate stays beside the words, under the window, on phones 280–400 px wide', !bad.length, bad.join(' | '));
+});
+
+/* ---------------- 1.0.9: no flash on a tap, no stock phone pop-ups ---------------- */
+await attempt('no stock look', async () => {
+  const { ctx, page } = await open({ settings: { sound: { on: false } } });
+  const blue = [];
+  for (const h of ['#/today', '#/tracker', '#/tracker/insights', '#/play', '#/play/games', '#/more', '#/guide', '#/products', '#/settings', '#/feedback', '#/about', '#/howto']) {
+    await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(120);
+    blue.push(...await page.evaluate((x) => [...document.querySelectorAll('body *')].filter((e) => !/, 0\)$|transparent/.test(getComputedStyle(e).webkitTapHighlightColor)).map((e) => `${x} ${e.tagName}.${e.className}`), h));
+  }
+  check('nothing on any page keeps Android’s blue tap box', !blue.length, blue.slice(0, 4).join(' | '));
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' }); await page.reload(); await page.waitForTimeout(600); // animations on
+  // the first frame of a new section must already show it: an empty first frame is the "screen flash"
+  const faint = await page.evaluate(async () => {
+    const out = [];
+    for (const h of ['#/today', '#/tracker', '#/play', '#/more', '#/today']) {
+      location.hash = h; await new Promise((r) => addEventListener('hashchange', r, { once: true }));
+      const pg = document.querySelector('#main > .page');
+      const see = (e) => { let o = 1; for (let x = e; x && x !== document.body; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o; };
+      const el = pg.querySelector('h1, .scene, .card');
+      if (see(el) < .4) out.push(`${h} ${see(el).toFixed(2)}`);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    return out;
+  });
+  check('a new section is on screen from its first frame', !faint.length, faint.join(' | '));
+  check('a phone in dark mode can’t recolour Puffkin', await page.evaluate(() => /only/.test(document.documentElement.style.colorScheme) && document.querySelector('meta[name="color-scheme"]').content === 'only light'));
+  await ctx.close();
+
+  const a = await open({ settings: { sound: { on: false } } }, { hash: '#/tracker' });
+  const p = a.page;
+  await p.click('[data-range]'); await p.waitForTimeout(500);
+  await p.click('label[for="r-start-pk"]'); await p.waitForTimeout(300);
+  const cal = await p.isVisible('dialog.pk-sheet[open] .pk-grid') && await p.evaluate(() => [...document.querySelectorAll('[data-pk-day]')].every((b) => b.disabled === (b.dataset.pkDay > new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10))));
+  await p.click('[data-pk-go="-1"]'); await p.click('.pk-day:nth-child(3)'); await p.waitForTimeout(300);
+  const got = await p.evaluate(() => { const i = document.querySelector('#r-start'), e = document.querySelector('#r-end'); return { v: i.value, text: document.querySelector('#r-start-pk').textContent, end: e.value, form: new FormData(i.form).get('start') }; });
+  check('dates open Puffkin’s calendar: future days off, a tap fills the form and moves the last day', cal && /-03$/.test(got.v) && got.form === got.v && got.text.includes('3') && got.end === fmt(addDays(parse(got.v), 4)), JSON.stringify(got));
+  await p.focus('#r-start-pk'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  check('…and works from the keyboard', /-04$/.test(await p.inputValue('#r-start')), await p.inputValue('#r-start'));
+  await p.click('#r-flow-pk'); await p.waitForTimeout(300); await p.click('.pk-opt:has-text("Heavy")'); await p.waitForTimeout(300);
+  check('lists open Puffkin’s sheet, and the form behind stays open', await p.inputValue('#r-flow') === 'heavy' && await p.isVisible('[data-range-form]'));
+  await a.ctx.close();
+
+  const f = await open({ settings: { sound: { on: false } } }, { hash: '#/feedback' });
+  await f.page.click('[data-fb] button[type=submit]'); await f.page.waitForTimeout(200);
+  check('an empty form gets Puffkin’s note, not the browser’s bubble', /few words/.test(await f.page.textContent('.pk-note').catch(() => '')));
+  await f.page.fill('#fb-msg', 'hi'); check('…which goes away when she types', !(await f.page.$('.pk-note')));
+  const bare = [];
+  for (const h of ['#/today', '#/tracker/insights', '#/products', '#/settings', '#/feedback']) { await f.page.evaluate((x) => { location.hash = x; }, h); await f.page.waitForTimeout(150); if (await f.page.$('input[type=date]:not(.pk-native), select:not(.pk-native)')) bare.push(h); }
+  check('no page shows a stock date field or list', !bare.length, bare.join());
+  await f.ctx.close();
+});
+
 check('no script errors along the way', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 console.log(`${ok}/${n} bug checks passed`);

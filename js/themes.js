@@ -167,7 +167,7 @@ export function applyThemeTokens(theme, root = document.documentElement) {
   root.classList.remove('paint-pending');
   root.dataset.theme = theme.id;
   root.dataset.mode = theme.mode;
-  root.style.colorScheme = theme.mode;
+  root.style.colorScheme = `only ${theme.mode}`; // "only": a phone in dark mode must not recolour Puffkin
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t.bg);
 }

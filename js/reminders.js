@@ -250,7 +250,7 @@ async function syncOnce() {
   } catch { /* plugin missing (old app) or permission denied: just no notifications */ }
 }
 
-/** Ask Android for notification permission now (after the welcome card, owner Dec 2026). Returns true if allowed. */
+/** Ask Android for notification permission now (the card on the very first screen). Returns true if allowed. */
 export async function askPermission() {
   if (!IS_APP || !window.Capacitor) return false;
   try {
@@ -259,6 +259,11 @@ export async function askPermission() {
     if (perm?.display !== 'granted') { asked = true; perm = await call('requestPermissions'); }
     return perm?.display === 'granted';
   } catch { return false; }
+}
+
+/** Is it allowed already? (Android 12 and older allow notifications without asking.) */
+export async function hasPermission() {
+  try { return (await call('checkPermissions'))?.display === 'granted'; } catch { return false; }
 }
 
 /** App opened or back in front: remember it (the "missing you" clock) and rebuild the plan. */

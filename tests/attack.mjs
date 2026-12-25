@@ -350,6 +350,7 @@ await scenario('Loading screen: tap to skip, then onboarding appears', async (pa
   await page.waitForTimeout(600);
   await page.click('#splash');
   await page.waitForSelector('#splash', { state: 'detached', timeout: 2000 });
+  await page.waitForSelector('dialog[open]'); if (!(await page.$('dialog.onboard'))) await page.click('dialog[open] [data-act="no"]'); // the app's reminders card comes first (1.0.9)
   await page.waitForSelector('dialog.onboard[open]', { timeout: 3000 });
 }, { splash: true, seed: null });
 

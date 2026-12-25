@@ -29,6 +29,7 @@ await page.goto(BASE);
 await page.waitForSelector('#splash.go');
 expect((await page.textContent('#splash')).includes('Simply Made Studio'), 'splash credits the studio');
 await page.clock.runFor(5600);
+await page.waitForSelector('dialog[open]'); if (!(await page.$('dialog.onboard'))) await page.click('dialog[open] [data-act="no"]'); // the app's reminders card comes first (1.0.9)
 await page.waitForSelector('dialog.onboard[open]');
 await page.click('[data-next]');
 await page.click('label.vibe-card:has-text("Bubbly")');

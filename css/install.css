@@ -1,0 +1,26 @@
+/* Website only: the Install button, the card at the end of Today and the steps (js/install.js).
+   The Android build leaves this file out. Colours, buttons and cards come from app.css. */
+.btn.ins-top { flex: none; min-height: 38px; padding: 4px 13px; gap: 6px; font-size: .9rem; box-shadow: none; }
+.btn.ins-top svg { width: 18px; height: 18px; }
+/* side rail: beside the logo, so the list of pages keeps its place and nothing starts to scroll */
+.btn.ins-rail { position: absolute; top: 33px; right: 12px; min-height: 34px; padding: 2px 11px; font-size: .82rem; box-shadow: none; }
+.btn.ins-rail svg { display: none; }
+
+.ins-card { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.ins-card img { flex: none; width: 64px; height: 64px; border-radius: 16px; border: 2px solid var(--line); }
+.ins-copy { flex: 1; min-width: 0; }
+.ins-copy h2 { margin: 0 0 2px; font-size: 1.2rem; }
+.ins-copy p { margin: 0; color: var(--ink-soft); }
+@media (max-width: 560px) {
+  .ins-card { flex-wrap: wrap; }
+  .ins-card .btn { width: 100%; }
+}
+
+.ins-steps { list-style: none; counter-reset: ins; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.ins-steps li { counter-increment: ins; display: flex; gap: 12px; align-items: flex-start; }
+.ins-steps li::before {
+  content: counter(ins); flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--primary); color: var(--on-primary); font-family: var(--display); font-weight: 700;
+}
+.ins-steps li > span { padding-top: 3px; }
+.ins-ico { display: inline-block; vertical-align: -5px; color: var(--primary); }

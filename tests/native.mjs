@@ -100,6 +100,7 @@ for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/mor
 {
   const { ctx, page } = await open({ onboarded: false });
   await page.goto(BASE);
+  await page.click('dialog[open] [data-act="no"]', { timeout: 6000 }).catch(() => {}); // the reminders card comes first (1.0.9)
   await page.waitForSelector('dialog.onboard[open]');
   await page.waitForTimeout(500);
   const title1 = await page.textContent('#ob-title');
@@ -249,7 +250,8 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   await page.goto(BASE + '#/today'); await page.waitForTimeout(1500);
   const fits = [];
   for (let i = 0; i < 4; i++) {
-    await page.waitForSelector('dialog.onboard[open]'); await page.waitForTimeout(550);
+    await page.click('dialog[open] [data-act="no"]', { timeout: 6000 }).catch(() => {}); // the reminders card comes first (1.0.9)
+  await page.waitForSelector('dialog.onboard[open]'); await page.waitForTimeout(550);
     fits.push(await page.evaluate(() => { const d = document.querySelector('dialog.onboard'), sb = d.querySelector('.sheet-body'), a = d.querySelector('.sheet-actions').getBoundingClientRect(), r = d.getBoundingClientRect(); return sb.scrollHeight - sb.clientHeight <= 1 && a.bottom <= innerHeight && r.top > 0; }));
     if (i < 2) await page.click('dialog.onboard [data-next]'); else if (i === 2) await page.click('dialog.onboard [data-gender="female"]');
   }
@@ -280,19 +282,21 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   await ctx.close();
 }
 
-/* ---------- 1.0.4: reminders offered right after the welcome; "ended" on Today; aftercare; idle CPU ---------- */
+/* ---------- 1.0.4: reminders offered on the very first screen, before the welcome; "ended" on Today; aftercare; idle CPU ---------- */
 for (const [g, choice] of [['female', 'yes'], ['male', 'no']]) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => { sessionStorage.setItem('puffkin.splash', '1'); });
   const page = await ctx.newPage();
   await page.goto(BASE + '#/today'); await page.waitForTimeout(1400);
+  const title = await page.textContent('dialog.sheet[open] h2').catch(() => '');
+  const before = !(await page.$('dialog.onboard'));
+  await page.click(`dialog.sheet[open] [data-act="${choice}"]`).catch(() => {}); await page.waitForTimeout(600);
   for (let i = 0; i < 2; i++) { await page.click('dialog.onboard [data-next]'); await page.waitForTimeout(450); }
   await page.click(`dialog.onboard [data-gender="${g}"]`); await page.waitForTimeout(450);
   await page.click('dialog.onboard .sheet-actions .btn:not(.ghost)'); await page.waitForTimeout(2500);
-  const title = await page.textContent('dialog.sheet[open] h2').catch(() => '');
-  await page.click(`dialog.sheet[open] [data-act="${choice}"]`).catch(() => {}); await page.waitForTimeout(600);
+  const next = await page.textContent('dialog.sheet[open] h2').catch(() => '');
   const rem = await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).settings.reminders);
-  check(`Welcome (${g}) → reminders card, “${choice === 'yes' ? 'Yes' : 'Not now'}” → reminders ${choice === 'yes' ? 'on' : 'off'}`, /reminders|tips/i.test(title) && rem === (choice === 'yes'), title);
+  check(`First screen (${g}), before the welcome: reminders card, “${choice === 'yes' ? 'Yes' : 'Not now'}” → reminders ${choice === 'yes' ? 'on' : 'off'}`, before && /reminders/i.test(title) && rem === (choice === 'yes') && !/reminders/i.test(next), `${title} | ${next}`);
   await ctx.close();
 }
 for (const g of ['female', 'male']) {
