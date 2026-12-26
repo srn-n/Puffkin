@@ -66,6 +66,7 @@ function onBack() {
     while (trail.length && trail[trail.length - 1] !== to) trail.pop(); // forget pages after the one we return to
     if (trail[trail.length - 1] !== to) trail.push(to);
     goingBack = true;
+    document.dispatchEvent(new Event('puffkin:back')); // the page opens where she left it (app.js)
     location.replace(to);
     return;
   }

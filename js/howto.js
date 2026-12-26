@@ -74,7 +74,7 @@ const TOPICS = [
     'Short topics in plain words, each with a “More detail” section and links to the health sources it comes from.',
     '<strong>Need help now?</strong> lists the signs that mean you should get medical help soon.',
     '<strong>Myth or fact?</strong> is a quick quiz with a new mix of questions every time.',
-    'It is general information, not personal medical advice. <strong>In an emergency, call your local emergency number.</strong>',
+    'It is general information, not personal medical advice. <strong>In an emergency, call your local emergency number.</strong> <a href="#/guide/urgent">Get help now</a> in the guide has the numbers for 70 countries.',
   ]],
   ['partners', '👋', 'For guys & partners', 'Understanding periods and how to help.', [
     'A plain-words explainer for partners, friends and family.',

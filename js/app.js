@@ -1,7 +1,7 @@
 // Puffkin — app shell, router and main views.
 import { THEMES, WEEK, DAY_NAMES, themeById, themeForDate, activeThemeId, applyThemeTokens } from './themes.js';
 import {
-  store, usualLength, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS, periodDay,
+  store, usualLength, status, getPeriods, estimate, todayIso, parse, fmt, addDays, diffDays, niceDate, isPeriodDay, PERIOD_FLOWS, periodDay, niceRange,
 } from './store.js';
 import { ICONS, FLOW_ICON, badge } from './icons.js';
 import { $, $$, esc, mate, expr, cheer, toast, openSheet, confirmDialog, currentTheme, motionOn, announce, moment, vibe, lively, confetti } from './ui.js';
@@ -16,6 +16,7 @@ import { feedbackView } from './feedback.js';
 import { partnersHTML, bindAcademy, academyProgress } from './partners.js';
 import { insightsHTML, expectCardHTML, planState, analyse, PHASES, tipsFor, DROP_FULL, DROP_LINE } from './insights.js';
 import { productsView } from './products.js';
+import { emergencyHTML } from './emergency.js';
 import { aboutView, termsView, privacyView } from './legal.js';
 import { howtoView } from './howto.js';
 import { STUDIO } from './config.js';
@@ -119,6 +120,12 @@ function topbarMates(t) {
   </ol>`;
 }
 
+/* Tap a character in the top bar (or the side rail): a little left-right jiggle of the head. The left one also goes home. */
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest?.('#topbar :is(.brand, .mq-face, .mate-lane), #rail .brand');
+  if (el) react(el.querySelector('.mate'), 'jiggle');
+});
+
 let lastNav = null;
 let lastRail = null;
 let currentRail = null;
@@ -146,6 +153,25 @@ function demoBanner() {
 /* ================= router ================= */
 const TITLES = { today: 'Today', tracker: 'Tracker', play: 'Play', more: 'More', guide: 'Guide', settings: 'Settings' };
 let lastRoute = { hash: null, section: null };
+
+/* Her place on each page (1.0.10). Going back (the phone's Back, the browser's Back / Forward, or from a page under More
+   to More, from a game to the games) lands where she was; opening a section fresh still starts at the top. */
+const spots = new Map();
+let visits = 0, cameBack = false;
+try {
+  history.scrollRestoration = 'manual';
+  for (const [h, y] of JSON.parse(sessionStorage.getItem('puffkin.spots') || '[]')) spots.set(String(h), Number(y) || 0);
+  visits = Number(history.state?.pk) || 0; // a reload: this visit is already numbered
+} catch { /* private mode: only this page's memory */ }
+document.addEventListener('puffkin:back', () => { cameBack = true; }); // the app's Back button (native.js)
+window.addEventListener('pagehide', () => {
+  try { spots.set(lastRoute.hash, window.scrollY); sessionStorage.setItem('puffkin.spots', JSON.stringify([...spots].slice(-30))); } catch { /* fine */ }
+});
+/** Is `to` the page this one was opened from? More ← everything under it; the lists in Play ← a game or activity. */
+function goesUp(from, to, fromSection) {
+  if (to === '#/more') return fromSection !== 'more' && UNDER_MORE.includes(fromSection);
+  return ['#/play', '#/play/games'].includes(to) && /^#\/play\/(?!games$)./.test(from || '');
+}
 function route() {
   const [, view = 'today', sub] = (location.hash || '#/today').split('/');
   const EXTRA = { howto: 'How Puffkin works', feedback: 'Feedback', about: 'About', terms: 'Terms of Use', privacy: 'Privacy Policy' };
@@ -167,6 +193,11 @@ function route() {
   const oldTab = tabIndex();
   const keepY = window.scrollY;
   const lastSection = lastRoute.section;
+  const seen = Number(history.state?.pk) || 0; // numbered = she has been on this history entry before
+  const back = !same && spots.has(hash) && (cameBack || seen > 0 || goesUp(lastRoute.hash, hash, lastSection));
+  cameBack = false;
+  if (!same && lastRoute.hash) spots.set(lastRoute.hash, keepY);
+  if (!seen) { try { history.replaceState({ ...history.state, pk: ++visits }, ''); } catch { /* fine */ } }
   lastRoute = { hash, section };
   document.documentElement.dataset.section = section; // lets CSS treat sections differently (e.g. the app keeps Play as is)
   markNav(UNDER_MORE.includes(section) ? 'more' : section, railId(v, sub));
@@ -182,8 +213,10 @@ function route() {
       page.style.setProperty('--dir', newTab < oldTab ? -1 : 1);
     }
     page.classList.add(enter);
+    if (back) page.classList.add('back'); // no waiting for her turn: everything settles at once
   }
   if (same) window.scrollTo(0, keepY);
+  else if (back) window.scrollTo(0, spots.get(hash));
   else if (!sub || v !== 'guide') window.scrollTo(0, 0);
   document.title = `${isExtra ? EXTRA[v] : under ? under[1] : TITLES[v] || 'Puffkin'} · Puffkin`;
   renderBuddy();
@@ -215,7 +248,9 @@ function journeyBar(st, iso, { compact = false } = {}) {
     const e = days[d];
     const p = isPeriodDay(e);
     const cls = [p ? 'p' : '', i + 1 === cur ? 't' : '', d > iso ? 'f' : '', !inPeriod && st.est && d >= st.est.from && d <= st.est.to && d > iso ? 'w' : ''].join(' ');
-    const label = inPeriod || k === 0 || i + 1 === cur || (i + 1) % 7 === 0 ? `<small>${inPeriod ? `Day ${i + 1}` : i + 1}</small>` : '';
+    // a weekly number too close to today's would run into it ("20" + "21" read as "2021")
+    const near = i + 1 !== cur && Math.abs(i + 1 - cur) < 3;
+    const label = inPeriod || i + 1 === cur || (!near && (k === 0 || (i + 1) % 7 === 0)) ? `<small>${inPeriod ? `Day ${i + 1}` : i + 1}</small>` : '';
     // a period day fills up by its flow (heavy full … light a third), same as the calendar — no drop icons
     return `<li class="j-seg ${cls}"${p ? ` data-flow="${e.flow}"` : ''} style="--i:${k}">${p ? '<span class="fill" aria-hidden="true"></span>' : ''}${label}</li>`;
   }).join('');
@@ -670,7 +705,7 @@ function openRange() {
     <form method="dialog" data-range-form novalidate>
       <div class="sheet-head"><div class="mate-mini">${mate({ expr: 'idle', label: '' })}</div><h2 id="sheet-title">${say('Log a past period', 'Log her past period')}</h2></div>
       <p class="small muted">Pick the first and last day you bled. You can fine-tune each day afterwards.</p>
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:12px">
+      <div class="grid two-dates" style="grid-template-columns:1fr 1fr;gap:12px">
         <div class="field"><label for="r-start">First day</label><input type="date" id="r-start" name="start" value="${start}" max="${iso}" required></div>
         <div class="field"><label for="r-end">Last day</label><input type="date" id="r-end" name="end" value="${endOf(start)}" max="${iso}" required></div>
       </div>
@@ -822,7 +857,7 @@ function tracker(sub) {
           ${recent.length ? `<ul class="history">${recent.map((p) => `
             <li>
               <span class="h-dot" aria-hidden="true">${p.length}</span>
-              <div class="h-main"><strong>${niceDate(p.start, { month: 'short', day: 'numeric' })} – ${niceDate(p.end, { month: 'short', day: 'numeric', year: 'numeric' })}</strong>
+              <div class="h-main"><strong>${niceRange(p.start, p.end)}</strong>
                 <span>${p.length} day${p.length > 1 ? 's' : ''}${p.cycle ? ` · next began ${p.cycle} days later` : ' · most recent'}</span></div>
               <button class="btn ghost icon" data-goto="${p.start}" aria-label="Edit period starting ${niceDate(p.start)}">${ICONS.edit}</button>
               <button class="btn ghost icon" data-delp="${p.start}" aria-label="Delete period starting ${niceDate(p.start)}">${ICONS.trash}</button>
@@ -1018,13 +1053,11 @@ function guide(sub) {
         <p>Don’t wait, and don’t worry about “overreacting”. These signs need prompt care.</p>
         <div class="u-block em"><h3>Call your local emergency number or go to an emergency department if:</h3><ul>${URGENT.emergency.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>
         <div class="u-block"><h3>Get urgent advice the same day if:</h3><ul>${URGENT.sameDay.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>
-        <h3>Emergency and advice numbers (examples)</h3>
-        <ul class="numbers">${URGENT.numbers.map(([c, n]) => `<li><b>${esc(c)}</b>${esc(n)}</li>`).join('')}</ul>
-        <p class="small muted">Numbers differ by country. If you’re not sure, call your local emergency number. Puffkin can’t contact anyone for you.</p>
+        ${emergencyHTML()}
         ${srcList(URGENT.sources)}
       </article>
     </div>
-    <p class="small muted" style="margin-top:18px">Summaries written for Puffkin from the linked sources, checked 1 November 2026. Dates show when each source page was last reviewed or updated.</p>
+    <p class="small muted" style="margin-top:18px">Summaries written for Puffkin from the linked sources, checked 1 November 2026 (emergency numbers: 26 December 2026). Dates show when each source page was last reviewed or updated.</p>
   </section>`;
   if (sub) {
     const el = document.getElementById(`topic-${sub}`);

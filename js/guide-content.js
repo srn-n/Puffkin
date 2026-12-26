@@ -16,6 +16,12 @@ export const SOURCES = {
   owhPMDD: { org: 'Office on Women’s Health, HHS (US)', title: 'Premenstrual dysphoric disorder (PMDD)', url: 'https://womenshealth.gov/menstrual-cycle/premenstrual-syndrome/premenstrual-dysphoric-disorder-pmdd', date: 'Page last updated 26 Sep 2025' },
   hdPain: { org: 'healthdirect (Australia)', title: 'Painful periods (dysmenorrhoea)', url: 'https://www.healthdirect.gov.au/conditions/female-health/painful-periods', date: 'Last reviewed Mar 2026' },
   hdHeavy: { org: 'healthdirect (Australia)', title: 'Heavy periods', url: 'https://www.healthdirect.gov.au/symptoms/heavy-periods', date: 'Last reviewed Mar 2026' },
+  // emergency numbers (emergency.js)
+  fcdo: { org: 'GOV.UK (FCDO)', title: 'Foreign travel advice: emergency services, country by country', url: 'https://www.gov.uk/foreign-travel-advice', date: 'All country pages checked 26 Dec 2026' },
+  suwaSeriya: { org: '1990 Suwa Seriya Foundation (Sri Lanka)', title: 'Free ambulance service', url: 'https://www.1990.lk/about-us/', date: 'Checked 26 Dec 2026' },
+  bdChild: { org: 'The Daily Star (Bangladesh)', title: 'Child Helpline 1098, run by the Department of Social Services', url: 'https://www.thedailystar.net/news/bangladesh/news/1098-helpline-godsend-children-distress-3191081', date: 'Checked 26 Dec 2026' },
+  bd109: { org: 'Prothom Alo (Bangladesh)', title: 'National helpline 109 for women and children', url: 'https://en.prothomalo.com/bangladesh/coronavirus-where-to-call-if-you-need-emergency-services', date: 'Checked 26 Dec 2026' },
+  bdKPR: { org: 'LifeLine International', title: 'Kaan Pete Roi, Bangladesh', url: 'https://lifeline-international.com/member/bangladesh/', date: 'Checked 26 Dec 2026' },
 };
 
 // icon keys map to small illustrations drawn in app.js
@@ -172,13 +178,8 @@ export const URGENT = {
     'Period or pelvic pain that is severe or worse than usual, and pain relief hasn’t helped.',
     'Thoughts of harming yourself — please contact a crisis line or emergency services now. You don’t have to wait for things to get worse.',
   ],
-  sources: ['nhsEctopic', 'nhsTSS', 'hdHeavy', 'nhsPain', 'owhPMDD'],
-  numbers: [
-    ['UK', '999 for emergencies · 111 for urgent advice'],
-    ['US & Canada', '911 · 988 Suicide & Crisis Lifeline'],
-    ['Australia', '000 · healthdirect 1800 022 222'],
-    ['EU & many countries', '112'],
-  ],
+  // the numbers themselves live in emergency.js
+  sources: ['nhsEctopic', 'nhsTSS', 'hdHeavy', 'nhsPain', 'owhPMDD', 'fcdo', 'suwaSeriya', 'bdChild', 'bd109', 'bdKPR'],
 };
 
 // "Myth or fact?" quiz — each answer is based on the sources above.

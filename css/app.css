@@ -1401,7 +1401,9 @@ html:not([data-motion-resolved="minimal"]) .page.enter .hero-moods .hm:not(.pick
 .hm.on { animation-fill-mode: none !important; }
 
 /* journey beads fill in one after another */
-html:not([data-motion-resolved="minimal"]) .page.enter .j-seg { animation: seg-in .4s var(--ease-bounce) backwards; animation-delay: calc(var(--i, 0) * 16ms + .2s); }
+html:not([data-motion-resolved="minimal"]) .page.enter .j-segs { animation: segs-in .65s cubic-bezier(.3, .6, .3, 1) .12s backwards; }
+@keyframes segs-in { from { clip-path: inset(-12px 100% -30px -12px); } to { clip-path: inset(-12px -12px -30px -12px); } }
+html:not([data-motion-resolved="minimal"]) .page.enter .j-seg.p { animation: seg-in .4s var(--ease-bounce) backwards; animation-delay: calc(var(--i, 0) * 16ms + .2s); }
 @keyframes seg-in { 0% { opacity: 0; transform: scale(.3); } 100% { opacity: 1; transform: none; } }
 
 /* softer, springier page + card entrances */
@@ -1460,46 +1462,41 @@ html[data-vibe="engaging"] .j-hopper .mate, html[data-vibe="funny"] .j-hopper .m
    v1.1.2 — punchy, smooth page changes
    Only on real navigation (.enter / .enter-tab); saves and re-draws stay still.
    ===================================================================== */
-@keyframes pk-rise {
-  0%   { opacity: var(--from, .45); transform: translateY(30px) scale(.95); }
-  55%  { opacity: 1; transform: translateY(-5px) scale(1.012); }
-  78%  { transform: translateY(1.5px) scale(.997); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes pk-slide {
-  0%   { opacity: var(--from, .45); transform: translateX(calc(var(--dir, 1) * 42px)) scale(.97); }
-  58%  { opacity: 1; transform: translateX(calc(var(--dir, 1) * -5px)) scale(1.006); }
-  80%  { transform: translateX(calc(var(--dir, 1) * 1.5px)); }
-  100% { opacity: 1; transform: none; }
-}
+/* One continuous spring (1.0.10). The bounce used to be built from three separate moves, and each one slowed to a stop
+   before the next began, so blocks stuttered on their way in. Browsers without linear() get one curve with a little overshoot. */
+:root { --spring: cubic-bezier(.25, 1.35, .45, 1); }
+@supports (animation-timing-function: linear(0, 1)) { :root { --spring: linear(0, 0.049, 0.169, 0.327, 0.496, 0.657, 0.797, 0.911, 0.997, 1.055, 1.09, 1.105, 1.106, 1.096, 1.081, 1.064, 1.046, 1.03, 1.016, 1.005, 0.997, 0.992, 0.989, 0.989, 0.989, 0.99, 0.992, 0.994, 0.996, 0.998, 0.999, 1, 1); } }
+@keyframes pk-rise { from { opacity: var(--from, .45); transform: translateY(26px) scale(.965); } to { opacity: 1; transform: none; } }
+@keyframes pk-slide { from { opacity: var(--from, .45); transform: translateX(calc(var(--dir, 1) * 40px)) scale(.975); } to { opacity: 1; transform: none; } }
 @keyframes pk-fade { from { opacity: var(--from, .45); } to { opacity: 1; } }
-@keyframes pk-title { 0% { opacity: var(--from, .45); transform: translateY(16px) scale(.92); } 60% { opacity: 1; transform: translateY(-2px) scale(1.03); } 100% { opacity: 1; transform: none; } }
+@keyframes pk-title { from { opacity: var(--from, .45); transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes pk-tab { 0% { transform: scale(.82); } 55% { transform: scale(1.1); } 100% { transform: none; } }
 @keyframes pk-pill { 0% { transform: scale(.88); } 55% { transform: scale(1.05); } 100% { transform: none; } }
 
 /* new section/page: each block springs up in turn. They start faint, never invisible (--from): starting from nothing left
    the page empty for about 150 ms on every tap, which read as a flash of the background colour (1.0.9). */
 .page.enter { animation: none; }
-.page.enter > *, .page.enter .stagger > *, .page.enter .play-grid > * { animation: pk-rise .7s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter > *, .page.enter .stagger > *, .page.enter .play-grid > * { animation: pk-rise .8s var(--spring) backwards; }
 .page.enter > :is(.stagger, .play-grid), .page.enter > .page-head { animation: none; }
-.page.enter > .page-head > div > * { animation: pk-rise .65s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter > .page-head > div > * { animation: pk-rise .75s var(--spring) backwards; }
 .page.enter > .page-head h1 { animation-name: pk-title; }
 .page.enter > .page-head > div > :nth-child(2) { animation-delay: .04s; }
 .page.enter > .page-head > div > :nth-child(3) { animation-delay: .09s; }
-.page.enter > :nth-child(2) { animation-delay: .08s; } .page.enter > :nth-child(3) { animation-delay: .14s; }
-.page.enter > :nth-child(4) { animation-delay: .2s; }  .page.enter > :nth-child(5) { animation-delay: .26s; }
-.page.enter > :nth-child(6) { animation-delay: .32s; } .page.enter > :nth-child(7) { animation-delay: .38s; }
-.page.enter > :nth-child(n+8) { animation-delay: .44s; }
-.page.enter :is(.stagger, .play-grid) > :nth-child(1) { animation-delay: .1s; }  .page.enter :is(.stagger, .play-grid) > :nth-child(2) { animation-delay: .17s; }
-.page.enter :is(.stagger, .play-grid) > :nth-child(3) { animation-delay: .24s; } .page.enter :is(.stagger, .play-grid) > :nth-child(4) { animation-delay: .31s; }
-.page.enter :is(.stagger, .play-grid) > :nth-child(5) { animation-delay: .38s; } .page.enter :is(.stagger, .play-grid) > :nth-child(n+6) { animation-delay: .45s; }
+.page.enter > :nth-child(2) { animation-delay: .05s; } .page.enter > :nth-child(3) { animation-delay: .1s; }
+.page.enter > :nth-child(4) { animation-delay: .15s; } .page.enter > :nth-child(5) { animation-delay: .19s; }
+.page.enter > :nth-child(6) { animation-delay: .23s; } .page.enter > :nth-child(n+7) { animation-delay: .27s; }
+.page.enter :is(.stagger, .play-grid) > :nth-child(1) { animation-delay: .06s; }  .page.enter :is(.stagger, .play-grid) > :nth-child(2) { animation-delay: .11s; }
+.page.enter :is(.stagger, .play-grid) > :nth-child(3) { animation-delay: .16s; } .page.enter :is(.stagger, .play-grid) > :nth-child(4) { animation-delay: .2s; }
+.page.enter :is(.stagger, .play-grid) > :nth-child(5) { animation-delay: .24s; } .page.enter :is(.stagger, .play-grid) > :nth-child(n+6) { animation-delay: .28s; }
+/* going back: she lands where she was, so everything settles together, without waiting its turn */
+.page.back > *, .page.back :is(.stagger, .play-grid) > *, .page.back > .page-head > div > * { animation-delay: 0s !important; }
 
 /* tab switch inside a section: header and tabs stay put, the content slides in from the tab's side */
-.page.enter-tab > * { animation: pk-slide .6s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter-tab > * { animation: pk-slide .7s var(--spring) backwards; }
 .page.enter-tab > :is(.page-head, .play-tabs, .demo-banner, .stagger, .play-grid) { animation: none; }
-.page.enter-tab > .page-head h1 { animation: pk-title .5s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter-tab > .page-head h1 { animation: pk-title .65s var(--spring) backwards; }
 .page.enter-tab .play-tabs .ptab.on { animation: pk-tab .45s var(--ease-bounce); }
-.page.enter-tab :is(.stagger, .play-grid) > * { animation: pk-slide .6s cubic-bezier(.2, .85, .3, 1) backwards; }
+.page.enter-tab :is(.stagger, .play-grid) > * { animation: pk-slide .7s var(--spring) backwards; }
 .page.enter-tab > :nth-child(4) { animation-delay: .05s; } .page.enter-tab > :nth-child(5) { animation-delay: .1s; }
 .page.enter-tab > :nth-child(6) { animation-delay: .15s; } .page.enter-tab > :nth-child(n+7) { animation-delay: .2s; }
 .page.enter-tab :is(.stagger, .play-grid) > :nth-child(2) { animation-delay: .1s; } .page.enter-tab :is(.stagger, .play-grid) > :nth-child(3) { animation-delay: .15s; }
@@ -1684,7 +1681,9 @@ body:has(> #buddy) main { padding-bottom: calc(var(--nav-h) + 30px + 60px + 20px
 .legend .fk[data-flow="medium"] { --fill: 67%; } .legend .fk[data-flow="heavy"] { --fill: 100%; margin-right: 4px; }
 
 /* ---------- corner buddy: chat minimises into the buddy (js/buddy.js genie()) ---------- */
-.buddy-panel.closing, .buddy-ghost { pointer-events: none; animation: none; transform-origin: 50% 100%; will-change: transform, opacity; }
+/* it shrinks around its own centre, which lands on the centre of the mate (it used to shrink towards its bottom edge
+   and end below the bar) */
+.buddy-panel.closing, .buddy-ghost { pointer-events: none; animation: none; transform-origin: 50% 50%; will-change: transform, opacity; }
 
 /* ---------- Android app only: smaller characters at the top of pages, lighter type ----------
    html.native is set by js/native.js. The website is unchanged. Play keeps its look (no page mate there),
@@ -2245,3 +2244,74 @@ input[type="range"]:disabled { opacity: .45; cursor: default; }
 
 /* in the app a long press on a button, tab or mate no longer brings up Android's copy / select bar; reading text can still be copied */
 html.native :is(button, label, summary, .topbar, .tabbar, .scene, .page-head, .cal-grid, .stage, .sheet-head) { -webkit-user-select: none; user-select: none; }
+
+/* ===== 1.0.10 ===== */
+/* tap a character in the top bar: the head jiggles left and right, ears flop along */
+.r-jiggle .m-head { animation: head-jiggle .8s ease-in-out; }
+.r-jiggle :is(.m-ear-l, .m-ear-r) { animation: r-flop .4s ease-in-out 2; }
+@keyframes head-jiggle { 0%, 100% { transform: none; } 14% { transform: rotate(-13deg); } 34% { transform: rotate(11deg); } 54% { transform: rotate(-7deg); } 74% { transform: rotate(4deg); } 88% { transform: rotate(-1.5deg); } }
+.mq-face, .mate-lane { cursor: pointer; }
+html.native :is(.mq-face, .mate-lane) { -webkit-user-select: none; user-select: none; }
+
+/* ---- Get help now: emergency numbers ---- */
+.sos { margin: 0 0 14px; }
+.sos h4 { margin: 0 0 8px; font-family: var(--display); font-weight: 600; font-size: 1.02rem; }
+.sos-here { padding: 14px; border-radius: var(--r-md); background: var(--surface2); border: 2px solid var(--period); margin-bottom: 10px; }
+.sos-calls { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+.sos-call { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-radius: 16px; background: var(--surface); border: 2px solid var(--line); color: var(--ink); text-decoration: none; transition: transform .15s var(--ease-bounce); }
+.sos-call:active { transform: scale(.97); }
+.sos-call svg { flex: none; color: var(--period); }
+.sos-call span { min-width: 0; }
+.sos-call b { display: block; font-family: var(--display); font-size: 1.12rem; line-height: 1.25; letter-spacing: .01em; }
+.sos-call small { display: block; font-size: .84rem; line-height: 1.35; color: var(--ink-soft); }
+.sos-note { margin: 8px 0 0; }
+.sos details { margin: 0; }
+.sos summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 10px 14px; border-radius: 16px; cursor: pointer; list-style: none; color: var(--ink); font-family: var(--display); font-weight: 600; }
+.sos summary::before { content: none !important; } /* an arrow here, not the guide's + and – */
+.sos summary::-webkit-details-marker { display: none; }
+.sos summary small { display: block; font-family: var(--body); font-weight: 600; font-size: .84rem; color: var(--ink-soft); }
+.sos summary > svg { flex: none; width: 22px; height: 22px; transition: transform .3s var(--ease-bounce); }
+.sos details[open] > summary > svg { transform: rotate(90deg); }
+.sos summary:active { opacity: .7; }
+.sos-all { border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface2); margin-bottom: 10px !important; }
+.sos-regions { display: grid; gap: 8px; padding: 0 10px 10px; }
+.sos-region { border: 2px solid var(--line); border-radius: 16px; background: var(--surface); }
+.sos-region ul { list-style: none; margin: 0; padding: 0 12px 12px; display: grid; gap: 14px; }
+.sos-region li { margin: 0; padding-top: 12px; border-top: 2px dashed var(--stitch); }
+.sos-region .sos-call { background: var(--surface2); min-height: 48px; padding: 6px 4px; justify-content: center; text-align: center; }
+.sos-region .sos-call svg { display: none; }
+.sos-region .sos-call small { font-size: .8rem; }
+.sos-region .sos-calls { gap: 6px; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+.sos-region .sos-call.wide { grid-column: 1 / -1; }
+html:not([data-motion-resolved="minimal"]) .sos details[open] > :not(summary) { animation: pk-fade .28s ease-out; }
+
+/* ---- calendar: a soft shade in the day's own colours (the period marks stay red) ---- */
+.cal-grid { padding: 8px; border-radius: 22px; background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 11%, var(--surface)), color-mix(in srgb, var(--accent) 13%, var(--surface))); box-shadow: inset 0 2px 6px rgb(var(--shadow-rgb) / .07); }
+.cal-grid .cal-dow { color: var(--ink); opacity: .82; }
+.cal-grid .day.day { background-image: linear-gradient(165deg, rgb(255 255 255 / .6), rgb(255 255 255 / 0) 52%, color-mix(in srgb, var(--primary) 9%, transparent)); }
+.cal-grid .day:not(.today):not(.selected):not(.guess):not(.expected) { box-shadow: 0 1.5px 0 color-mix(in srgb, var(--primary) 16%, transparent); }
+.day > .fill { background-image: linear-gradient(180deg, transparent 30%, rgb(0 0 0 / .1)); }
+.pk-grid[role="group"] { padding: 6px; border-radius: 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 9%, var(--surface)), color-mix(in srgb, var(--accent) 11%, var(--surface))); }
+@media (max-width: 400px) { .cal-grid { padding: 6px; border-radius: 18px; margin-inline: -6px; } }
+
+/* ---- things that touched, hid each other or were cut off ---- */
+.legend .bead.t { margin: 0 5px; }                                         /* the "today" ring ran into its word */
+.day .note-dot { top: 4px; right: 4px; width: 6px; height: 6px; border-width: 1px; }
+.album-box { width: 100%; display: grid; justify-items: center; }           /* the flower album was squashed to slivers */
+.stage div[style*="width:1"] > .mate { width: 100%; }                       /* the mate covered "Pairs found" on wide screens */
+.rate small { text-align: center; }
+.food small, .ward small { white-space: normal; text-overflow: clip; line-height: 1.12; text-align: center; overflow-wrap: anywhere; } /* "Flower cr…" */
+.activity-bar h1 { margin: 0; font-size: 1.5rem; }
+.two-dates { align-items: start; }
+.two-dates .pk-text { white-space: nowrap; }
+.expect-form { align-items: center; }
+.expect-form .pk-field { flex: 1 1 190px; }
+.expect-form .pk-text { white-space: nowrap; }
+.buddy-actions { flex-wrap: nowrap; }
+.buddy-actions .btn { flex: 1 1 auto; padding-inline: 10px; font-size: .86rem; }
+@media (max-width: 520px) { .scene .scene-copy { padding-bottom: 54px !important; } } /* room for the little ones: the bubble and chips hid them */
+@media (max-width: 400px) {
+  .two-dates .pk-field { padding-inline: 12px; }
+  .two-dates .pk-field svg { display: none; }
+  dialog:not(.onboard) .sheet-actions > .btn:last-child:not(:first-child) { flex: 1 1 auto; }
+}

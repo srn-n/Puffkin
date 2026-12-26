@@ -549,7 +549,7 @@ const expectedTheme = ['yuzu', 'mochi', 'pudding', 'bingsu', 'macaron', 'dango',
         const bb = document.querySelector('.buddy-btn'); if (!bb) return false;
         const B = bb.getBoundingClientRect();
         const w = document.createTreeWalker(document.querySelector('#main'), NodeFilter.SHOW_TEXT);
-        while (w.nextNode()) { if (!w.currentNode.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(w.currentNode);
+        while (w.nextNode()) { if (!w.currentNode.textContent.trim() || w.currentNode.parentElement.checkVisibility?.() === false) continue; /* folded away */ const rg = document.createRange(); rg.selectNodeContents(w.currentNode);
           for (const R of rg.getClientRects()) if (R.right > B.left + 2 && R.left < B.right - 2 && R.bottom > B.top + 2 && R.top < B.bottom - 2) return true; }
         return false;
       });

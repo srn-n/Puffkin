@@ -25,8 +25,8 @@ export const GAMES = [
 
 const bar = (title) => `
   <div class="activity-bar">
-    <h1>${esc(title)}</h1>
     <a class="btn ghost small" href="#/play/games">${ICONS.left}<span>All games</span></a>
+    <h1>${esc(title)}</h1>
     <a class="btn ghost small" href="#/tracker">Back to tracker</a>
   </div>`;
 
@@ -323,7 +323,7 @@ function sprout(root) {
       </div>
       <p class="small muted">Garden: <strong data-garden>${store.get().play.garden}</strong> picked. ${levelOK(4) ? 'Rare ✨golden✨ blooms can appear!' : 'Reach level 4 for rare golden blooms.'}</p>
       <h3 style="margin:6px 0 0">Flower album</h3>
-      <div data-album>${albumHTML()}</div>
+      <div class="album-box" data-album>${albumHTML()}</div>
     </div>
   </section>`;
   const stage = $('.stage', root);

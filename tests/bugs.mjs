@@ -301,6 +301,73 @@ await attempt('no stock look', async () => {
   await f.ctx.close();
 });
 
+/* ---------------- 1.0.10: overlaps, emergency numbers, her place, the mate's options ---------------- */
+await attempt('1.0.10', async () => {
+  const cyc = { days: { ...days(-75, 5), ...days(-47, 5), ...days(-19, 5) } };
+  // the day bar: today next to a weekly number ("20" + "21" ran together as "2021")
+  const hit = [];
+  for (const ago of [6, 7, 8, 12, 13, 14, 19, 20, 21, 27]) {
+    const { ctx, page } = await open({ days: { ...days(-ago - 56, 5), ...days(-ago - 28, 5), ...days(-ago, 5) } }, { w: 320 });
+    const o = await page.evaluate(() => { const r = [...document.querySelectorAll('.j-seg small')].map((e) => e.getBoundingClientRect()); return r.some((a, i) => r.slice(i + 1).some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0)); });
+    if (o) hit.push(ago + 1);
+    await ctx.close();
+  }
+  check('day bar: no two numbers touch, wherever today is', !hit.length, `cycle day ${hit.join()}`);
+
+  const { ctx, page } = await open(cyc, { w: 360 });
+  const boxes = await page.evaluate(() => { const c = document.querySelector('.critters').getBoundingClientRect(); return [...document.querySelectorAll('.scene .bubble, .scene .ask-chip')].filter((e) => e.getBoundingClientRect().bottom > c.bottom - 40).map((e) => e.textContent.trim()); });
+  check('Today: the bubble and chips don’t cover the little ones', !boxes.length, boxes.join(' | '));
+  await page.evaluate(() => { location.hash = '#/play/sprout'; }); await page.waitForTimeout(300);
+  const al = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.album .al')].map((e) => e.getBoundingClientRect().width)));
+  check('Sprout Garden: the flower album has real cards, not slivers', al > 60, `${al}px`);
+  await page.evaluate(() => { location.hash = '#/play/dressup'; }); await page.waitForTimeout(300);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.ward small')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  check('Dress Up: no name is cut off', !cut.length, cut.join());
+
+  // emergency numbers
+  await page.evaluate(() => { location.hash = '#/guide'; }); await page.waitForTimeout(400);
+  const sos = await page.evaluate(async () => {
+    const { EMERGENCY } = await import('./js/emergency.js'); const { COUNTRIES } = await import('./js/products.js');
+    const need = COUNTRIES.filter((c) => c.region >= 0).map((c) => c.id);
+    const links = [...document.querySelectorAll('.sos-call')];
+    return { missing: need.filter((id) => !EMERGENCY[id]?.length), extra: Object.keys(EMERGENCY).filter((id) => !need.includes(id)), bad: links.filter((a) => a.getAttribute('href') !== `tel:${a.querySelector('b').textContent.replace(/\D/g, '')}` || !/^tel:\d{2,12}$/.test(a.getAttribute('href'))).length,
+      bd: EMERGENCY.bd.map((x) => x[1]).join(), dead: JSON.stringify(EMERGENCY).includes('16263'), folded: !document.querySelector('.sos-all[open], .sos-region[open]') && !document.querySelector('.sos-region li')?.checkVisibility() };
+  });
+  check('every Products country has emergency numbers, each one a tap to call', !sos.missing.length && !sos.extra.length && !sos.bad, JSON.stringify(sos));
+  check('Bangladesh: 999, 109, 1098 and Kaan Pete Roi, without the closed 16263 line', sos.bd === '999,109,1098,09612-119911' && !sos.dead, sos.bd);
+  check('the other countries stay folded until she opens them', sos.folded);
+  await ctx.close();
+
+  // her place on the page
+  const a = await open(cyc, { hash: '#/more', h: 480 }); const p = a.page; const y = () => p.evaluate(() => Math.round(scrollY));
+  await p.evaluate(() => scrollTo(0, 260)); await p.waitForTimeout(100); const at = await y();
+  const tap = (sel) => p.evaluate((q) => document.querySelector(q).click(), sel); // page.click() would scroll first
+  await tap('a.more-row[href="#/about"]'); await p.waitForTimeout(300); const about = await y();
+  if (APP) { await p.evaluate(() => { document.dispatchEvent(new Event('puffkin:back')); location.replace('#/more'); }); } else await p.goBack();
+  await p.waitForTimeout(400);
+  check('Back to More lands where she was; the page she opened starts at the top', at > 100 && about === 0 && Math.abs(await y() - at) < 3, `${at} → ${about} → ${await y()}`);
+  const from = await y(); await tap('a.more-row[href="#/feedback"]'); await p.waitForTimeout(300);
+  await tap('[data-nav="more"]'); await p.waitForTimeout(400);
+  check('…also when she taps More in the bar', Math.abs(await y() - from) < 3, `${from} → ${await y()}`);
+  await p.evaluate(() => { location.hash = '#/today'; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#/more'; }); await p.waitForTimeout(300);
+  check('…but opening More fresh starts at the top', await y() === 0, String(await y()));
+  await a.ctx.close();
+
+  // the mate's options
+  const m = await open({ ...cyc, settings: { themeMode: 'daily' } }); const q = m.page; await q.emulateMedia({ reducedMotion: 'no-preference' }); await q.reload(); await q.waitForTimeout(700);
+  const shut = () => q.evaluate(() => document.querySelector('.buddy-panel').hidden);
+  await q.click('.buddy-btn'); await q.waitForTimeout(800); const opened = !(await shut());
+  const end = q.evaluate(() => new Promise((res) => { const o = Element.prototype.animate; Element.prototype.animate = function (k, t) { const an = o.call(this, k, t); if (this.matches('.buddy-panel')) { an.pause(); an.currentTime = 559; const c = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; const [x, z] = [c(this), c(document.querySelector('.buddy-btn'))]; Element.prototype.animate = o; an.currentTime = 0; an.play(); res(Math.hypot(x[0] - z[0], x[1] - z[1])); } return an; }; }));
+  await q.mouse.click(8, 300); const off = await end; await q.waitForTimeout(900);
+  check('a tap anywhere else closes the mate’s options', opened && await shut());
+  check('…into the middle of the mate, not the edge below', off < 2, `${off.toFixed(1)}px off`);
+  await q.click('.buddy-btn'); await q.waitForTimeout(700); await q.click('.buddy-btn'); await q.waitForTimeout(900);
+  check('…and the mate itself still opens and closes them', await shut());
+  const jig = await q.evaluate(() => { const out = []; for (const s of ['#topbar .mq-face:nth-child(3)', '#topbar .brand']) { const e = document.querySelector(s); e.click(); out.push(getComputedStyle(e.querySelector('.m-head')).animationName); } return out.join(); });
+  check('top bar characters jiggle their heads when tapped', jig === 'head-jiggle,head-jiggle', jig);
+  await m.ctx.close();
+});
+
 check('no script errors along the way', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 console.log(`${ok}/${n} bug checks passed`);

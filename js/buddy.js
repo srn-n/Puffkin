@@ -29,7 +29,10 @@ function closePanel(el, after) {
 // open panel minimises into where the buddy is, so the chat never just vanishes.
 function minimiseGhost(el) {
   const open = el?.querySelector('.buddy-panel:not([hidden])');
-  if (!open || el._closing || !motionOn() || !open.animate) return;
+  if (!open || !motionOn() || !open.animate) return;
+  // already on its way in (she tapped a tab: the tap closes the chat, then the page changes) → carry on from there
+  let from = 0;
+  if (el._closing) { from = Number(el._closing.currentTime) || 0; el._closing.onfinish = el._closing.oncancel = null; el._closing.cancel(); el._closing = null; }
   const r = open.getBoundingClientRect();
   const target = el.querySelector('.buddy-btn').getBoundingClientRect();
   const ghost = open.cloneNode(true);
@@ -40,7 +43,30 @@ function minimiseGhost(el) {
   Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, margin: '0', zIndex: '41', pointerEvents: 'none' });
   document.body.appendChild(ghost);
   const a = genie(ghost, target);
+  if (from) a.currentTime = from;
   a.onfinish = a.oncancel = () => { ghost.remove(); catchIt(document.querySelector('#buddy .buddy-btn')); };
+}
+
+/** Put the chat (or the check-in) away, however it was opened. */
+function dismiss(el) {
+  const panel = el?.querySelector('.buddy-panel');
+  if (!panel || panel.hidden || el._closing) return;
+  clearTimeout(el._close);
+  closePanel(el, () => {
+    const quick = el.querySelector('.buddy-quick');
+    if (quick) quick.hidden = true;
+    if (el.classList.contains('checkin')) { el.classList.remove('checkin'); expr(el.querySelector('.buddy-btn .mate'), BUDDY[timeOfDay()].e); }
+  });
+}
+// a tap anywhere else (or Escape) closes it too, so it never gets stuck on the page (1.0.10)
+if (!window.__puffkinBuddyAway) {
+  window.__puffkinBuddyAway = true;
+  document.addEventListener('pointerdown', (ev) => { const el = document.getElementById('buddy'); if (el && !el.contains(ev.target)) dismiss(el); }, true);
+  document.addEventListener('keydown', (ev) => {
+    const el = document.getElementById('buddy');
+    if (ev.key !== 'Escape' || document.querySelector('dialog[open]') || !el?.querySelector('.buddy-panel:not([hidden])')) return;
+    dismiss(el); el.querySelector('.buddy-btn').focus({ preventScroll: true });
+  });
 }
 
 export function renderBuddy() {
@@ -74,7 +100,7 @@ export function renderBuddy() {
   btn.addEventListener('click', () => {
     if (el._closing) return;
     const open = panel.hidden;
-    if (!open) { closePanel(el); return; }
+    if (!open) { dismiss(el); return; }
     panel.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
     if (motionOn() && panel.animate) genieOpen(panel, btn.getBoundingClientRect()); // 1.8.0: grows out of the buddy, like a macOS window
@@ -156,7 +182,7 @@ export function buddyCheckIn() {
     react(svg, r.dataset.reply === '2' ? 'nod' : 'hop');
     clearTimeout(el._close); el._close = setTimeout(close, 6000);
   };
-  const close = () => closePanel(el, () => { quick.hidden = true; el.classList.remove('checkin'); expr(svg, BUDDY[timeOfDay()].e); });
+  const close = () => dismiss(el);
   clearTimeout(el._close); el._close = setTimeout(close, 20000);
   return true;
 }

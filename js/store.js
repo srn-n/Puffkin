@@ -392,6 +392,11 @@ export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() 
 export const todayIso = () => fmt(new Date());
 export const diffDays = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
 export const niceDate = (iso, opts = { weekday: 'short', month: 'short', day: 'numeric' }) => parse(iso).toLocaleDateString(undefined, opts);
+/** "Dec 7 – 10", "Nov 29 – Dec 3" in her own date style; the year only when it isn't this one. */
+export function niceRange(from, to) {
+  const o = { month: 'short', day: 'numeric', ...(to.slice(0, 4) === todayIso().slice(0, 4) ? {} : { year: 'numeric' }) };
+  try { return new Intl.DateTimeFormat(undefined, o).formatRange(parse(from), parse(to)); } catch { return `${niceDate(from, { month: 'short', day: 'numeric' })} – ${niceDate(to, o)}`; }
+}
 
 /* ---------------- cycle maths ---------------- */
 /** Which period (if any) a day belongs to, and its day number in it. */
