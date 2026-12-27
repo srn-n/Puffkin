@@ -50,8 +50,8 @@ const browser = await chromium.launch();
 const errors = [];
 const base = { settings: { onboarded: true, name: 'Mia', gender: 'female', theme: 'pudding', themeMode: 'pinned', sound: { on: false }, buddy: true }, notify: { seen: Date.now() } };
 const days = (from, len, f = 'medium') => Object.fromEntries(Array.from({ length: len }, (_, i) => [d(from + i), { flow: f, symptoms: [], mood: null, note: '' }]));
-async function open(state = {}, { w = 390, h = 844, clock, hash = '#/today', stub = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+async function open(state = {}, { w = 390, h = 844, clock, hash = '#/today', stub = false, tz } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce', ...(tz && { timezoneId: tz }) });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   if (clock) await page.clock.install({ time: clock });
@@ -324,19 +324,24 @@ await attempt('1.0.10', async () => {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.ward small')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
   check('Dress Up: no name is cut off', !cut.length, cut.join());
 
-  // emergency numbers
-  await page.evaluate(() => { location.hash = '#/guide'; }); await page.waitForTimeout(400);
-  const sos = await page.evaluate(async () => {
+  await ctx.close();
+
+  // emergency numbers (her country comes from the clock's time zone, so the check sets one)
+  const g = await open({}, { hash: '#/guide', w: 360, tz: 'Asia/Dhaka' });
+  const sos = await g.page.evaluate(async () => {
     const { EMERGENCY } = await import('./js/emergency.js'); const { COUNTRIES } = await import('./js/products.js');
     const need = COUNTRIES.filter((c) => c.region >= 0).map((c) => c.id);
     const links = [...document.querySelectorAll('.sos-call')];
     return { missing: need.filter((id) => !EMERGENCY[id]?.length), extra: Object.keys(EMERGENCY).filter((id) => !need.includes(id)), bad: links.filter((a) => a.getAttribute('href') !== `tel:${a.querySelector('b').textContent.replace(/\D/g, '')}` || !/^tel:\d{2,12}$/.test(a.getAttribute('href'))).length,
-      bd: EMERGENCY.bd.map((x) => x[1]).join(), dead: JSON.stringify(EMERGENCY).includes('16263'), folded: !document.querySelector('.sos-all[open], .sos-region[open]') && !document.querySelector('.sos-region li')?.checkVisibility() };
+      bd: EMERGENCY.bd.map((x) => x[1]).join(), dead: JSON.stringify(EMERGENCY).includes('16263'), here: document.querySelector('.sos-here h4')?.textContent || '', folded: !document.querySelector('.sos-all[open], .sos-region[open]') && !document.querySelector('.sos-region li')?.checkVisibility() };
   });
   check('every Products country has emergency numbers, each one a tap to call', !sos.missing.length && !sos.extra.length && !sos.bad, JSON.stringify(sos));
   check('Bangladesh: 999, 109, 1098 and Kaan Pete Roi, without the closed 16263 line', sos.bd === '999,109,1098,09612-119911' && !sos.dead, sos.bd);
-  check('the other countries stay folded until she opens them', sos.folded);
-  await ctx.close();
+  check('her own country comes first; the others stay folded until she opens them', /Bangladesh/.test(sos.here) && sos.folded, sos.here);
+  await g.ctx.close();
+  const nowhere = await open({}, { hash: '#/guide', w: 360, tz: 'UTC' });
+  check('…and when the country is unknown, the list to pick from is already open', await nowhere.page.evaluate(() => !document.querySelector('.sos-here') && !!document.querySelector('.sos-all[open]')));
+  await nowhere.ctx.close();
 
   // her place on the page
   const a = await open(cyc, { hash: '#/more', h: 480 }); const p = a.page; const y = () => p.evaluate(() => Math.round(scrollY));
@@ -357,10 +362,11 @@ await attempt('1.0.10', async () => {
   const m = await open({ ...cyc, settings: { themeMode: 'daily' } }); const q = m.page; await q.emulateMedia({ reducedMotion: 'no-preference' }); await q.reload(); await q.waitForTimeout(700);
   const shut = () => q.evaluate(() => document.querySelector('.buddy-panel').hidden);
   await q.click('.buddy-btn'); await q.waitForTimeout(800); const opened = !(await shut());
-  const end = q.evaluate(() => new Promise((res) => { const o = Element.prototype.animate; Element.prototype.animate = function (k, t) { const an = o.call(this, k, t); if (this.matches('.buddy-panel')) { an.pause(); an.currentTime = 559; const c = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; const [x, z] = [c(this), c(document.querySelector('.buddy-btn'))]; Element.prototype.animate = o; an.currentTime = 0; an.play(); res(Math.hypot(x[0] - z[0], x[1] - z[1])); } return an; }; }));
-  await q.mouse.click(8, 300); const off = await end; await q.waitForTimeout(900);
+  // listen first, then tap: on a slow machine the tap can land before the listener is there
+  await q.evaluate(() => { window.__end = new Promise((res) => { const o = Element.prototype.animate; const stop = setTimeout(() => { Element.prototype.animate = o; res(null); }, 5000); Element.prototype.animate = function (k, t) { const an = o.call(this, k, t); if (this.matches('.buddy-panel')) { clearTimeout(stop); an.pause(); an.currentTime = 559; const c = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; const [x, z] = [c(this), c(document.querySelector('.buddy-btn'))]; Element.prototype.animate = o; an.currentTime = 0; an.play(); res(Math.hypot(x[0] - z[0], x[1] - z[1])); } return an; }; }); });
+  await q.mouse.click(8, 300); const off = await q.evaluate(() => window.__end); await q.waitForFunction(() => document.querySelector('.buddy-panel').hidden, null, { timeout: 5000 }).catch(() => {});
   check('a tap anywhere else closes the mate’s options', opened && await shut());
-  check('…into the middle of the mate, not the edge below', off < 2, `${off.toFixed(1)}px off`);
+  check('…into the middle of the mate, not the edge below', off !== null && off < 2, off === null ? 'it never moved' : `${off.toFixed(1)}px off`);
   await q.click('.buddy-btn'); await q.waitForTimeout(700); await q.click('.buddy-btn'); await q.waitForTimeout(900);
   check('…and the mate itself still opens and closes them', await shut());
   const jig = await q.evaluate(() => { const out = []; for (const s of ['#topbar .mq-face:nth-child(3)', '#topbar .brand']) { const e = document.querySelector(s); e.click(); out.push(getComputedStyle(e.querySelector('.m-head')).animationName); } return out.join(); });
