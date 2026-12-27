@@ -58,14 +58,32 @@ Made by Simply Made Studio.
 |---|---|---|
 | App icon | `icon-512.png` | 512×512 PNG, 32-bit |
 | Feature graphic | `feature-graphic-1024x500.png` | 1024×500 PNG/JPEG |
-| Phone screenshots | `screenshots/01…08.png` | 1080×1920 (9:16), 2–8 required |
-| 7-inch tablet screenshots | `screenshots-tablet-7/*.png` (6) | 1224×2176 (9:16); up to 8 |
-| 10-inch tablet screenshots | `screenshots-tablet-10/*.png` (6) | 1620×2880 (9:16, sides ≥ 1,080 px); Play's "10-inch tablet" slot also covers 11-inch tablets; up to 8 |
+| Phone screenshots | `screenshots-captioned/01…08.png` in `PuffkinApp\store` | 1080×1920 (9:16), 2–8 required |
+| 7-inch tablet screenshots | `screenshots-tablet-7-captioned/01…08.png` | 1080×1920 (9:16); up to 8 |
+| 10-inch tablet screenshots | `screenshots-tablet-10-captioned/01…08.png` | 1215×2160 (9:16, sides ≥ 1,080 px); Play's "10-inch tablet" slot also covers 11-inch tablets; up to 8 |
+| Plain screenshots (Nov 2026, kept) | `screenshots/`, `screenshots-tablet-7/`, `screenshots-tablet-10/` | Not for upload any more |
 
 **Play only accepts 16:9 or 9:16 screenshots** (checked in the Console, 25 Nov 2026), so every set is exactly 9:16.
 
-Screenshots are made from the app bundle with sample data (`node scripts/make-store-art.mjs` with `npm run start:app`
-running). They show the real app. Retake them after visible changes.
+### Captioned 3D set (28 Dec 2026, app 1.0.10)
+Each picture has one mate as a 3D figure in its own colours, the real app screen on a tilted device, and real parts of the app
+floating in front. Upload in this order, in all three slots:
+
+| # | File | Mate | Headline | Caption |
+|---|---|---|---|---|
+| 1 | `01-today` | Mochi | Meet your period mate | Seven cute friends, a new one every day |
+| 2 | `02-log` | Taffy | Log it in seconds | Flow, symptoms, mood and a private note |
+| 3 | `03-calendar` | Waffle | Your month at a glance | Each day fills up with your flow |
+| 4 | `04-next-period` | Truffle | See what’s coming | A gentle estimate that gets steadier as you log |
+| 5 | `05-partners` | Fudge | Made for partners, too | What’s going on, and how to really help |
+| 6 | `06-games` | Sweetpea | Play when you need a break | Nine cute games and a calm corner |
+| 7 | `07-help` | Sunny | Help, one tap away | Emergency numbers for 70 countries |
+| 8 | `08-private` | Mochi | Yours, and only yours | No account. What you log stays on your phone |
+
+Pictures 1, 6 and 7 state numbers (7 mates, 9 games, 70 countries): check them when the app changes. Made with `PuffkinApp\store\tools`.
+
+### Plain set (Nov 2026)
+Made from the app bundle with sample data (`node scripts/make-store-art.mjs` with `npm run start:app` running).
 Phone set (24 Nov 2026): Today on Day 3 (with a striped "flow not logged" day), the log sheet with "When did this period
 start?", the calendar, Today between periods, Play, Dress Up, the health guide and For guys & partners. Tablet sets:
 Today, log sheet, calendar, Play, health guide, partners. All portrait, sample user "Ava", buddy in the bottom bar.
