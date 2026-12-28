@@ -24,8 +24,9 @@ const DEFAULT = () => ({
   demo: false,
   // 1.0.0 notifications (app only): when things happened, so the on-phone schedule can be rebuilt any time.
   // seen = last time the app was opened (ms); log = the last day she saved and when (ms);
-  // ended = Day 1 of the period she said has ended; edu = first date of the monthly partner-education notes.
-  notify: { seen: 0, log: null, ended: null, edu: null },
+  // ended = Day 1 of the period she said has ended; edu = first date of the monthly partner-education notes;
+  // note = the reminder she last tapped (the mate keeps it for a day); opened = which one that was, so it only counts once.
+  notify: { seen: 0, log: null, ended: null, edu: null, note: null, opened: '' },
 });
 
 /* ---------------- validation: never trust stored or imported data ---------------- */
@@ -107,6 +108,8 @@ function sanitize(raw) {
     log: isObj(nt.log) && validIso(nt.log.iso) ? { iso: nt.log.iso, at: Math.round(num(nt.log.at, 0, 1e14)) } : null,
     ended: validIso(nt.ended) ? nt.ended : null,
     edu: validIso(nt.edu) ? nt.edu : null,
+    note: isObj(nt.note) && word(nt.note.kind) ? { kind: nt.note.kind, start: validIso(nt.note.start) ? nt.note.start : null, phrase: str(nt.note.phrase, 160), body: str(nt.note.body, 400), at: Math.round(num(nt.note.at, 0, 1e14)) } : null,
+    opened: str(nt.opened, 80),
   };
   return out;
 }
@@ -188,6 +191,8 @@ export const store = {
   },
   /** She says the period that started on startIso has ended: stop asking about it. */
   markEnded(startIso) { if (validIso(startIso)) { state.notify.ended = startIso; save(); } },
+  /** A reminder was tapped: remember which one, and what it said (null = nothing to keep). */
+  setNote(note, opened) { state.notify.note = note; if (opened) state.notify.opened = opened; save(); },
   /** First date the monthly partner-education note is anchored to (set once). */
   setEduAnchor(iso) { if (validIso(iso)) { state.notify.edu = iso; save(); } },
   getDay: (iso) => state.days[iso] || null,
@@ -346,9 +351,9 @@ export const store = {
   },
   clearData({ keepSettings = true } = {}) {
     const s = state.settings;
-    const seen = state.notify?.seen || 0;
+    const { seen = 0, opened = '' } = state.notify || {};
     state = DEFAULT();
-    state.notify.seen = seen;
+    Object.assign(state.notify, { seen, opened });
     if (keepSettings) state.settings = s;
     else try { localStorage.removeItem('puffkin.ask'); } catch { /* storage blocked */ }
     save();

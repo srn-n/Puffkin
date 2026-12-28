@@ -21,6 +21,8 @@
 //    a care tip from it once it is. Not sent after 6 months without opening the app.
 //
 // Every notification shows the mate who is "on" that day (or the pinned mate) as its picture.
+// Tapping one opens Puffkin and the mate says it again, with the right buttons (onTap → buddy.js). Once closed it
+// doesn't pop up again; it waits as the mate's last suggestion for a day, or until it no longer applies (1.0.12).
 // Settings → "Gentle notifications" turns them all off. Kind words only: no streaks, no guilt.
 import { IS_APP } from './platform.js';
 import { store, getPeriods, estimate, parse, addDays, fmt, diffDays, PERIOD_FLOWS } from './store.js';
@@ -29,7 +31,8 @@ import { academyProgress, LEVELS } from './partners.js';
 
 const H = 3600e3, DAY = 24 * H;
 export const IDS = { period: 4110, care: 4120, expect: 4130, miss: 4140, edu: 4150 }; // each kind owns 10 ids
-const ALL_IDS = Object.values(IDS).flatMap((b) => Array.from({ length: 10 }, (_, i) => b + i));
+const ids = (base) => Array.from({ length: 10 }, (_, i) => base + i);
+const ALL_IDS = Object.values(IDS).flatMap((b) => ids(b));
 const LAST_ASKED_DAY = 7;           // period-day nudges stop after Day 7
 const ASK_ENDED_FROM = 5;           // Days 5–7 ask "has it ended?"
 const EMOJI = { mochi: '🐼', pudding: '🐱', bingsu: '🐶', macaron: '🦌', dango: '🧸', mallow: '🐰', yuzu: '🦊' };
@@ -84,6 +87,23 @@ const EDU_CARE = [
   'Mood changes before a period come from hormones. Patience is a superpower.',
 ];
 
+// the same words in the notification panel and in the app
+const periodText = (n, your) => (n >= ASK_ENDED_FROM
+  ? { phrase: `asks: has ${your} period ended?`, body: `Day ${n} today. Tap “It’s ended” if it’s over, or log today if it’s still here. 🌸` }
+  : { phrase: `asks: is today Day ${n}?`, body: `If ${your} period’s still here, log Day ${n} in a tap. No rush. 🌸` });
+const expectText = (k, est, male) => {
+  const soon = k === 1 ? 'tomorrow-ish' : k === 7 ? 'in about a week' : `in about ${k} days`;
+  return male
+    ? { phrase: `says: her period might start ${soon}`, body: `Have a look at Today for how to get ready for her. It’s an estimate (${est.confidence}), so be gentle and patient. 💛` }
+    : { phrase: `says: your period might start ${soon}`, body: `Have a look at Today: it’s an estimate (${est.confidence}). Pads and a heat pack ready? Log it when it starts. 🌸` };
+};
+/** The next period: the date she set herself comes first (1.0.8), else Puffkin's estimate (null before two periods). */
+function nextUp(now, s, periods) {
+  const est = estimate(periods);
+  const ex = s.expected?.date && /^\d{4}-\d{2}-\d{2}$/.test(s.expected.date) && s.expected.date >= fmt(now) ? s.expected.date : null;
+  return ex && ex !== est?.center ? { center: ex, confidence: `${s.settings?.gender === 'male' ? 'her' : 'your'} expected date` } : est;
+}
+
 /* ---------------- the plan ---------------- */
 /**
  * Every notification that should be waiting right now, worked out from what's logged.
@@ -100,7 +120,7 @@ export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.d
   const mateAt = (d) => themeById(activeThemeId(settings, d));
   const make = (id, kind, when, title, body, extra = {}) => {
     const t = mateAt(when);
-    add({ id, kind, at: when, title: `${EMOJI[t.id] || ''} ${t.mate} ${title}`.trim(), body, mate: t.id, color: t.tokens.primary, route: '#/today', ...extra });
+    add({ id, kind, at: when, title: `${EMOJI[t.id] || ''} ${t.mate} ${title}`.trim(), phrase: title, body, mate: t.id, color: t.tokens.primary, route: '#/today', ...extra });
   };
 
   const last = periods[periods.length - 1];
@@ -120,11 +140,8 @@ export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.d
       if (n > LAST_ASKED_DAY) break;
       if (n <= lastDayN) continue;
       const ask = n >= ASK_ENDED_FROM;
-      make(IDS.period + i, 'period', when,
-        ask ? `asks: has ${your} period ended?` : `asks: is today Day ${n}?`,
-        ask ? `Day ${n} today. Tap “It’s ended” if it’s over, or log today if it’s still here. 🌸`
-          : `If ${your} period’s still here, log Day ${n} in a tap. No rush. 🌸`,
-        { ask, start: last.start, day: n });
+      const { phrase, body } = periodText(n, your);
+      make(IDS.period + i, 'period', when, phrase, body, { ask, start: last.start, day: n });
       i++;
     }
     // self-care tip, 12 h after logging a period day (only for the latest log, once)
@@ -136,18 +153,13 @@ export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.d
 
   // 3: once a day for the week before the estimated next period (needs two logged periods; owner, Dec 2026:
   //    "just before 1 week, a reminder once a day to have a look")
-  // The date she set herself comes first (1.0.8; it used to be ignored once there was an estimate).
-  const est0 = estimate(periods);
-  const ex = s.expected?.date && /^\d{4}-\d{2}-\d{2}$/.test(s.expected.date) && s.expected.date >= fmt(now) ? s.expected.date : null;
-  const est = ex && ex !== est0?.center ? { center: ex, confidence: `${your} expected date` } : est0;
+  const est = nextUp(now, s, periods);
   if (est) {
     for (let k = 7, i = 0; k >= 1; k--, i++) {
       const day = fmt(addDays(parse(est.center), -k));
       if (last && day <= last.end) continue;                 // a period is already logged by then
-      const soon = k === 1 ? 'tomorrow-ish' : k === 7 ? 'in about a week' : `in about ${k} days`;
-      make(IDS.expect + i, 'expect', at(day, 10), male ? `says: her period might start ${soon}` : `says: your period might start ${soon}`,
-        male ? `Have a look at Today for how to get ready for her. It’s an estimate (${est.confidence}), so be gentle and patient. 💛`
-          : `Have a look at Today: it’s an estimate (${est.confidence}). Pads and a heat pack ready? Log it when it starts. 🌸`, { route: '#/today' });
+      const { phrase, body } = expectText(k, est, male);
+      make(IDS.expect + i, 'expect', at(day, 10), phrase, body);
     }
   }
 
@@ -169,7 +181,8 @@ export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.d
       if (when.getTime() <= nowMs) continue;
       if (when.getTime() > seen + 181 * DAY) break;         // no activity for 6 months: stop
       const next = LEVELS.find((l) => (acad.a[l.id] || 0) < l.qs.length);
-      make(IDS.edu + i, 'edu', when,
+      // each month keeps its own id, so opening the app never replaces a note still waiting in the panel (1.0.12)
+      make(IDS.edu + ((k - 1) % 10), 'edu', when,
         unfinished ? 'has a Partner Academy question for you' : 'has a care tip for you',
         unfinished ? `${next ? next.title.replace(' · ', ': ') : 'The Partner Academy'} is waiting. A few quick questions on how to really help. 💪`
           : EDU_CARE[(k - 1) % EDU_CARE.length],
@@ -178,6 +191,64 @@ export function plan(now = new Date(), s = store.get(), periods = getPeriods(s.d
     }
   }
   return out;
+}
+
+/* ---------------- a reminder she tapped ---------------- */
+const KEEP = DAY; // how long the mate keeps it as the last suggestion
+/**
+ * What a reminder says right now, or null when it no longer applies (the day is logged, the period has ended, the
+ * date moved on). Tapped a day late, it asks about today, not about yesterday. Pure, exported for tests.
+ */
+export function noteNow(n, now = new Date(), s = store.get(), periods = getPeriods(s.days)) {
+  if (!n) return null;
+  const male = s.settings?.gender === 'male', last = periods[periods.length - 1], today = fmt(now);
+  if (n.kind === 'period') {
+    if (!last || (n.start && n.start !== last.start) || s.notify?.ended === last.start) return null;
+    const day = diffDays(parse(last.start), parse(today)) + 1;
+    if (day < 1 || day > LAST_ASKED_DAY || PERIOD_FLOWS.includes(s.days[today]?.flow)) return null;
+    return { kind: 'period', day, ask: day >= ASK_ENDED_FROM, ...periodText(day, male ? 'her' : 'your') };
+  }
+  if (n.kind === 'expect') {
+    const est = nextUp(now, s, periods), k = est ? diffDays(parse(today), parse(est.center)) : 0;
+    if (k < 1 || k > 7 || (last && today <= last.end)) return null;
+    return { kind: 'expect', ...expectText(k, est, male) };
+  }
+  return n.phrase || n.body ? { kind: n.kind, phrase: n.phrase || '', body: n.body || '' } : null;
+}
+/** The reminder the mate still keeps as the last suggestion, if any. */
+export function keptNote(now = new Date()) {
+  const n = store.get().notify?.note;
+  return n && now.getTime() - n.at < KEEP ? noteNow(n, now) : null;
+}
+
+const show = (note) => document.dispatchEvent(new CustomEvent('puffkin:note', { detail: note }));
+/** Go to a page, and draw it again if she is already there. */
+function go(route) {
+  if ((location.hash || '#/today') === route) window.dispatchEvent(new Event('hashchange'));
+  else location.hash = route;
+}
+function onTap(ev) {
+  const n = ev?.notification || {}, x = n.extra || {}, s = store.get();
+  // When Android restarts a closed app it hands the last tap over again. Only the first time counts, or an old
+  // "It's ended" could undo a newer one and an old Academy note would keep opening its page (1.0.12).
+  const key = `${n.id}|${n.schedule?.at || ''}`;
+  if (s.notify.opened === key) return;
+  const male = s.settings.gender === 'male', kind = x.kind || 'care';
+  if (kind === 'period') call('removeDeliveredNotificationsById', { ids: ids(IDS.period) }).catch(() => {}); // older ones are out of date
+  if (ev.actionId === 'ended' && x.start) {
+    const p = getPeriods().find((q) => q.start <= x.start && q.end >= x.start);
+    store.setNote(null, key);
+    if (p) { store.markEnded(p.start); syncReminder(); }
+    go('#/today');
+    show({ kind: 'done', phrase: 'says: got it, marked as ended', body: male ? 'I’ll share how to help her tomorrow. 💛' : 'I’ll share some aftercare tomorrow. 🌸' });
+    return;
+  }
+  const raw = { kind, start: x.start || null, phrase: x.phrase || String(n.title || '').replace(/^\P{L}+/u, ''), body: String(n.body || ''), at: Date.now() };
+  const now = noteNow(raw);
+  store.setNote(now ? raw : null, key);
+  go(x.route || '#/today');
+  if (now && ev.actionId === 'going') show({ kind: 'period', day: now.day, phrase: 'says: okay, still here', body: `Want to log Day ${now.day}? No rush. 🌸` });
+  else show(now || { kind: 'done', phrase: 'says: you’re all caught up', body: 'That reminder was from earlier. Nothing to do now. 🌸' });
 }
 
 /* ---------------- plugin side ---------------- */
@@ -193,13 +264,7 @@ function setup() {
     // Private on the lock screen: "Contents hidden" unless the phone is unlocked (visibility 0 = private).
     await call('createChannel', { id: 'puffkin', name: 'Gentle notifications', description: 'Kind reminders from your Puffkin mate. Made on this phone.', importance: 3, visibility: 0, vibration: true }).catch(() => {});
     await call('registerActionTypes', { types: [{ id: 'PERIOD_END', actions: [{ id: 'ended', title: 'It’s ended' }, { id: 'going', title: 'Still going' }] }] }).catch(() => {});
-    try {
-      window.Capacitor.addListener('LocalNotifications', 'localNotificationActionPerformed', (ev) => {
-        const n = ev?.notification || {}, x = n.extra || {};
-        if (ev.actionId === 'ended' && x.start) { store.markEnded(x.start); syncReminder(); location.hash = '#/today'; return; }
-        location.hash = ev.actionId === 'going' ? '#/today' : (x.route || '#/today');
-      });
-    } catch { /* old shell */ }
+    try { window.Capacitor.addListener('LocalNotifications', 'localNotificationActionPerformed', onTap); } catch { /* old shell */ }
   })();
   return ready;
 }
@@ -220,6 +285,9 @@ async function syncOnce() {
   try {
     await setup();
     await call('cancel', { notifications: ALL_IDS.map((id) => ({ id })) });
+    // a question she has already answered in the app doesn't stay in the notification panel (1.0.12)
+    if (!noteNow({ kind: 'period' })) await call('removeDeliveredNotificationsById', { ids: ids(IDS.period) }).catch(() => {});
+    if (!noteNow({ kind: 'expect' })) await call('removeDeliveredNotificationsById', { ids: ids(IDS.expect) }).catch(() => {});
     if (!store.get().settings.reminders) return;
     const s = store.get();
     if (s.settings.gender === 'male' && !s.notify.edu) store.setEduAnchor(fmt(new Date()));
@@ -235,6 +303,7 @@ async function syncOnce() {
     await call('schedule', {
       notifications: list.map((n) => ({
         id: n.id, title: n.title, body: n.body, channelId: 'puffkin',
+        largeBody: n.body, // the whole text when it's pulled open; it used to be cut off after one line (1.0.12)
         schedule: { at: n.at.toISOString(), allowWhileIdle: true },
         // Never ask for an exact alarm. The plugin's default (exact) opens Android's "Alarms & reminders"
         // screen whenever that permission is missing, and Puffkin removes it on purpose (manifest), so the
@@ -243,7 +312,7 @@ async function syncOnce() {
         isExactNotification: false,
         smallIcon: 'ic_stat_puffkin', largeIcon: `mate_${n.mate}`, iconColor: n.color,
         actionTypeId: n.ask ? 'PERIOD_END' : undefined,
-        extra: { route: n.route, start: n.start || null, kind: n.kind },
+        extra: { route: n.route, start: n.start || null, kind: n.kind, phrase: n.phrase },
         autoCancel: true,
       })),
     });

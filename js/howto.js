@@ -41,6 +41,7 @@ const TOPICS = [
     '<strong>Before your next period:</strong> once there’s a date (yours, or Puffkin’s guess after two periods), a heads-up each day for the week before.',
     '<strong>Been away?</strong> If you haven’t opened Puffkin for a month, your mate checks you’re okay, once a month and 6 times at most.',
     'Guys get a monthly note about the Partner Academy instead of nothing at all.',
+    '<strong>Tap a reminder</strong> and your mate says it again inside Puffkin, with the buttons to answer it. Close it and it waits as your mate’s last suggestion for a day.',
     'Nothing arrives between 9 pm and 9 am, and the text is hidden on a locked screen. Everything is made on this phone; nothing is sent anywhere. Turn them off in Settings → <strong>Gentle notifications</strong>.',
   ]]] : []),
   ['tracker', '📅', 'Tracker: calendar', 'Every day you’ve logged, at a glance.', [

@@ -5,7 +5,7 @@ const noop = () => {};
 const el = () => ({ classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, style: { setProperty: noop }, dataset: {}, setAttribute: noop, appendChild: noop, addEventListener: noop });
 globalThis.window = { addEventListener: noop, removeEventListener: noop, matchMedia: () => ({ matches: false, addEventListener: noop }), location: { hash: '' } };
 globalThis.document = { documentElement: el(), body: el(), addEventListener: noop, createElement: el, querySelector: () => null, querySelectorAll: () => [], hidden: false };
-const { plan, careTip, IDS } = await import('../js/reminders.js');
+const { plan, careTip, IDS, noteNow } = await import('../js/reminders.js');
 const { getPeriods, fmt, parse, addDays } = await import('../js/store.js');
 
 const H = 3600e3, DAY = 24 * H;
@@ -115,6 +115,34 @@ const hhmm = (d) => `${fmt(d)} ${String(d.getHours()).padStart(2, '0')}:${String
   check('Picture and name are the mate "on" the day it arrives', all.every((x) => x.title.includes({ 1: 'Mochi', 2: 'Taffy', 3: 'Waffle', 4: 'Truffle', 5: 'Fudge', 6: 'Sweetpea', 0: 'Sunny' }[x.at.getDay()])), wed && wed.title);
   check('Nothing ever lands in quiet hours (9 pm–9 am)', all.every((x) => x.at.getHours() >= 9 && x.at.getHours() < 21), all.map((x) => x.at.getHours()).join(','));
   check('Ids unique', new Set(all.map((x) => x.id)).size === all.length && all.every((x) => x.id >= IDS.period && x.id < IDS.edu + 10));
+}
+
+// --- 1.0.12: what a tapped reminder says, worked out again for the moment it is tapped
+{
+  const day = (f = 'medium') => ({ flow: f, symptoms: [], mood: null, note: '' });
+  const s = base({ days: { '2026-11-20': day(), '2026-11-21': day() }, notify: { seen: 0 } });
+  const at = (d, h = 10) => new Date(2026, 10, d, h);
+  const n = { kind: 'period', start: '2026-11-20' };
+  const now = (d, st = s, h) => noteNow(n, at(d, h), st, getPeriods(st.days));
+  const planned = plan(at(21, 8), base({ days: { '2026-11-20': day() }, notify: { seen: 0, log: { iso: '2026-11-20', at: at(20, 12).getTime() } } }), getPeriods({ '2026-11-20': day() })).find((x) => x.kind === 'period' && x.day === 3);
+  check('Tapped on its day: the same words as in the panel', planned && now(22).phrase === planned.phrase && now(22).body === planned.body, now(22)?.phrase);
+  check('Tapped two days late: asks about today, not about then', now(24).day === 5 && now(24).ask && /Day 5 today/.test(now(24).body), now(24)?.body);
+  check('Logged today → nothing left to ask', now(21) === null);
+  check('Past Day 7 → nothing left to ask', now(27) === null);
+  check('Marked ended → nothing left to ask', now(22, { ...s, notify: { ...s.notify, ended: '2026-11-20' } }) === null);
+  const newer = { ...s, days: { ...s.days, '2026-12-18': day() } };
+  check('A question about an older period is dropped', noteNow(n, new Date(2026, 11, 19, 10), newer, getPeriods(newer.days)) === null);
+  const e = base({ expected: { date: '2026-11-28', setOn: '2026-11-20' }, notify: { seen: 0 } });
+  const ex = (d, st = e) => noteNow({ kind: 'expect' }, at(d), st, getPeriods(st.days));
+  check('Heads-up tapped later counts the days again', /about 6 days/.test(ex(22).phrase) && /tomorrow-ish/.test(ex(27).phrase), `${ex(22)?.phrase} / ${ex(27)?.phrase}`);
+  check('Heads-up on or after the date → dropped (no nagging)', ex(28) === null && ex(30) === null);
+  check('A care tip is said as it was', noteNow({ kind: 'care', phrase: 'has a little care tip', body: 'Rest.' }, at(22), s, []).body === 'Rest.');
+}
+{
+  // opening the app must not replace the monthly note that is still waiting (it used to take the next month's id)
+  const g = (now) => plan(now, base({ settings: { onboarded: true, reminders: true, gender: 'male', themeMode: 'daily', theme: 'mochi' }, notify: { seen: now.getTime(), edu: '2026-01-01' } }), []).filter((x) => x.kind === 'edu').map((x) => x.id);
+  const first = g(new Date(2026, 0, 2, 10))[0], after = g(new Date(2026, 1, 1, 10));
+  check('Academy note: next months never reuse the id of the one waiting', !after.includes(first) && new Set(after).size === after.length, `${first} / ${after.join(',')}`);
 }
 
 // --- Android side: never an exact alarm (that opened "Alarms & reminders" in a loop), and syncs never overlap

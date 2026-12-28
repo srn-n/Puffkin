@@ -182,12 +182,17 @@ export const BUDDY = {
   evening: { prop: 'book', e: 'idle', doing: 'reading a cosy book', fx: 'heart' },
   night: { prop: '', e: 'sleepy', doing: 'snoozing', fx: 'z' },
 };
-export function buddyLine(theme, vibe) {
+/** The mate's three suggestions, one per tap (a tapped reminder comes after them, as the last one). */
+export function buddyLines(theme, vibe, round = 0) {
   const tod = timeOfDay();
   const b = BUDDY[tod];
-  if (forHer()) return `${theme.mate} is ${b.doing}. ${pick(PARTNER_TIPS)}`;
-  if (vibe === 'funny') return `I’m ${b.doing}. Very important business. ${pick(theme.funny)}`;
-  return `${theme.mate} is ${b.doing}. ${TOD[tod].line}`;
+  const doing = `${theme.mate} is ${b.doing}.`;
+  if (forHer()) {
+    const from = new Date().getDate() + round * 3;
+    return [0, 1, 2].map((i) => `${i ? '' : `${doing} `}${PARTNER_TIPS[(from + i) % PARTNER_TIPS.length]}`);
+  }
+  if (vibe === 'funny') return [`I’m ${b.doing}. Very important business. ${theme.funny[0]}`, theme.funny[1], theme.funny[2]];
+  return [`${doing} ${TOD[tod].line}`, theme.hello[1], theme.hello[2]];
 }
 
 /* ---------------- daily questions (1.0.6, owner: "a daily companion, not only a period tracker") ----------------

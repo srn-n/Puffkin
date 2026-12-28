@@ -10,7 +10,7 @@ import { ACTIVITIES, RUNNERS, BADGE_ICON, MOODS } from './activities.js';
 import { TOPICS, URGENT, SOURCES, QUIZ, TIPS } from './guide-content.js';
 import { GAMES, GAME_RUNNERS, GAME_BADGE } from './games.js';
 import { greeting, reactionScript, timeOfDay, TOD, AFTERCARE, afterLine, dailyAsk } from './lines.js';
-import { renderBuddy } from './buddy.js';
+import { renderBuddy, buddyReady } from './buddy.js';
 import { startOnboarding, VIBES } from './onboarding.js';
 import { feedbackView } from './feedback.js';
 import { partnersHTML, bindAcademy, academyProgress } from './partners.js';
@@ -1606,9 +1606,9 @@ window.addEventListener('puffkin:arrive', () => {
 });
 initNotifications(); // gentle notifications: remember the app was opened and rebuild the on-phone plan (app only)
 runSplash(currentTheme()).then(async () => {
-  if (store.get().settings.onboarded) return;
+  if (store.get().settings.onboarded) { buddyReady(); return; }
   await askFirst();
-  startOnboarding(() => { applyTheme(); renderNav(); route(); syncReminder(); setTimeout(askPastPeriods, 1400); });
+  startOnboarding(() => { applyTheme(); renderNav(); route(); buddyReady(); syncReminder(); setTimeout(askPastPeriods, 1400); });
 });
 
 /* a new day brings a new mate (and the time of day changes the scene) */

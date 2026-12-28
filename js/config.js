@@ -5,7 +5,7 @@ export const STUDIO = {
   city: 'Sydney',
   site: 'https://www.simplymadestudio.net',
   email: 'samiiiur@yahoo.com',
-  version: '1.0.11',
+  version: '1.0.12',
 };
 
 // Feedback opens the person's own email app with their message filled in,

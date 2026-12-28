@@ -192,6 +192,121 @@ for (const [start, to] of [['#/guide/partners', '#/more'], ['#/products', '#/mor
   await plain.ctx.close();
 }
 
+/* ---------- 1.0.12: a tapped reminder is said again by the mate ---------- */
+{
+  const iso = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const flow = (...ns) => Object.fromEntries(ns.map((n) => [iso(n), { flow: 'medium', symptoms: [], mood: null, note: '' }]));
+  const app = async ({ days = flow(-2, -1), settings = {}, notify = {}, splash = false, hash: h = '#/today', motion = 'reduce' } = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: motion });
+    await ctx.addInitScript(([st, sp]) => {
+      try { if (!sp) sessionStorage.setItem('puffkin.splash', '1'); if (!localStorage.getItem('puffkin.v1')) localStorage.setItem('puffkin.v1', st); } catch (e) {}
+      window.__calls = []; window.__opts = [];
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        nativePromise: (p, m, o) => { window.__calls.push(m); window.__opts.push([m, o]); return Promise.resolve(/ermission/.test(m) ? { display: 'granted' } : {}); },
+        addListener: (p, ev, fn) => { if (p === 'LocalNotifications') { window.__tap = fn; const q = window.__early; if (q) { window.__early = null; fn(q); } } if (p === 'App') window.__back = fn; return { remove() {} }; },
+      };
+    }, [JSON.stringify({ version: 1, days, notify: { seen: Date.now(), ...notify }, settings: { onboarded: true, vibe: 'engaging', theme: 'mochi', themeMode: 'pinned', gender: 'female', buddy: true, reminders: true, sound: { on: false }, ...settings } }), splash]);
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(BASE + h); await page.waitForTimeout(splash ? 50 : 700);
+    return { ctx, page, errors };
+  };
+  const ev = (kind, extra = {}, { action = 'tap', id = 4111, at = new Date().toISOString(), title = '🐼 Mochi x', body = 'x' } = {}) => ({ actionId: action, notification: { id, title, body, schedule: { at }, extra: { route: '#/today', start: null, kind, ...extra } } });
+  const tap = async (page, e, wait = 900) => { await page.evaluate((x) => window.__tap(x), e); await page.waitForTimeout(wait); };
+  const say = (page) => page.evaluate(() => { const p = document.querySelector('.buddy-panel'); return { open: !!p && !p.hidden, text: p?.querySelector('.buddy-say')?.textContent || '', btns: [...(p?.querySelectorAll('.buddy-actions:not([hidden]) .btn') || [])].map((b) => b.textContent.trim()) }; });
+  const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).notify);
+  const outside = async (page) => { await page.mouse.click(8, 300); await page.waitForTimeout(250); };
+  const all = [];
+
+  { // the owner's report: tapped in the panel → Today, and nothing there
+    const { ctx, page, errors } = await app({ hash: '#/tracker' }); all.push(errors);
+    const e = ev('period', { start: iso(-2), phrase: 'asks: is today Day 3?' }, { body: 'If your period’s still here, log Day 3 in a tap. No rush. 🌸' });
+    await tap(page, e); let v = await say(page);
+    check('Tapped reminder: opens Today and the mate says it', (await hash(page)) === '#/today' && v.open && /Mochi asks: is today Day 3\?/.test(v.text) && /log Day 3 in a tap/.test(v.text), JSON.stringify(v));
+    check('…with the right buttons', v.btns.join() === 'Log Day 3,Not now', v.btns.join());
+    await page.evaluate(() => window.dispatchEvent(new Event('hashchange'))); await page.waitForTimeout(300);
+    check('…and it stays when the page is drawn again', (await say(page)).open);
+    check('…and a check-in never covers it', !(await page.evaluate(() => import('./js/buddy.js').then((m) => m.buddyCheckIn()))) && /Day 3/.test((await say(page)).text));
+    await outside(page); const shut = !(await say(page)).open;
+    await page.evaluate(() => { location.hash = '#/more'; }); await page.waitForTimeout(400); await page.evaluate(() => { location.hash = '#/today'; }); await page.waitForTimeout(500);
+    check('Closed: it does not pop up again', shut && !(await say(page)).open);
+    const seen = []; for (let i = 0; i < 5; i++) { await page.click('.buddy-btn'); await page.waitForTimeout(200); v = await say(page); seen.push(v.text); await page.click('.buddy-btn'); await page.waitForTimeout(200); }
+    check('Tapping the mate: three different suggestions, then the reminder as the last one', new Set(seen.slice(0, 3)).size === 3 && !seen.slice(0, 3).some((x) => /is today Day/.test(x)) && /is today Day 3/.test(seen[3]) && seen[4] === seen[0], seen.map((x) => x.slice(0, 30)).join(' | '));
+    // Android starts a closed app with the last tap again
+    await page.evaluate(() => { location.hash = '#/tracker'; }); await page.waitForTimeout(400); await tap(page, e);
+    check('The same tap handed over again does nothing', (await hash(page)) === '#/tracker' && !(await say(page)).open);
+    await page.evaluate(() => { location.hash = '#/today'; }); await page.waitForTimeout(400);
+    await tap(page, ev('period', { start: iso(-2), phrase: 'asks: is today Day 3?' }, { at: new Date(Date.now() + 5).toISOString() }));
+    await page.click('.buddy-reminder [data-log]'); await page.waitForTimeout(600);
+    check('“Log Day 3” opens today’s log and the chat closes', (await page.evaluate(() => !!document.querySelector('dialog[open]'))) && !(await say(page)).open);
+    await ctx.close();
+  }
+  { // answered already
+    const { ctx, page, errors } = await app({ days: flow(-2, -1, 0) }); all.push(errors);
+    await tap(page, ev('period', { start: iso(-2), phrase: 'asks: is today Day 3?' }));
+    check('Already logged today: “all caught up”, not an old question', /all caught up/.test((await say(page)).text));
+    await outside(page); const seen = []; for (let i = 0; i < 4; i++) { await page.click('.buddy-btn'); await page.waitForTimeout(150); seen.push((await say(page)).text); await page.click('.buddy-btn'); await page.waitForTimeout(150); }
+    check('…and it is not kept as a suggestion', !seen.some((x) => /caught up|is today/.test(x)));
+    check('…and answered questions leave the notification panel', await page.evaluate(() => window.__opts.some(([m, o]) => m === 'removeDeliveredNotificationsById' && o.ids.includes(4110))));
+    await ctx.close();
+  }
+  { // "It's ended" while Today is already open
+    const { ctx, page, errors } = await app({ days: flow(-5, -4, -3, -2, -1) }); all.push(errors);
+    const had = await page.isVisible('#main [data-ended], main [data-ended]');
+    const old = ev('period', { start: iso(-5) }, { action: 'ended' }); await tap(page, old);
+    check('“It’s ended”: saved, Today is up to date, and the mate confirms', had && (await saved(page)).ended === iso(-5) && !(await page.evaluate(() => !!document.querySelector('main [data-ended]'))) && /marked as ended/.test((await say(page)).text));
+    // next month she ended a newer period; Android hands over the old tap
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('puffkin.v1')); s.notify.ended = '2020-01-01'; localStorage.setItem('puffkin.v1', JSON.stringify(s)); }); await page.reload(); await page.waitForTimeout(700); await tap(page, old);
+    check('An old “It’s ended” never overwrites a newer one', (await saved(page)).ended === '2020-01-01');
+    await ctx.close();
+  }
+  { // Day 5–7 question, and "Still going"
+    const { ctx, page, errors } = await app({ days: flow(-5, -4, -3, -2, -1) }); all.push(errors);
+    await tap(page, ev('period', { start: iso(-5) })); let v = await say(page);
+    check('Day 5–7: the same two answers as in the panel', /has your period ended/.test(v.text) && v.btns.join() === 'It’s ended,Still going', v.btns.join());
+    await page.click('.buddy-reminder [data-ended]'); await page.waitForTimeout(500);
+    check('…“It’s ended” works from the mate too', (await saved(page)).ended === iso(-5) && !(await say(page)).open);
+    await ctx.close();
+    const b = await app({ days: flow(-5, -4, -3, -2, -1) }); all.push(b.errors);
+    await tap(b.page, ev('period', { start: iso(-5) }, { action: 'going' })); v = await say(b.page);
+    check('“Still going”: the mate offers to log today', /still here/.test(v.text) && v.btns[0] === 'Log Day 6', JSON.stringify(v));
+    await b.ctx.close();
+  }
+  { // a guy, the monthly Academy note
+    const { ctx, page, errors } = await app({ settings: { gender: 'male' }, days: {} }); all.push(errors);
+    await tap(page, ev('edu', { route: '#/guide/partners', phrase: 'has a Partner Academy question for you' }, { id: 4150, body: 'Level 1 is waiting.' })); const v = await say(page);
+    check('Academy note: opens the partners page with the note', (await hash(page)) === '#/guide/partners' && v.open && /Partner Academy question/.test(v.text) && /Level 1/.test(v.text));
+    await ctx.close();
+  }
+  { // the app was closed: the note waits for the opening screen
+    const { ctx, page, errors } = await app({ splash: true, motion: 'no-preference' }); all.push(errors);
+    await page.evaluate((x) => { if (window.__tap) window.__tap(x); else window.__early = x; }, ev('care', { phrase: 'has a little care tip' }, { id: 4120, body: 'A warm heat pack can help.' })); await page.waitForTimeout(700);
+    const during = await page.evaluate(() => ({ splash: !!document.getElementById('splash'), open: !!document.querySelector('.buddy-panel:not([hidden])') }));
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 15000 }); await page.waitForTimeout(1200); const v = await say(page);
+    check('App was closed: the note shows after the opening screen, not under it', during.splash && !during.open && v.open && /care tip.*heat pack/.test(v.text), JSON.stringify({ during, v }));
+    await page.waitForTimeout(500); await page.evaluate(() => window.__back()); await page.waitForTimeout(900);
+    check('…the phone’s Back closes it', !(await say(page)).open && (await hash(page)) === '#/today');
+    await ctx.close();
+  }
+  { // a sheet is open
+    const { ctx, page, errors } = await app(); all.push(errors);
+    await page.click('main [data-log]'); await page.waitForTimeout(500);
+    await tap(page, ev('care', { phrase: 'has a little care tip' }, { id: 4120, body: 'Rest.' })); const under = (await say(page)).open;
+    await page.evaluate(() => document.querySelector('dialog[open]').close()); await page.waitForTimeout(800);
+    check('A sheet is open: the note waits until it is closed', !under && (await say(page)).open);
+    await ctx.close();
+  }
+  { // corner buddy turned off
+    const { ctx, page, errors } = await app({ settings: { buddy: false } }); all.push(errors);
+    await tap(page, ev('care', { phrase: 'has a little care tip' }, { id: 4120, body: 'Rest.' }));
+    check('Corner buddy off: the message card says it', await page.evaluate(() => /care tip/.test(document.querySelector('.moment')?.textContent || '')));
+    const sch = await page.evaluate(() => window.__opts.filter(([m]) => m === 'schedule').flatMap(([, o]) => o.notifications));
+    check('Notifications can be pulled open to read the whole text', sch.length > 0 && sch.every((n) => n.largeBody === n.body && n.extra.phrase && n.title.includes(n.extra.phrase)));
+    await ctx.close();
+  }
+  check('Reminders: no page errors', all.flat().length === 0, all.flat().join(' | '));
+}
+
 /* ---------- How Puffkin works: the app version explains reminders ---------- */
 {
   const { ctx, page } = await open();

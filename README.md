@@ -198,6 +198,12 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.0.12 — 28 Dec 2026
+- **Tap a reminder and your mate says it again** inside Puffkin, with the buttons to answer it. It stays until you close it, then waits as the mate's last suggestion for a day.
+- **Tapping the mate** goes through three suggestions instead of repeating one.
+- **Reminder fixes:** an old tap can't undo a newer "It's ended", Today updates at once, long reminders can be pulled open, answered ones leave the notification panel.
+- Details: `docs/releases/1.0.12.md`.
+
 ## 1.0.11 — 28 Dec 2026
 - **Mochi is a little rounder**, with a belly you can see, like the other mates.
 - Details: `docs/releases/1.0.11.md`.
