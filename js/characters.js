@@ -60,7 +60,8 @@ const SPECIES = {
     head: `<ellipse cx="100" cy="94" rx="62" ry="56" fill="${c.fur}" stroke="${c.line}" stroke-opacity=".12" stroke-width="2"/>`,
     front: `<ellipse cx="76" cy="100" rx="15" ry="19" transform="rotate(-28 76 100)" fill="${c.fur2}"/><ellipse cx="124" cy="100" rx="15" ry="19" transform="rotate(28 124 100)" fill="${c.fur2}"/>`,
     snout: `<ellipse cx="100" cy="114" rx="7" ry="5" fill="${c.fur2}"/>`,
-    body: c.fur, limbs: c.fur2,
+    // white fur and dark arms make him look slimmer than the others, so his body is a touch rounder
+    body: c.fur, limbs: c.fur2, belly: '#F0E9DF', round: 5, edge: ` stroke="${c.line}" stroke-opacity=".12" stroke-width="2"`,
     extra: `<g class="m-leaf"><path d="M150 150 q18 -26 34 -30 q-6 20 -34 30z" fill="${c.prop}"/><path d="M150 150 q14 -14 30 -26" stroke="#4E8A55" stroke-width="2" fill="none"/></g>`,
   }),
   cat: (c) => ({
@@ -190,7 +191,8 @@ export function mateSVG({ species = 'panda', colors, expr = 'idle', label = '', 
   const glam = outfit && OUTFIT.glam[outfit.glam];
   const c = glam && glam.blush ? { ...colors, blush: glam.blush } : colors;
   const s = SPECIES[species](c);
-  const belly = s.belly || (species === 'panda' ? '#F4F4F4' : c.inner);
+  const belly = s.belly || c.inner;
+  const r = s.round || 0;
   const teeth = s.teeth ? `<rect x="96" y="124" width="8" height="7" rx="2" fill="#fff" stroke="${c.line}" stroke-opacity=".3"/>` : '';
   return `
 <svg class="mate mate--${species} ${cls}" viewBox="0 0 200 220" role="img" aria-label="${label}" data-expr="${expr}" data-species="${species}" data-tid="${tid}"${label ? '' : ' aria-hidden="true"'}>
@@ -198,13 +200,13 @@ export function mateSVG({ species = 'panda', colors, expr = 'idle', label = '', 
     <ellipse class="m-shadow" cx="100" cy="214" rx="56" ry="6" fill="#000" opacity=".10"/>
     ${s.tail || ''}
     <g class="m-body">
-      <ellipse cx="100" cy="178" rx="44" ry="36" fill="${s.body}"/>
-      <ellipse class="m-belly" cx="100" cy="184" rx="26" ry="22" fill="${belly}" opacity=".9"/>
+      <ellipse cx="100" cy="178" rx="${44 + r}" ry="${36 + r / 5}" fill="${s.body}"${s.edge || ''}/>
+      <ellipse class="m-belly" cx="100" cy="184" rx="${26 + r}" ry="${22 + r * 0.8}" fill="${belly}" opacity=".9"/>
       <g class="m-foot m-foot-l"><ellipse cx="78" cy="210" rx="14" ry="8" fill="${s.limbs}"/></g>
       <g class="m-foot m-foot-r"><ellipse cx="122" cy="210" rx="14" ry="8" fill="${s.limbs}"/></g>
     </g>
-    <g class="m-arm m-arm-l"><ellipse cx="62" cy="172" rx="11" ry="18" transform="rotate(20 62 172)" fill="${s.limbs}"/></g>
-    <g class="m-arm m-arm-r"><ellipse cx="138" cy="172" rx="11" ry="18" transform="rotate(-20 138 172)" fill="${s.limbs}"/></g>
+    <g class="m-arm m-arm-l"><ellipse cx="${62 - r}" cy="172" rx="11" ry="18" transform="rotate(20 ${62 - r} 172)" fill="${s.limbs}"/></g>
+    <g class="m-arm m-arm-r"><ellipse cx="${138 + r}" cy="172" rx="11" ry="18" transform="rotate(-20 ${138 + r} 172)" fill="${s.limbs}"/></g>
     ${accessory('neck', outfit, c)}
     <g class="m-prop">${prop && PROPS[prop] ? PROPS[prop](c) : ''}</g>
     <g class="m-head">

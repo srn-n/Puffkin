@@ -198,6 +198,10 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.0.11 — 28 Dec 2026
+- **Mochi is a little rounder**, with a belly you can see, like the other mates.
+- Details: `docs/releases/1.0.11.md`.
+
 ## 1.0.10 — 26 Dec 2026
 - **Emergency numbers for 70 countries** in Get help now, Bangladesh's helplines included. Tap to open them in the phone app.
 - **Going back keeps your place** on the page, and a tap anywhere closes the mate's options.
