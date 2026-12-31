@@ -6,4 +6,7 @@
     <color name="colorPrimary">#B5530F</color>
     <color name="colorPrimaryDark">#8C3F0B</color>
     <color name="colorAccent">#E07A5F</color>
+    <!-- Behind the phone's own buttons. Android 7 can only draw them white, so they get a veil; from Android 8 on they are
+         dark and the bar is see-through (values-v26). -->
+    <color name="nav_bar">#80000000</color>
 </resources>

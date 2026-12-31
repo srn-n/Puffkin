@@ -11,12 +11,13 @@ android {
         applicationId "com.simplymadestudio.puffkin"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // versionName: 1.0.<versionCode> — 1.0.4 = code 4, then 1.0.5 = code 5 … (owner rule 13, PROJECT_NOTES.md; also js/config.js + package.json). versionCode must go up by 1
+        // versionName from code 13 on (owner, 31 Dec 2026): 1.<tens>.<ones> of the versionCode. 13 = 1.1.3, 14 = 1.1.4 … 19 = 1.1.9, 20 = 1.2.0, 21 = 1.2.1.
+        // The same name goes in js/config.js and package.json (tests/native.mjs checks it). versionCode must go up by 1
         // for every AAB uploaded to Play, even an unreleased one: Play never accepts the same code twice.
         // Code 1 = the 25 Nov upload (before notifications); code 2 = notifications (closed test 26 Nov);
-        // code 3 = fix: no "Alarms & reminders" loop (27 Nov); code 4 = 1.0.4 (Dec 2026); code 5 = 1.0.5, code 6 = 1.0.6, code 7 = 1.0.7, code 8 = 1.0.8, code 9 = 1.0.9, code 10 = 1.0.10, code 11 = 1.0.11, code 12 = 1.0.12 (Dec 2026). versionName is what people see (= js/config.js, package.json).
-        versionCode 12
-        versionName "1.0.12"
+        // code 3 = fix: no "Alarms & reminders" loop (27 Nov); code 4 = 1.0.4 (Dec 2026); code 5 = 1.0.5, code 6 = 1.0.6, code 7 = 1.0.7, code 8 = 1.0.8, code 9 = 1.0.9, code 10 = 1.0.10, code 11 = 1.0.11, code 12 = 1.0.12 (Dec 2026), code 13 = 1.1.3 (new naming). versionName is what people see (= js/config.js, package.json).
+        versionCode 13
+        versionName "1.1.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

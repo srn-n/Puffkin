@@ -1,7 +1,7 @@
 // Emergency numbers for every country on the Products page (owner, 26 Dec 2026).
 //
 // Where they come from: each country's "Getting help" page in the UK government's foreign travel advice (GOV.UK),
-// read on 26 Dec 2026. Extra lines have their own source, listed in URGENT.sources (guide-content.js).
+// read on 26 Dec 2026 and again on 31 Dec 2026. Extra lines have their own source, listed in URGENT.sources (guide-content.js).
 // CHECK THEM AGAIN BEFORE EVERY RELEASE: a dead number is worse than none.
 // Left out on purpose: Bangladesh's 16263 health line (Shastho Batayon), out of service since 12 Nov 2026.
 import { COUNTRIES, REGIONS, guessCountry } from './products.js';

@@ -198,6 +198,12 @@ node tests/smoke.mjs http://127.0.0.1:8765/ webkit
 
 Screenshots for each engine go to `tests/screens/<engine>/`. Also try a real iPhone (Safari) and an Android phone (Chrome): run `python serve.py --host 0.0.0.0` and open `http://YOUR-PC-IP:8000` on the phone (same Wi-Fi).
 
+## 1.1.3 — 31 Dec 2026
+- **New version names:** from code 13 on, the name follows the code's digits (13 = 1.1.3, 19 = 1.1.9, 20 = 1.2.0).
+- **Android 14 and older:** no more empty space at the top and bottom of the app.
+- **Clearer wording** in the app and the privacy policy about where entries are kept.
+- Details: `docs/releases/1.1.3.md`.
+
 ## 1.0.12 — 28 Dec 2026
 - **Tap a reminder and your mate says it again** inside Puffkin, with the buttons to answer it. It stays until you close it, then waits as the mate's last suggestion for a day.
 - **Tapping the mate** goes through three suggestions instead of repeating one.

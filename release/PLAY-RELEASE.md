@@ -61,8 +61,8 @@ fails if the INTERNET permission ever creeps back in. No GitHub secrets are need
 ## 5. Every update
 
 - [ ] Change the app (website code), run the tests (`npm run test:all`, `npm run test:app`).
-- [ ] Raise `versionCode` by 1 in `android/app/build.gradle` (Play rejects a code it has seen). Keep `versionName` equal
-      to `js/config.js` and `package.json`.
+- [ ] Raise `versionCode` by 1 in `android/app/build.gradle` (Play rejects a code it has seen). The name is the code's
+      tens and ones: 13 = 1.1.3, 19 = 1.1.9, 20 = 1.2.0. Keep `versionName` equal to `js/config.js` and `package.json`.
 - [ ] Write `docs/releases/<version>.md` (from `_TEMPLATE.md`), update PROJECT_NOTES.md and README.
 - [ ] Push, then `build-release.cmd` (or sign the CI build on the PC) → update `PuffkinApp\PLAY-STORE-UPLOAD.md`, delete the previous version's files → upload the new .aab with the release notes from the record.
 - [ ] Target SDK: Play raises the minimum every year (36 for 2026). Google announces the next one each spring; bump

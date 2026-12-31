@@ -8,7 +8,7 @@ Puffkin: Cute Period Tracker
 **Short description** (80 max, this is 79)
 Cute mates, a real period tracker, a guide for you & partners, plus mini games.
 
-**Full description** (4,000 max, this is 2678)
+**Full description** (4,000 max, this is 2745)
 Ordered by the owner's key features (25 Nov 2026): 1) the cute interactive mate, 2) a real tracker, 3) estimates of the
 next period after a few logs, 4) a guide for her *and* for partners, 5) simple games. Keep that order when editing.
 
@@ -28,11 +28,11 @@ Seven mates take turns visiting, one for each day of the week, and the whole app
 After a few logs, Puffkin starts estimating when your next period is likely to come. Estimates always show a range and how sure they are ("first guess", "rough", "steadier"), and get steadier the more you log. Insights show your average cycle and your symptom and mood patterns.
 
 🌸 A guide for you, and for partners too
-Short, plain-language topics on periods, pain, PMS, products and when to see someone, each with its sources, plus a myth-or-fact quiz and a "Need help now?" section.
+Short, plain-language topics on periods, pain, PMS, products and when to see someone, each with its sources, plus a myth-or-fact quiz. "Get help now" lists the signs to act on and emergency numbers for 70 countries.
 Periods aren't just one person's business, so there's a whole section for guys and partners: boyfriends, husbands, brothers, dads, sons and friends. The Partner Academy teaches, level by level, what's going on and how to actually help.
 
 🎮 Cute, simple games
-A Calm corner (Breathe with me, Cozy Corner, Petal Match, Heart check-in) and a Game garden (Treat Catch, Garden Hop, Snack Stack, Bubble Pop, Mate Says, Snack Time, Sprout Garden and Dress Up). Earn stars and stickers, level up and unlock outfits. No streaks to lose.
+A Calm corner (Breathe with me, Cozy Corner, Petal Match, Heart check-in) and a Game garden (Treat Catch, Garden Hop, Snack Stack, Bubble Pop, Mate Says, Snack Time, Sprout Garden, Dress Up and Be a Good Mate). Earn stars and stickers, level up and unlock outfits. No streaks to lose.
 
 🔒 Private by design
 No account, no ads, no tracking, and no internet permission. What you log stays on your phone. Export a backup or delete everything at any time.
@@ -48,7 +48,7 @@ Made by Simply Made Studio.
 |---|---|
 | App category | Health & Fitness (saved 26 Nov) |
 | Tags | Period tracker, Health, Women's health (pick the closest Play offers) |
-| Contact email | samiiiur@yahoo.com (owner confirmed 27 Nov; Play still shows the 2-i typo `samiiur@…` saved 26 Nov until it's re-saved with “Save and publish”; Play shows it on the store page only; it is never shown in the app) |
+| Contact email | samiiiur@yahoo.com (owner confirmed 27 Nov; correct in Play, checked 31 Dec; Play shows it on the store page only; it is never shown in the app) |
 | Website | https://puffkin.vercel.app |
 | Privacy policy | https://puffkin.vercel.app/#/privacy |
 
@@ -90,7 +90,7 @@ Today, log sheet, calendar, Play, health guide, partners. All portrait, sample u
 
 ## App content answers
 
-Submitted in the Play Console on 26 Nov 2026: privacy policy URL, ads **No**, sign-in details **nothing restricted**, target audience **13–15, 16–17, 18+**, data safety **no data collected or shared**, advertising ID **No**, government app **No**, financial features **none**, health as below. **Content rating** submitted 26 Nov (owner accepted IARC's terms): All Other App Types, all No → Everyone / PEGI 3 / USK all ages / ClassInd all ages / 3+. Store settings and testers saved 26 Nov: category Health & Fitness, contact email should be `samiiiur@yahoo.com` (3 i's; Play still has the 2-i typo); closed-testing testers = Google Group `testingteamsms@googlegroups.com`, feedback field also has the typo. Release review: no errors, 1 warning (no deobfuscation file — harmless). **Send for review** is the owner's.
+Submitted in the Play Console on 26 Nov 2026: privacy policy URL, ads **No**, sign-in details **nothing restricted**, target audience **13–15, 16–17, 18+**, data safety **no data collected or shared**, advertising ID **No**, government app **No**, financial features **none**, health as below. **Content rating** submitted 26 Nov (owner accepted IARC's terms): All Other App Types, all No → Everyone / PEGI 3 / USK all ages / ClassInd all ages / 3+. Store settings and testers saved 26 Nov: category Health & Fitness, contact email should be `samiiiur@yahoo.com` (3 i's; correct in Play, checked 31 Dec); closed-testing testers = Google Group `testingteamsms@googlegroups.com`. Release review: no errors, 1 warning (no deobfuscation file — harmless). **Send for review** is the owner's.
 
 | Section | Answer |
 |---|---|

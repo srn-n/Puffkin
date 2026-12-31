@@ -14,6 +14,9 @@
         <item name="android:windowBackground">@color/ground</item>
         <!-- Android's (or the phone maker's) forced dark mode must not recolour Puffkin. -->
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+        <!-- See-through bars: the page draws behind them (MainActivity). Used by Android 14 and older; later versions always do this. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/nav_bar</item>
     </style>
 
     <!-- Launch screen: the app icon on Puffkin's soft background (Android 12+), then the page's own loading screen

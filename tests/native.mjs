@@ -3,6 +3,7 @@
 // Usage: npm run start:app   (serves dist/ on :8766, in another terminal)
 //        node tests/native.mjs [baseUrl]
 import { createRequire } from 'module';
+import { readFileSync } from 'fs';
 const pw = createRequire(import.meta.url)('playwright');
 const BASE = process.argv[2] || 'http://127.0.0.1:8766/';
 
@@ -431,12 +432,18 @@ for (const g of ['female', 'male']) {
 }
 {
   const { ctx, page } = await open();
-  const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
-  await page.goto(BASE + '#/today'); await page.waitForTimeout(2500);
-  const m = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
-  const a = await m(); await page.waitForTimeout(4000); const c = await m();
-  const lps = (c.LayoutCount - a.LayoutCount) / 4;
-  check('Today idle: no layout every frame (critter walks with transform)', lps < 10, `${lps.toFixed(1)} layouts/s`);
+  // Sitting open must stay cheap. Counting layouts per second measured Chromium's own scheduling (0 or 17 a second for the
+  // same page), so this looks at the page itself: what the endless animations change, and whether any script loops.
+  await page.addInitScript(() => { window.__raf = 0; const r = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { window.__raf++; return r(f); }; });
+  await page.goto(BASE + '#/today'); await page.waitForTimeout(3500);
+  const idle = await page.evaluate(async () => {
+    window.__raf = 0; await new Promise((r) => setTimeout(r, 1500));
+    const props = document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity)
+      .map((a) => [a.animationName || 'script', [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k))]);
+    return { n: props.length, heavy: props.filter(([, k]) => k.some((x) => !['transform', 'translate', 'rotate', 'scale', 'opacity'].includes(x))).map(([a, k]) => `${a}: ${k}`), raf: window.__raf };
+  });
+  check('Today idle: the endless animations only use transform and opacity', idle.n >= 5 && idle.heavy.length === 0, `${idle.n} animations${idle.heavy.length ? '; ' + idle.heavy.join(' | ') : ''}`);
+  check('Today idle: no script runs every frame', idle.raf < 10, `${idle.raf} frames asked for in 1.5 s`);
   await ctx.close();
 }
 
@@ -469,6 +476,47 @@ for (const g of ['female', 'male']) {
   check(`Good Mate (${g}): 5 kind picks → 10 hearts, best saved`, end.startsWith('10 of 10 hearts') && (await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).play.best.kind)) === 10, end.slice(0, 40));
   check(`Good Mate (${g}): sticker earned`, await page.evaluate(() => JSON.parse(localStorage.getItem('puffkin.v1')).play.stickers.some((s) => s.startsWith('kind:'))));
   await ctx.close();
+}
+
+/* ---------- 1.1.3: wording, bars, version ---------- */
+{
+  // Everything a person reads in the app should say phone or app, never "browser" (the web version keeps it).
+  const { ctx, page, errors } = await open();
+  await page.goto(BASE + '#/settings'); await page.waitForTimeout(500);
+  const box = await page.textContent('.privacy-box');
+  check('Settings: the data box talks about the phone, not a browser', !/browser|website|private window|this tab/i.test(box) && /no internet permission/.test(box) && /uninstalling the app/i.test(box));
+  await page.click('[data-wipe]'); await page.waitForTimeout(350);
+  const ask = await page.textContent('dialog[open]');
+  check('Delete everything: says “on this phone”', /on this phone/.test(ask) && !/browser/i.test(ask));
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  const seen = [];
+  for (const h of ['today', 'tracker', 'play', 'more', 'settings', 'howto', 'about', 'feedback', 'guide', 'products', 'tracker/insights']) {
+    await page.evaluate((x) => { location.hash = '#/' + x; }, h); await page.waitForTimeout(300);
+    if (/this browser|browser profile|browsing data|private window|entries stay in/i.test(await page.evaluate(() => document.body.innerText))) seen.push(h);
+  }
+  check('No page of the app says “this browser”', seen.length === 0, seen.join());
+  await page.setViewportSize({ width: 1100, height: 800 }); await page.waitForTimeout(400);
+  check('Tablet side rail: “Entries stay on this device only”', /Entries stay on this device only/.test(await page.textContent('#rail')));
+  await page.evaluate(() => { location.hash = '#/privacy'; }); await page.waitForTimeout(300);
+  const pol = await page.textContent('main');
+  check('Privacy policy names both places entries are kept', /Android app’s private storage/.test(pol) && /local storage on the website/.test(pol));
+  check('Privacy policy says what girl/guy changes', /talks about your own period or your partner’s/.test(pol));
+  await page.evaluate(() => { location.hash = '#/terms'; }); await page.waitForTimeout(300);
+  check('Terms: no “once published”', !/once published/.test(await page.textContent('main')));
+  check('No page errors (wording)', errors.length === 0, errors[0] || '');
+  await ctx.close();
+
+  // Android side, read from the project files: the page must draw behind the bars on every version (it left the space
+  // twice on Android 14 and older), and the version name must follow the code.
+  const file = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const theme = file('android/app/src/main/res/values/styles.xml');
+  check('Android: page draws behind the bars on every version', /super\.onCreate\(savedInstanceState\);[\s\S]*WindowCompat\.setDecorFitsSystemWindows\(getWindow\(\), false\);/.test(file('android/app/src/main/java/com/simplymadestudio/puffkin/MainActivity.java')));
+  check('Android: see-through bars in the theme', /statusBarColor">@android:color\/transparent/.test(theme) && /navigationBarColor">@color\/nav_bar/.test(theme) && /nav_bar">@android:color\/transparent/.test(file('android/app/src/main/res/values-v26/colors.xml')));
+  const gradle = file('android/app/build.gradle');
+  const code = Number(gradle.match(/^\s*versionCode (\d+)$/m)[1]), name = gradle.match(/^\s*versionName "([^"]+)"$/m)[1];
+  const lock = JSON.parse(file('package-lock.json'));
+  check('Version name follows the code (13 = 1.1.3, 20 = 1.2.0)', name === `1.${Math.floor(code / 10)}.${code % 10}`, `${code} = ${name}`);
+  check('Same version everywhere', [JSON.parse(file('package.json')).version, lock.version, lock.packages[''].version, file('js/config.js').match(/version: '([^']+)'/)[1]].every((v) => v === name));
 }
 
 await browser.close();

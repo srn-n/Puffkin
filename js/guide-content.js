@@ -17,7 +17,7 @@ export const SOURCES = {
   hdPain: { org: 'healthdirect (Australia)', title: 'Painful periods (dysmenorrhoea)', url: 'https://www.healthdirect.gov.au/conditions/female-health/painful-periods', date: 'Last reviewed Mar 2026' },
   hdHeavy: { org: 'healthdirect (Australia)', title: 'Heavy periods', url: 'https://www.healthdirect.gov.au/symptoms/heavy-periods', date: 'Last reviewed Mar 2026' },
   // emergency numbers (emergency.js)
-  fcdo: { org: 'GOV.UK (FCDO)', title: 'Foreign travel advice: emergency services, country by country', url: 'https://www.gov.uk/foreign-travel-advice', date: 'All country pages checked 26 Dec 2026' },
+  fcdo: { org: 'GOV.UK (FCDO)', title: 'Foreign travel advice: emergency services, country by country', url: 'https://www.gov.uk/foreign-travel-advice', date: 'All country pages checked 31 Dec 2026' },
   suwaSeriya: { org: '1990 Suwa Seriya Foundation (Sri Lanka)', title: 'Free ambulance service', url: 'https://www.1990.lk/about-us/', date: 'Checked 26 Dec 2026' },
   bdChild: { org: 'The Daily Star (Bangladesh)', title: 'Child Helpline 1098, run by the Department of Social Services', url: 'https://www.thedailystar.net/news/bangladesh/news/1098-helpline-godsend-children-distress-3191081', date: 'Checked 26 Dec 2026' },
   bd109: { org: 'Prothom Alo (Bangladesh)', title: 'National helpline 109 for women and children', url: 'https://en.prothomalo.com/bangladesh/coronavirus-where-to-call-if-you-need-emergency-services', date: 'Checked 26 Dec 2026' },

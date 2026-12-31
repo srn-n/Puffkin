@@ -86,7 +86,7 @@ function renderNav() {
   $('#rail').innerHTML = IS_APP ? `
     ${brand}
     <nav aria-label="Main">${links}</nav>
-    <div class="rail-foot">${mateLine}<br><span class="small">Entries stay in this browser only.</span> <a href="#/feedback">Send feedback</a>
+    <div class="rail-foot">${mateLine}<br><span class="small">Entries stay on this device only.</span> <a href="#/feedback">Send feedback</a>
       <p class="studio small">Made by <a href="#/about">${esc(STUDIO.name)}</a><br><a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a></p></div>` : `
     ${brand}
     <nav class="rail-full" aria-label="Main">${RAIL_WEB.map(([head, items]) => `${head ? `<p class="rail-head">${head}</p>` : ''}${items.map(([id, label, icon, href]) => `<a class="navlink" href="${href}" data-rail="${id}">${icon}<span>${id === 'guide' ? say(label, 'For her') : id === 'partners' ? say(label, 'For you: how to help') : label}</span></a>`).join('')}`).join('')}</nav>
@@ -1193,12 +1193,12 @@ function settings() {
       </div>
       <div class="card stitched">
         <h2>Your data & privacy</h2>
-        ${storageOk ? '' : `<div class="notice" role="alert">${ICONS.alert}<p><strong>This browser is blocking storage</strong> (maybe private mode). Entries will disappear when you close this tab.</p></div>`}
+        ${storageOk ? '' : `<div class="notice" role="alert">${ICONS.alert}<p>${IS_APP ? '<strong>Puffkin can’t save on this phone right now</strong> (its storage may be full). Entries will disappear when you close the app.' : '<strong>This browser is blocking storage</strong> (maybe private mode). Entries will disappear when you close this tab.'}</p></div>`}
         <div class="privacy-box">
           <div class="row">${ICONS.device}<p class="small"><strong>${IS_APP ? 'Saved only inside the app on this phone' : 'Saved only in this browser on this device'}</strong> (${IS_APP ? 'the app’s private storage' : 'browser “local storage”'}). There is no account.</p></div>
-          <div class="row">${ICONS.cloudOff}<p class="small"><strong>Nothing you log is sent to a server.</strong> No ads, no analytics, no tracking. The server only delivers the website files. Feedback is only shared if you copy, download or email it yourself.</p></div>
-          <div class="row">${ICONS.alert}<p class="small"><strong>It can be lost:</strong> clearing browsing/site data, private windows, or switching browser or device will remove or hide entries. Export a backup to keep a copy.</p></div>
-          <div class="row">${ICONS.lock}<p class="small"><strong>No passcode yet.</strong> Anyone using this browser profile can open Puffkin and see your entries.</p></div>
+          <div class="row">${ICONS.cloudOff}<p class="small"><strong>Nothing you log is sent to a server.</strong> No ads, no analytics, no tracking. ${IS_APP ? 'The app has no internet permission.' : 'The server only delivers the website files.'} Feedback is only shared if you copy, download or email it yourself.</p></div>
+          <div class="row">${ICONS.alert}<p class="small"><strong>It can be lost:</strong> ${IS_APP ? 'uninstalling the app, clearing its storage or changing phones removes your entries.' : 'clearing browsing/site data, private windows, or switching browser or device will remove or hide entries.'} Export a backup to keep a copy.</p></div>
+          <div class="row">${ICONS.lock}<p class="small"><strong>No passcode yet.</strong> Anyone ${IS_APP ? 'who can open this phone' : 'using this browser profile'} can open Puffkin and see your entries.</p></div>
           <div class="row">${ICONS.sparkle}<p class="small"><strong>Offline:</strong> ${sw}</p></div>
         </div>
         <div class="btn-row" style="margin-top:14px">
@@ -1329,8 +1329,8 @@ document.addEventListener('click', async (ev) => {
     return;
   }
   if ('wipe' in d) {
-    if (await confirmDialog({ title: 'Delete everything?', body: 'This permanently deletes all entries, stickers and settings stored by Puffkin in this browser. It can’t be undone unless you have a backup file.', ok: 'Delete everything', danger: true })) {
-      store.clearData({ keepSettings: false }); syncReminder(); applyTheme(); renderNav(); toast('All Puffkin data deleted from this browser.', { e: 'care', kind: 'nod' }); route();
+    if (await confirmDialog({ title: 'Delete everything?', body: `This permanently deletes all entries, stickers and settings stored by Puffkin ${IS_APP ? 'on this phone' : 'in this browser'}. It can’t be undone unless you have a backup file.`, ok: 'Delete everything', danger: true })) {
+      store.clearData({ keepSettings: false }); syncReminder(); applyTheme(); renderNav(); toast(`All Puffkin data deleted from this ${IS_APP ? 'phone' : 'browser'}.`, { e: 'care', kind: 'nod' }); route();
     }
     return;
   }
@@ -1519,7 +1519,7 @@ let lastSaveWarn = 0;
 store.onSaveError(() => {
   if (Date.now() - lastSaveWarn < 4000) return;
   lastSaveWarn = Date.now();
-  setTimeout(() => toast('Couldn’t save — this browser’s storage is full or blocked (private mode?). Export a backup or free up space.', { e: 'care', kind: 'nod', ms: 7000 }), 350);
+  setTimeout(() => toast(`Couldn’t save — ${IS_APP ? 'the phone’s storage may be full' : 'this browser’s storage is full or blocked (private mode?)'}. Export a backup or free up space.`, { e: 'care', kind: 'nod', ms: 7000 }), 350);
 });
 store.onExternalChange(() => {
   // another tab changed Puffkin: refresh so this tab never works with stale data
